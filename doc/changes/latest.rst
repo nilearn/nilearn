@@ -80,7 +80,7 @@ Enhancements
 - :bdg-success:`API` Add an ``exchangeability_blocks`` parameter to
   :func:`~nilearn.mass_univariate.permuted_ols` and
   :func:`~nilearn.glm.second_level.non_parametric_inference` to restrict
-  permutations and sign flips to exchangeable samples (:gh:`6610` by
+  permutations and sign flips to exchangeable samples (:gh:`6686` by
   `Mohammad Sadeghi Hardengi`_).
 
 - :bdg-dark:`Code` Use a `rich <https://github.com/Textualize/rich>`_ progress bar to report dataset download progress when it is installed (:gh:`6434` by `Rémi Gau`_).
