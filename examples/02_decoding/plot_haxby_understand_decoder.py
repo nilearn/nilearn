@@ -333,6 +333,39 @@ decoder.fit(fmri_img_cv, y_cv, groups=run_cv)
 scores_nilearn = np.concatenate(list(decoder.cv_scores_.values()))
 
 # %%
+# Which runs were held out?
+# -------------------------
+#
+# Each row shows the training and validation samples in one of the fitted
+# decoder's folds. The y-axis identifies the run held out for validation.
+# The separate test run does not appear in these folds. All runs here come
+# from one participant, so this tests generalization to a new run, not a new
+# participant. To evaluate generalization to new participants, group samples
+# by participant instead of by run.
+
+fig, ax = plt.subplots(layout="constrained")
+held_out_runs = []
+for fold, (train, validation) in enumerate(decoder.cv_):
+    for indices, marker, color, label in (
+        (train, "|", "tab:blue", "Training"),
+        (validation, "s", "tab:orange", "Validation"),
+    ):
+        ax.scatter(
+            indices,
+            np.full(len(indices), fold),
+            marker=marker,
+            s=16,
+            color=color,
+            label=label if fold == 0 else None,
+        )
+    held_out_runs.append(run_cv[validation[0]])
+ax.set_yticks(range(len(held_out_runs)), labels=held_out_runs)
+ax.set(xlabel="Sample in cross-validation set", ylabel="Held-out run")
+ax.set_ylim(len(held_out_runs) - 0.5, -0.5)
+ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=2)
+plt.show()
+
+# %%
 # Compare the results
 # -------------------
 #

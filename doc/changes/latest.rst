@@ -77,6 +77,8 @@ Fixes
 Enhancements
 ------------
 
+- :bdg-primary:`Doc` Plot the training and validation samples in each run-wise cross-validation fold of the Haxby decoder walkthrough (:gh:`6121` by `Amirali Moradniaei <https://github.com/AtomicGlance>`_).
+
 - :bdg-success:`API` The ``confounds`` parameter of :func:`~nilearn.signal.clean` and :func:`~nilearn.image.clean_img` now also accepts polars dataframes (alone or in a list or tuple) (:gh:`6730` by `Rémi Gau`_).
 
 - :bdg-success:`API` The ``index`` parameter of :func:`~nilearn.image.index_img` now also accepts polars dataframes and series, as well as pandas dataframes for surface images. Dataframes passed as ``index`` must have a single column: they used to be flattened, which gave an index longer than the image (:gh:`6730` by `Rémi Gau`_).
