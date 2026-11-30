@@ -2378,6 +2378,7 @@ def test_concat_imgs_surface(surf_img_2d):
 
 
 def test_concat_imgs_single_surface_respects_dtype(surf_img_2d):
+    """Ensure concat_imgs assign proper dtype for surface images."""
     input_img = surf_img_2d(3)
     img = concat_imgs([input_img], dtype=np.float16)
 
