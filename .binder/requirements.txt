@@ -1,2 +1,0 @@
-.[plotting,plotly]
-sphinx-gallery

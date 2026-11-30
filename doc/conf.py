@@ -496,8 +496,6 @@ nitpick_ignore = [
     ("py:class", "sklearn.utils.metadata_routing.MetadataRequest"),
 ]
 
-binder_branch = "main" if "dev" in current_version else current_version
-
 sphinx_gallery_conf = {
     "doc_module": "nilearn",
     "backreferences_dir": Path("modules", "generated"),
@@ -510,14 +508,6 @@ sphinx_gallery_conf = {
     "show_memory": not sys.platform.startswith("win"),
     "remove_config_comments": True,
     "nested_sections": True,
-    "binder": {
-        "org": "nilearn",
-        "repo": "nilearn",
-        "binderhub_url": "https://mybinder.org",
-        "branch": binder_branch,
-        "dependencies": "./binder/requirements.txt",
-        "use_jupyter_lab": True,
-    },
     "default_thumb_file": "logos/nilearn-desaturate-100.png",
     "within_subsection_order": "ExampleTitleSortKey",
     # Disallow jupyterlite for examples in gallery
