@@ -1949,9 +1949,11 @@ def fetch_atlas_talairach(  # numpydoc ignore=RT05
 
     atlas_type = "deterministic"
 
+    atlas_name = "talairach_atlas"
+
     check_parameter_in_allowed(level_name, _TALAIRACH_LEVELS, "level_name")
     talairach_dir = get_dataset_dir(
-        "talairach_atlas", data_dir=data_dir, verbose=verbose
+        atlas_name, data_dir=data_dir, verbose=verbose
     )
 
     img_file = talairach_dir / f"{level_name}.nii.gz"
@@ -1966,7 +1968,7 @@ def fetch_atlas_talairach(  # numpydoc ignore=RT05
     return Atlas(
         maps=atlas_img,
         labels=labels,
-        description=Description.from_registry("talairach_atlas"),
+        description=Description.from_registry(atlas_name),
         lut=generate_atlas_look_up_table("fetch_atlas_talairach", name=labels),
         atlas_type=atlas_type,
         template="Talairach",
