@@ -1316,7 +1316,7 @@ def test_get_data_ensure_finite(ensure_finite):
     img.data.parts["left"][2] = np.inf
 
     if ensure_finite is True:
-        with pytest.warns(UserWarning, match="Non-finite values detected."):
+        with pytest.warns(RuntimeWarning, match="Non-finite values detected."):
             data_from_image = get_data(img, ensure_finite=ensure_finite)
         assert np.all(np.isfinite(data_from_image))
     else:
