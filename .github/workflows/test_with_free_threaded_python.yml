@@ -53,7 +53,7 @@ jobs:
             fail-fast: false
             matrix:
                 description: [latest dependencies]
-                py: [3.14t]
+                py: [3.15t]
                 # TODO: ubuntu-latest fails - figure out why
                 os: [macos-latest]
                 env: [free_threaded]
@@ -77,7 +77,7 @@ jobs:
             # cannot be installed for free threaded python
             # so only testing with matplotlib
             run: |
-                uv venv -p 3.14t
+                uv venv -p 3.15t
                 source .venv/bin/activate
                 uv pip install -e . --group test_free_threaded
 
@@ -91,7 +91,7 @@ jobs:
                 source .venv/bin/activate
                 PYTEST_RUN_PARALLEL_VERBOSE=1
                 N_THREADS=16
-                pytest -m 'not flaky' --report=report.html --parallel-threads $N_THREADS nilearn
+                pytest -m 'not flaky' --report=report.html --parallel-threads $N_THREADS nilearn --max-warnings=10000
 
         -   name: Upload test report
             if: success() || failure()

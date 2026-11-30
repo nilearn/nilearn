@@ -18,6 +18,9 @@ depends on the spatial extent of the effects that are expected.
     - the :ref:`fsaverage template <fsaverage>`,
     - a :ref:`sample motor activation statistical map`.
 """
+# %%
+#
+# .. include:: ../../../examples/mni_to_fsaverage.rst
 
 # %%
 # Smoothing a mean EPI image
@@ -94,3 +97,9 @@ for fwhm in [None, 5, 10, 15, 20, 25]:
     )
 
 show()
+
+# %%
+# References
+# ----------
+#
+# .. footbibliography::
