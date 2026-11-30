@@ -231,21 +231,21 @@ class PolyMesh:
     ----------
     left : :obj:`str` or :obj:`pathlib.Path` \
                 or :obj:`nilearn.surface.SurfaceMesh` \
-                or :obj:`nibabel.gifti.GiftiImage` or None, default=None
+                or :obj:`~nibabel.gifti.gifti.GiftiImage` or None, default=None
             SurfaceMesh for the left hemisphere.
 
             .. nilearn_versionchanged:: 0.15.0
 
-                Can be a :obj:`nibabel.gifti.GiftiImage`.
+                Can be a :obj:`~nibabel.gifti.gifti.GiftiImage`.
 
     right : :obj:`str` or :obj:`pathlib.Path` \
                 or :obj:`nilearn.surface.SurfaceMesh` \
-                or :obj:`nibabel.gifti.GiftiImage` or None, default=None
+                or :obj:`~nibabel.gifti.gifti.GiftiImage` or None, default=None
             SurfaceMesh for the right hemisphere.
 
             .. nilearn_versionchanged:: 0.15.0
 
-                Can be a :obj:`nibabel.gifti.GiftiImage`.
+                Can be a :obj:`~nibabel.gifti.gifti.GiftiImage`.
 
     Attributes
     ----------
@@ -324,18 +324,18 @@ class PolyData:
     Parameters
     ----------
     left : 1/2D :obj:`numpy.ndarray` or :obj:`str` or :obj:`pathlib.Path` \
-           or :obj:`nibabel.gifti.GiftiImage` or None, default = None
+           or :obj:`~nibabel.gifti.gifti.GiftiImage` or None, default = None
 
         .. nilearn_versionchanged:: 0.15.0
 
-            Can be a :obj:`nibabel.gifti.GiftiImage`.
+            Can be a :obj:`~nibabel.gifti.gifti.GiftiImage`.
 
     right : 1/2D :obj:`numpy.ndarray` or :obj:`str` or :obj:`pathlib.Path` \
-            or :obj:`nibabel.gifti.GiftiImage` or None, default = None
+            or :obj:`~nibabel.gifti.gifti.GiftiImage` or None, default = None
 
         .. nilearn_versionchanged:: 0.15.0
 
-            Can be a :obj:`nibabel.gifti.GiftiImage`.
+            Can be a :obj:`~nibabel.gifti.gifti.GiftiImage`.
 
     dtype : DTypeLike object, default=None
         dtype to enforce on the data.
@@ -571,26 +571,26 @@ class SurfaceImage:
            :obj:`nilearn.surface.SurfaceMesh`, \
            :obj:`str`, \
            :obj:`pathlib.Path`, \
-           :obj:`nibabel.gifti.GiftiImage`
+           :obj:`~nibabel.gifti.gifti.GiftiImage`
            Meshes for the both hemispheres.
 
         .. nilearn_versionchanged:: 0.15.0
 
             Values of the dictionary can be
-            :obj:`nibabel.gifti.GiftiImage`.
+            :obj:`~nibabel.gifti.gifti.GiftiImage`.
 
     data : :obj:`nilearn.surface.PolyData`, \
            or :obj:`dict` of  \
            :obj:`numpy.ndarray`, \
            :obj:`str`, \
            :obj:`pathlib.Path`, \
-           :obj:`nibabel.gifti.GiftiImage`
+           :obj:`~nibabel.gifti.gifti.GiftiImage`
            Data for the both hemispheres.
 
         .. nilearn_versionchanged:: 0.15.0
 
             Values of the dictionary can be
-            :obj:`nibabel.gifti.GiftiImage`.
+            :obj:`~nibabel.gifti.gifti.GiftiImage`.
 
     dtype : DTypeLike object, default=None
         dtype to enforce on the data.
@@ -1590,7 +1590,7 @@ def load_surf_data(
     Parameters
     ----------
     surf_data : :obj:`str`, :obj:`pathlib.Path`, :obj:`numpy.ndarray` \
-                or :obj:`nibabel.gifti.GiftiImage`
+                or :obj:`~nibabel.gifti.gifti.GiftiImage`
         Either a file containing surface data (valid format are .gii,
         .gii.gz, .mgz, .nii, .nii.gz, or Freesurfer specific files such as
         .thickness, .curv, .sulc, .annot, .label), lists of 1D data files are
@@ -1713,7 +1713,7 @@ def check_extensions(
 
 
 def _gifti_img_to_mesh(gifti_img):
-    """Load surface image in nibabel.gifti.GiftiImage to data.
+    """Load surface image in GiftiImage to data.
 
     Used by load_surf_mesh function in common to surface mesh
     acceptable to .gii or .gii.gz
@@ -1906,7 +1906,7 @@ def load_surf_mesh(
     ----------
     surf_mesh : :obj:`str`, :obj:`pathlib.Path`, or \
         :obj:`numpy.ndarray` or :obj:`~nilearn.surface.InMemoryMesh` \
-        or :obj:`nibabel.gifti.GiftiImage`
+        or :obj:`~nibabel.gifti.gifti.GiftiImage`
         Either a file containing surface :term:`mesh` geometry
         (valid formats are .gii .gii.gz or Freesurfer specific files
         such as .orig, .pial, .sphere, .white, .inflated)
@@ -1914,13 +1914,13 @@ def load_surf_mesh(
         tuple or a namedtuple with the fields "coordinates" and "faces",
         or an :obj:`~nilearn.surface.InMemoryMesh` object with "coordinates"
         and "faces" attributes,
-        or a :obj:`nibabel.gifti.GiftiImage` containing
+        or a :obj:`~nibabel.gifti.gifti.GiftiImage` containing
         a ``NIFTI_INTENT_POINTSET`` and a ``NIFTI_INTENT_TRIANGLE``
         data array.
 
         .. nilearn_versionchanged:: 0.15.0
 
-            Can be a :obj:`nibabel.gifti.GiftiImage`.
+            Can be a :obj:`~nibabel.gifti.gifti.GiftiImage`.
 
     Returns
     -------
