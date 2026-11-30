@@ -31,6 +31,18 @@ HIGHLIGHTS
 Fixes
 -----
 
+- :bdg-dark:`Code` Fix :func:`~nilearn.connectome.group_sparse_covariance` and :class:`~nilearn.connectome.GroupSparseCovariance` returning divergent, non-positive-definite precision matrices when ``alpha=0`` (:gh:`6681` by `Yuvraj Lamba`_).
+
+- :bdg-dark:`Code` Fix error messages for empty inputs to multi-image mask functions and arrays with more than two dimensions in mass-univariate normalization (:gh:`6760` by `Eva B <https://github.com/evadiva3>`_).
+
+- :bdg-dark:`Code` Fix :func:`~nilearn.signal.clean` interpolating the wrong volumes when ``sample_mask`` is combined with ``filter="butterworth"``: the volumes mirrored from the end of the run were filled instead of the censored ones, so censored volumes could keep their raw values, shifting the output (:gh:`6771` by `Brent McPherson <https://github.com/bcmcpher>`_).
+
+- :bdg-dark:`Code` Fix division of a :class:`~nilearn.glm.Contrast` by a scalar on Python 3 (:gh:`6756` by `Eva B <https://github.com/evadiva3>`_).
+
+- :bdg-dark:`Code` Fix :class:`~nilearn.maskers.MultiNiftiMasker` and other multi-image maskers raising a ``ValueError`` or ``AttributeError`` when ``high_variance_confounds=True`` was combined with a per-image ``confounds`` entry that was itself a list or tuple of several confound sources (:gh:`6726` by `Siddhardha Nanda`_).
+
+- :bdg-dark:`Code` Fix functions like :func:`~nilearn.image.concat_imgs` or :func:`~nilearn.glm.second_level.non_parametric_inference` reshaping in place the data of the 1D :class:`~nilearn.surface.SurfaceImage` passed as input. As a consequence, ``transform`` of :class:`~nilearn.maskers.SurfaceLabelsMasker` and :class:`~nilearn.maskers.SurfaceMapsMasker` now returns a 1D array for a single 1D surface image, and ``inverse_transform`` returns a 1D surface image for a 1D array, like other surface maskers (:gh:`6772` by `Rémi Gau`_).
+
 - :bdg-dark:`Code` Fix :func:`~nilearn.image.clean_img` reshaping its output using the raw ``sample_mask`` shape instead of the actual cleaned-signal shape, which raised a ``ValueError`` whenever ``sample_mask`` was passed as a boolean array (:gh:`6709` by `Siddhardha Nanda`_).
 
 - :bdg-dark:`Code` Check tar extraction destinations by path components so sibling directories with a shared name prefix are rejected (:gh:`6654` by `Jeffrey Cooney <https://github.com/jdotc1>`_).
@@ -65,6 +77,10 @@ Fixes
 Enhancements
 ------------
 
+- :bdg-success:`API` The ``confounds`` parameter of :func:`~nilearn.signal.clean` and :func:`~nilearn.image.clean_img` now also accepts polars dataframes (alone or in a list or tuple) (:gh:`6730` by `Rémi Gau`_).
+
+- :bdg-success:`API` The ``index`` parameter of :func:`~nilearn.image.index_img` now also accepts polars dataframes and series, as well as pandas dataframes for surface images. Dataframes passed as ``index`` must have a single column: they used to be flattened, which gave an index longer than the image (:gh:`6730` by `Rémi Gau`_).
+
 - :bdg-primary:`Doc` Add privacy-friendly page view analytics with `GoatCounter <https://www.goatcounter.com/>`_ to the documentation website (:gh:`6393` by `Rémi Gau`_).
 
 - :bdg-dark:`Code` Use a `rich <https://github.com/Textualize/rich>`_ progress bar to report dataset download progress when it is installed (:gh:`6434` by `Rémi Gau`_).
@@ -77,17 +93,32 @@ Enhancements
 
 - :bdg-success:`API` :class:`~nilearn.utils.InputTags` is now part of the public API in :mod:`nilearn.utils`, so that third-party estimators can declare whether they accept Nifti and / or surface images (:gh:`6563` by `Aniket Singh Yadav`_).
 
+- :bdg-success:`API` Warnings about non-finite values in images are now ``RuntimeWarning`` instead of ``UserWarning`` (:gh:`6778` by `Cedric Conday`_).
+
 - :bdg-dark:`Code` Name columns of signals extracted as dataframes by :meth:`~maskers.NiftiSpheresMasker.transform` (:gh:`6599` by `Rémi Gau`_).
 
 - :bdg-info:`Plotting` add a ``plot_predicted_signal_and_residuals`` method to :class:`~glm.first_level.FirstLevelModel` and :class:`~glm.second_level.SecondLevelModel` to easily visualize predicted VS observed time series as well as residuals time series and distribution at given coordinates or for some regions (:gh:`5761` by `Fernanda Ponce`_).
 
 - :bdg-secondary:`Maint` Refactor ``math_img`` and ``new_img_like`` to reduce complexity (:gh:`6676` by `Akaash P`_)
 
+- :bdg-secondary:`Maint` Refactor ``threshold_img`` to reduce complexity (:gh:`6629` by `Yuvraj Lamba`_).
+
+- :bdg-warning:`Test` Give explicit names to the tests in ``nilearn/glm/tests/test_hemodynamic_models.py`` (:gh:`6747` by `Rishit Garg`_).
+
 - :bdg-success:`API` The ``seeds`` parameter of :class:`~maskers.NiftiSpheresMasker` now also accepts a single triplet of coordinates, for example ``NiftiSpheresMasker(seeds=(0, -52, 18))`` (:gh:`6700` by `Rémi Gau`_).
+
+- :bdg-info:`Plotting` Allow passing ``cmap`` and ``gridsize`` to :func:`~nilearn.plotting.plot_img_comparison`; both were hardcoded to ``inferno`` and ``100`` (:gh:`6752` by `Plato Ism`_).
 
 Changes
 -------
 
+- :bdg-secondary:`Maint` The data downloaded by the following fetchers is now hosted on `Zenodo <https://zenodo.org/>`_ instead of OSF or FTP servers: :func:`~datasets.fetch_atlas_allen_2011`, :func:`~datasets.fetch_atlas_talairach`, :func:`~datasets.fetch_atlas_aal`, :func:`~datasets.fetch_atlas_yeo_2011`, :func:`~datasets.fetch_ds000030_urls`, :func:`~datasets.fetch_icbm152_2009`, :func:`~datasets.fetch_language_localizer_demo_dataset`, :func:`~datasets.fetch_localizer_first_level` and :func:`~datasets.fetch_surf_fsaverage` (for ``fsaverage3``, ``fsaverage4``, ``fsaverage6`` and ``fsaverage7``). The Yeo 2011 atlas is now stored in a ``yeo_2011_atlas`` folder in the nilearn data directory, so it will be downloaded again (:gh:`6641` by `Rémi Gau`_).
+
+- :bdg-secondary:`Maint` Dataset fetchers now retry downloads up to 3 times, with an increasing pause between attempts, when a server times out or returns a transient error (``429``, ``500``, ``502``, ``503`` or ``504``). This makes fetching data from occasionally unreliable servers (like OSF) more robust (:gh:`6641` by `Rémi Gau`_).
+
+- :bdg-secondary:`Maint` Dataset fetchers now only display a ``rich`` download progress bar when the output is an interactive terminal or a notebook (Jupyter or marimo). Otherwise (for example in continuous integration or when the output is redirected to a file) a simpler text report is used, to avoid stray terminal control characters and repeated progress lines in logs (:gh:`6641` by `Rémi Gau`_).
+
+- :bdg-secondary:`Maint` `narwhals <https://narwhals-dev.github.io/narwhals/>`_ (version 2.0.1 or higher) is now a required dependency of Nilearn. It will be used to support dataframes from other libraries than pandas (for example polars) in the public API (:gh:`6730` by `Rémi Gau`_).
 
 - :bdg-danger:`Deprecation` The ``return_label_maps`` parameter of :func:`~reporting.get_clusters_table` is deprecated and will be removed in version 0.17.0, when cluster label maps will always be returned together with the table (:gh:`6376` by `Mohammad Sadeghi Hardengi`_).
 
