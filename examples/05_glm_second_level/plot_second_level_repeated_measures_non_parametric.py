@@ -5,7 +5,7 @@ Non-parametric group-level inference for repeated measures
 When doing a group analysis,
 we can often choose between:
 
-- computing contrast between conditions at the subect level
+- computing contrast between conditions at the subject level
   and passing that contrast image at the group level
   where we end up with one image per subject,
 
