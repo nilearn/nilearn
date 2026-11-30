@@ -41,6 +41,7 @@ from nilearn.datasets._utils import (
     read_md5_sum_file,
     tree,
     uncompress_file,
+    zenodo_url,
 )
 from nilearn.datasets.struct import load_fsaverage
 from nilearn.image import check_niimg, get_data
@@ -50,6 +51,7 @@ from nilearn.nilearn_typing import (
     DataDir,
     NSubject,
     Resume,
+    TypedBunch,
     Url,
     Verbose,
 )
@@ -66,7 +68,7 @@ def fetch_haxby(
     url: Url = None,
     resume: Resume = True,
     verbose: Verbose = 1,
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Download and loads complete the Haxby dataset.
 
     See :footcite:t:`Haxby2001`.
@@ -94,7 +96,7 @@ def fetch_haxby(
 
     Returns
     -------
-    data : :obj:`sklearn.utils.Bunch`
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
         - 'anat': :obj:`list` of :obj:`str`.
@@ -128,10 +130,6 @@ def fetch_haxby(
         - 't_r': :obj:`float`
             Repetition time of the functional data.
 
-    References
-    ----------
-    .. footbibliography::
-
     Notes
     -----
     %(fetcher_note)s
@@ -147,6 +145,10 @@ def fetch_haxby(
 
     Run 8 in subject 5 does not contain any task labels.
     The anatomical image for subject 6 is unavailable.
+
+    References
+    ----------
+    .. footbibliography::
     """
     check_params(locals())
 
@@ -295,7 +297,7 @@ def fetch_adhd(
     url: Url = None,
     resume: Resume = True,
     verbose: Verbose = 1,
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Download and load the ADHD :term:`resting-state` dataset.
 
     For more information
@@ -317,7 +319,7 @@ def fetch_adhd(
 
     Returns
     -------
-    data : :obj:`sklearn.utils.Bunch`
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
         - 'func':
@@ -335,7 +337,6 @@ def fetch_adhd(
     Notes
     -----
     %(fetcher_note)s
-
     """
     check_params(locals())
 
@@ -471,7 +472,7 @@ def fetch_miyawaki2008(
     url: Url = None,
     resume: Resume = True,
     verbose: Verbose = 1,
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Download and loads Miyawaki et al. 2008 dataset (153MB).
 
     See :footcite:t:`Miyawaki2008`.
@@ -485,7 +486,7 @@ def fetch_miyawaki2008(
 
     Returns
     -------
-    data : Bunch
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
         - 'func': :obj:`list` of :obj:`str`
@@ -499,14 +500,13 @@ def fetch_miyawaki2008(
             Path to nifti file containing a background image usable as a
             background image for miyawaki images.
 
-    References
-    ----------
-    .. footbibliography::
-
     Notes
     -----
     %(fetcher_note)s
 
+    References
+    ----------
+    .. footbibliography::
     """
     check_params(locals())
 
@@ -635,7 +635,7 @@ def fetch_localizer_contrasts(
     data_dir: DataDir = None,
     resume: Resume = True,
     verbose: Verbose = 1,
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Download and load Brainomics/Localizer dataset (94 subjects).
 
     "The Functional Localizer is a simple and fast acquisition
@@ -750,7 +750,7 @@ def fetch_localizer_contrasts(
 
     Returns
     -------
-    data : Bunch
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
         - 'cmaps': :obj:`list` of :obj:`str`
@@ -769,11 +769,6 @@ def fetch_localizer_contrasts(
     References
     ----------
     .. footbibliography::
-
-    See Also
-    --------
-    nilearn.datasets.fetch_localizer_button_task
-
     """
     check_params(locals())
 
@@ -977,7 +972,7 @@ def fetch_localizer_calculation_task(
     n_subjects: NSubject = 1,
     data_dir: DataDir = None,
     verbose: Verbose = 1,
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Fetch calculation task contrast maps from the localizer.
 
     .. nilearn_deprecated:: 0.15.0
@@ -999,9 +994,13 @@ def fetch_localizer_calculation_task(
 
     Returns
     -------
-    data : Bunch
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
-        'cmaps': string list, giving paths to nifti contrast maps
+        'cmaps': string list, giving paths to nifti contrast maps.
+
+    See Also
+    --------
+    nilearn.datasets.fetch_localizer_contrasts
 
     Notes
     -----
@@ -1010,12 +1009,6 @@ def fetch_localizer_calculation_task(
     This function is only a caller for the fetch_localizer_contrasts in order
     to simplify examples reading and understanding.
     The 'calculation (auditory and visual cue)' contrast is used.
-
-    See Also
-    --------
-    nilearn.datasets.fetch_localizer_button_task
-    nilearn.datasets.fetch_localizer_contrasts
-
     """
     check_params(locals())
 
@@ -1049,10 +1042,17 @@ def fetch_localizer_calculation_task(
 @fill_doc
 def fetch_localizer_button_task(
     data_dir: DataDir = None, verbose: Verbose = 1
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Fetch left vs right button press :term:`contrast` maps \
        from the localizer.
 
+    .. nilearn_deprecated:: 0.15.0
+
+        ``fetch_localizer_button_task`` will be removed
+        in version 0.17.0.
+        Use :func:`~nilearn.datasets.fetch_localizer_contrasts`
+        with ``contrasts=["left vs right button press"]``
+        instead.
 
     Parameters
     ----------
@@ -1062,12 +1062,16 @@ def fetch_localizer_button_task(
 
     Returns
     -------
-    data : Bunch
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
         - 'cmaps': string list, giving paths to nifti :term:`contrast` maps
         - 'tmap': string, giving paths to nifti :term:`contrast` maps
         - 'anat': string, giving paths to normalized anatomical image
+
+    See Also
+    --------
+    nilearn.datasets.fetch_localizer_contrasts
 
     Notes
     -----
@@ -1076,14 +1080,20 @@ def fetch_localizer_button_task(
     This function is only a caller for the fetch_localizer_contrasts in order
     to simplify examples reading and understanding.
     The 'left vs right button press' contrast is used.
-
-    See Also
-    --------
-    nilearn.datasets.fetch_localizer_contrasts
-
-
     """
     check_params(locals())
+
+    # TODO (nilearn >= 0.17.0) remove the function
+    warnings.warn(
+        category=FutureWarning,
+        message=(
+            "'fetch_localizer_button_task' is deprecated "
+            "and will be removed in Nilearn 0.17.0.\n"
+            "Use 'fetch_localizer_contrasts' with"
+            "contrast='left vs right button press'."
+        ),
+        stacklevel=find_stack_level(),
+    )
 
     data = fetch_localizer_contrasts(
         ["left vs right button press"],
@@ -1113,14 +1123,13 @@ def fetch_abide_pcp(
     url: Url = None,
     verbose: Verbose = 1,
     **kwargs: Any,
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Fetch ABIDE dataset.
 
     Fetch the Autism Brain Imaging Data Exchange (ABIDE) dataset wrt criteria
     that can be passed as parameter. Note that this is the preprocessed
     version of ABIDE provided by the preprocess connectome projects (PCP).
     See :footcite:t:`Nielsen2013`.
-
 
     Parameters
     ----------
@@ -1190,69 +1199,69 @@ def fetch_abide_pcp(
     data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
-    - 'description': :obj:`str`, description of the dataset.
+        - 'description': :obj:`str`, description of the dataset.
 
-    - 'phenotypic': :obj:`pandas.DataFrame`
-      phenotypic information for each subject.
+        - 'phenotypic': :obj:`pandas.DataFrame`
+          Phenotypic information for each subject.
 
-    - Specific Derivative Keys:
-      Additional keys,'func_preproc' being the default, are
-      introduced based on the provided 'derivatives'
-      parameter during fetching. Any combination of the
-      parameters below may occur.
+        - Specific Derivative Keys:
+          Additional keys,'func_preproc' being the default, are
+          introduced based on the provided 'derivatives'
+          parameter during fetching. Any combination of the
+          parameters below may occur.
 
-        - 'func_preproc' (default): :obj:`numpy.ndarray`,
-          paths to preprocessed functional MRI data in NIfTI format.
-          This key is present by default when fetching the dataset.
-        - 'alff': :obj:`numpy.ndarray`,
-          amplitude values of low-frequency fluctuations
-          in functional MRI data.
-        - 'degree_binarize': :obj:`numpy.ndarray`,
-          data specific to binarized node degree in brain networks.
-        - 'degree_weighted': :obj:`numpy.ndarray`,
-          data specific to weighted node degree,
-          considering connectivity strength in brain networks.
-        - 'dual_regression': :obj:`numpy.ndarray`,
-          results from dual regression analysis,
-          often involving the identification of resting-state networks.
-        - 'eigenvector_binarize': :obj:`numpy.ndarray`,
-          data specific to binarized eigenvector
-          centrality, a measure of node influence in brain networks.
-        - 'eigenvector_weighted': :obj:`numpy.ndarray`,
-          data specific to weighted eigenvector
-          centrality, reflecting node influence with consideration
-          of connectivity strength.
-        - 'falff': :obj:`numpy.ndarray`,
-          data specific to fractional amplitude values of
-          low-frequency fluctuations.
-        - 'func_mask': :obj:`numpy.ndarray`,
-          functional mask data, often used to define regions of interest.
-        - 'func_mean': :obj:`numpy.ndarray`,
-          mean functional MRI data,
-          representing average activity across the brain.
-        - 'lfcd': :obj:`numpy.ndarray`,
-          data specific to local functional connectivity density
-          in brain networks.
-        - 'reho': :obj:`numpy.ndarray`,
-          data specific to regional homogeneity in functional MRI data.
-        - 'rois_aal': :obj:`numpy.ndarray`,
-          data specific to anatomical regions
-          defined by the Automatic Anatomical Labeling atlas.
-        - 'rois_cc200': :obj:`numpy.ndarray`
-          data specific to regions defined by the Craddock 200 atlas.
-        - 'rois_cc400': :obj:`numpy.ndarray`,
-          data specific to regions defined by the Craddock 400 atlas.
-        - 'rois_dosenbach160': :obj:`numpy.ndarray`,
-          data specific to regions defined by the Dosenbach 160 atlas.
-        - 'rois_ez': :obj:`numpy.ndarray`,
-          data specific to regions defined by the EZ atlas.
-        - 'rois_ho': :obj:`numpy.ndarray`,
-          data specific to regions defined by the Harvard-Oxford atlas.
-        - 'rois_tt': :obj:`numpy.ndarray`,
-          data specific to regions defined by the Talairach atlas.
-        - 'vmhc': :obj:`numpy.ndarray`,
-          data specific to voxel-mirrored homotopic connectivity in
-          functional MRI data.
+            - 'func_preproc' (default): :obj:`numpy.ndarray`,
+              paths to preprocessed functional MRI data in NIfTI format.
+              This key is present by default when fetching the dataset.
+            - 'alff': :obj:`numpy.ndarray`,
+              amplitude values of low-frequency fluctuations
+              in functional MRI data.
+            - 'degree_binarize': :obj:`numpy.ndarray`,
+              data specific to binarized node degree in brain networks.
+            - 'degree_weighted': :obj:`numpy.ndarray`,
+              data specific to weighted node degree,
+              considering connectivity strength in brain networks.
+            - 'dual_regression': :obj:`numpy.ndarray`,
+              results from dual regression analysis,
+              often involving the identification of resting-state networks.
+            - 'eigenvector_binarize': :obj:`numpy.ndarray`,
+              data specific to binarized eigenvector
+              centrality, a measure of node influence in brain networks.
+            - 'eigenvector_weighted': :obj:`numpy.ndarray`,
+              data specific to weighted eigenvector
+              centrality, reflecting node influence with consideration
+              of connectivity strength.
+            - 'falff': :obj:`numpy.ndarray`,
+              data specific to fractional amplitude values of
+              low-frequency fluctuations.
+            - 'func_mask': :obj:`numpy.ndarray`,
+              functional mask data, often used to define regions of interest.
+            - 'func_mean': :obj:`numpy.ndarray`,
+              mean functional MRI data,
+              representing average activity across the brain.
+            - 'lfcd': :obj:`numpy.ndarray`,
+              data specific to local functional connectivity density
+              in brain networks.
+            - 'reho': :obj:`numpy.ndarray`,
+              data specific to regional homogeneity in functional MRI data.
+            - 'rois_aal': :obj:`numpy.ndarray`,
+              data specific to anatomical regions
+              defined by the Automatic Anatomical Labeling atlas.
+            - 'rois_cc200': :obj:`numpy.ndarray`
+              data specific to regions defined by the Craddock 200 atlas.
+            - 'rois_cc400': :obj:`numpy.ndarray`,
+              data specific to regions defined by the Craddock 400 atlas.
+            - 'rois_dosenbach160': :obj:`numpy.ndarray`,
+              data specific to regions defined by the Dosenbach 160 atlas.
+            - 'rois_ez': :obj:`numpy.ndarray`,
+              data specific to regions defined by the EZ atlas.
+            - 'rois_ho': :obj:`numpy.ndarray`,
+              data specific to regions defined by the Harvard-Oxford atlas.
+            - 'rois_tt': :obj:`numpy.ndarray`,
+              data specific to regions defined by the Talairach atlas.
+            - 'vmhc': :obj:`numpy.ndarray`,
+              data specific to voxel-mirrored homotopic connectivity in
+              functional MRI data.
 
     Notes
     -----
@@ -1264,7 +1273,6 @@ def fetch_abide_pcp(
     References
     ----------
     .. footbibliography::
-
     """
     check_params(locals())
 
@@ -1446,7 +1454,7 @@ def fetch_mixed_gambles(
     resume: Resume = True,
     return_raw_data: bool = False,
     verbose: Verbose = 1,
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Fetch Jimura "mixed gambles" dataset.
 
     See the :ref:`dataset description <mixed_gamble_maps>`
@@ -1553,7 +1561,7 @@ def fetch_megatrawls_netmats(
     data_dir: DataDir = None,
     resume: Resume = True,
     verbose: Verbose = 1,
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Download and return Network Matrices data \
     from MegaTrawls release in HCP.
 
@@ -1610,7 +1618,7 @@ def fetch_megatrawls_netmats(
 
     Returns
     -------
-    data : Bunch
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
         - 'dimensions': int, consists of given input in dimensions.
@@ -1629,7 +1637,6 @@ def fetch_megatrawls_netmats(
     Notes
     -----
     %(fetcher_note)s
-
     """
     check_params(locals())
 
@@ -1803,7 +1810,7 @@ def fetch_surf_nki_enhanced(
     url: Url = None,
     resume: Resume = True,
     verbose: Verbose = 1,
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Download and load the NKI enhanced :term:`resting-state` dataset, \
     preprocessed and projected to the fsaverage5 space surface.
 
@@ -1828,7 +1835,7 @@ def fetch_surf_nki_enhanced(
 
     Returns
     -------
-    data : :obj:`sklearn.utils.Bunch`
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
         - 'func_left': Paths to Gifti files containing resting state
@@ -1849,7 +1856,6 @@ def fetch_surf_nki_enhanced(
     Notes
     -----
     %(fetcher_note)s
-
     """
     check_params(locals())
 
@@ -1991,7 +1997,6 @@ def load_nki(
     -------
     list of SurfaceImage objects
         One image per subject.
-
     """
     check_params(locals())
     check_parameter_in_allowed(mesh_type, ALLOWED_MESH_TYPES, "mesh_type")
@@ -2053,7 +2058,6 @@ def _fetch_development_fmri_participants(
     participants : pandas.DataFrame
         Contains data of each subject age, age group, child or adult,
         gender, handedness.
-
     """
     check_params(locals())
 
@@ -2111,7 +2115,6 @@ def _fetch_development_fmri_functional(
 
     regressors : :obj:`list` of str (tsv files)
         Paths to regressors related to each subject.
-
     """
     check_params(locals())
 
@@ -2182,7 +2185,7 @@ def fetch_development_fmri(
     resume: Resume = True,
     verbose: Verbose = 1,
     age_group: Literal["adults", "child", "both"] = "both",
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Fetch movie watching based brain development dataset (fMRI).
 
     The data is downsampled to 4mm resolution for convenience
@@ -2193,7 +2196,6 @@ def fetch_development_fmri(
     if you are using this dataset.
 
     .. nilearn_versionadded:: 0.5.2
-
 
     Parameters
     ----------
@@ -2223,7 +2225,7 @@ def fetch_development_fmri(
 
     Returns
     -------
-    data : Bunch
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
         - 'func': :obj:`list` of :obj:`str` (Nifti files)
@@ -2258,7 +2260,6 @@ def fetch_development_fmri(
     References
     ----------
     .. footbibliography::
-
     """
     check_params(locals())
 
@@ -2404,9 +2405,9 @@ def _reduce_confounds(regressors, keep_confounds):
 
 
 @fill_doc
-def fetch_language_localizer_demo_dataset(
+def fetch_language_localizer_demo_dataset(  # numpydoc ignore=RT05
     data_dir: DataDir = None, verbose: Verbose = 1
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Download language localizer demo dataset.
 
     For more information
@@ -2431,9 +2432,9 @@ def fetch_language_localizer_demo_dataset(
     """
     check_params(locals())
 
-    url = "https://osf.io/nh987/download"
+    url = zenodo_url(24525274, "language_localizer.zip")
     # back up URL in case the one above fails
-    backup_url = "https://osf.io/3dj2a/download"
+    backup_url = "https://osf.io/nh987/download"
 
     main_folder = "fMRI-language-localizer-demo-dataset"
 
@@ -2441,7 +2442,9 @@ def fetch_language_localizer_demo_dataset(
         main_folder, data_dir=data_dir, verbose=verbose
     )
 
-    try:
+    def fetch_and_uncompress(
+        main_folder: str, url: str, dataset_dir: Path, verbose: Verbose
+    ) -> None:
         # The files_spec needed for fetch_files
         files_spec = [
             (f"{main_folder}.zip", url, {"move": f"{main_folder}.zip"})
@@ -2453,28 +2456,20 @@ def fetch_language_localizer_demo_dataset(
                 dataset_dir, files_spec, resume=True, verbose=verbose
             )
             uncompress_file(downloaded_files[0])
+
+    try:
+        fetch_and_uncompress(main_folder, url, dataset_dir, verbose)
     except Exception:
-        # The files_spec needed for fetch_files
-        files_spec = [
-            (f"{main_folder}.zip", backup_url, {"move": f"{main_folder}.zip"})
-        ]
-        # Only download if directory is empty
-        # Directory will have been created by the call to get_dataset_dir above
-        if not list(dataset_dir.iterdir()):
-            downloaded_files = fetch_files(
-                dataset_dir, files_spec, resume=True, verbose=verbose
-            )
-            uncompress_file(downloaded_files[0])
+        fetch_and_uncompress(main_folder, backup_url, dataset_dir, verbose)
 
     file_list = [
         str(path) for path in dataset_dir.rglob("*") if path.is_file()
     ]
 
-    description = Description.from_registry("language_localizer_demo")
     return Bunch(
         data_dir=str(dataset_dir),
         func=sorted(file_list),
-        description=description,
+        description=Description.from_registry("language_localizer_demo"),
     )
 
 
@@ -2526,12 +2521,13 @@ def fetch_ds000030_urls(
     Notes
     -----
     %(fetcher_note)s
-
     """
     check_params(locals())
 
     DATA_PREFIX = "ds000030/ds000030_R1.0.4/uncompressed"
-    FILE_URL = "https://osf.io/86xj7/download"
+    FILE_URL = zenodo_url(
+        24504835, "nilearn_fetcher_openneuro_dataset_urls.json"
+    )
 
     dataset_dir = get_dataset_dir(
         DATA_PREFIX,
@@ -2598,7 +2594,6 @@ def select_from_index(
     -------
     urls : :obj:`list` of :obj:`str`
         Sorted list of filtered dataset directories.
-
     """
     check_params(locals())
 
@@ -2724,6 +2719,11 @@ def fetch_openneuro_dataset(
     downloaded_files : :obj:`list` of :obj:`str`
         Absolute paths of downloaded files on disk.
 
+    See Also
+    --------
+    :func:`fetch_ds000030_urls`
+    :func:`patch_openneuro_dataset`
+
     Notes
     -----
     %(fetcher_note)s
@@ -2736,12 +2736,6 @@ def fetch_openneuro_dataset(
     This copy includes filenames that are not compliant with the current
     version of :term:`BIDS`, so this function also calls
     :func:`patch_openneuro_dataset` to generate BIDS-compliant symlinks.
-
-    See Also
-    --------
-    :func:`fetch_ds000030_urls`
-    :func:`patch_openneuro_dataset`
-
     """
     check_params(locals())
 
@@ -2828,9 +2822,9 @@ def fetch_openneuro_dataset(
 
 
 @fill_doc
-def fetch_localizer_first_level(
+def fetch_localizer_first_level(  # numpydoc ignore=RT05
     data_dir: DataDir = None, verbose: Verbose = 1
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Download a first-level localizer :term:`fMRI` dataset.
 
     For more information
@@ -2844,7 +2838,7 @@ def fetch_localizer_first_level(
 
     Returns
     -------
-    data : :obj:`sklearn.utils.Bunch`
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
         %(localizer_first_level_content)s
@@ -2855,7 +2849,7 @@ def fetch_localizer_first_level(
     """
     check_params(locals())
 
-    url = "https://osf.io/2bqxn/download"
+    url = zenodo_url(24504517, "localizer_first_level.zip")
     epi_img = "sub-12069_task-localizer_space-MNI305.nii.gz"
     events = "sub-12069_task-localizer_events.tsv"
     opts = {"uncompress": True}
@@ -2901,7 +2895,7 @@ def fetch_spm_auditory(
     data_dir: DataDir = None,
     data_name: str = "spm_auditory",
     verbose: Verbose = 1,
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Fetch :term:`SPM` auditory single-subject data.
 
     See :footcite:t:`spm_auditory`.
@@ -2917,7 +2911,7 @@ def fetch_spm_auditory(
 
     Returns
     -------
-    data : :obj:`sklearn.utils.Bunch`
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
         - 'anat': :obj:`list` of :obj:`str`.
@@ -2935,14 +2929,13 @@ def fetch_spm_auditory(
         - 't_r' : :obj:`float`.
             Repetition time in seconds of the functional images.
 
-    References
-    ----------
-    .. footbibliography::
-
-
     Notes
     -----
     %(fetcher_note)s
+
+    References
+    ----------
+    .. footbibliography::
     """
     check_params(locals())
 
@@ -3126,11 +3119,11 @@ def _make_events_file_spm_multimodal_fmri(_subject_data, session):
     reason="parameter is unused",
     end_version="0.17.0",
 )
-def fetch_spm_multimodal_fmri(
+def fetch_spm_multimodal_fmri(  # numpydoc ignore=RT05
     data_dir: DataDir = None,
     data_name: str = "spm_multimodal_fmri",
     verbose: Verbose = 1,
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Fetcher for Multi-modal Face Dataset.
 
     For more information,
@@ -3149,7 +3142,7 @@ def fetch_spm_multimodal_fmri(
 
     Returns
     -------
-    data : :obj:`sklearn.utils.Bunch`
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
         %(spm_multimodal_content)s
@@ -3180,7 +3173,7 @@ def fetch_spm_multimodal_fmri(
 @fill_doc
 def fetch_fiac_first_level(
     data_dir: DataDir = None, verbose: Verbose = 1
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Download a first-level fiac :term:`fMRI` dataset (2 runs).
 
     For more information
@@ -3194,7 +3187,7 @@ def fetch_fiac_first_level(
 
     Returns
     -------
-    data : :obj:`sklearn.utils.Bunch`
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
          %(fiac_content)s
@@ -3202,7 +3195,6 @@ def fetch_fiac_first_level(
     Notes
     -----
     %(fetcher_note)s
-
     """
     check_params(locals())
 
@@ -3287,15 +3279,14 @@ def load_sample_motor_activation_image() -> str:
     str
         Path to the sample functional image.
 
-    Notes
-    -----
-    The 'left vs right button press' contrast is used:
-    https://neurovault.org/images/10426/
-
     See Also
     --------
     nilearn.datasets.fetch_neurovault_ids
     nilearn.datasets.fetch_neurovault
-    nilearn.datasets.fetch_neurovault_auditory_computation_task
+
+    Notes
+    -----
+    The 'left vs right button press' contrast is used:
+    https://neurovault.org/images/10426/
     """
     return str(Path(__file__).parent / "data" / "image_10426.nii.gz")

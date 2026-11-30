@@ -93,6 +93,14 @@ If you want to contribute code:
   to get started, :nilearn-gh:`known bugs <labels/Bug>`,
   or :nilearn-gh:`proposed enhancements <labels/Enhancement>`.
 
+  If you want to help with a known issue,
+  make sure it has not been assigned to someone else
+  or that no open PR is associated with that issue.
+
+  If you want an issue to be assigned to you,
+  notify the Nilearn dev-team by adding ``@nilearn/triaging``
+  to one comment in the issue.
+
 Please see the :ref:`contributing_code` section for more detailed information, including
 instructions for  `Setting up your environment`_ and a description of the `Contribution Guidelines`_.
 
@@ -837,6 +845,23 @@ main documentation and
 `sphinx-gallery <https://sphinx-gallery.github.io/stable/index.html>`_ for the
 example tutorials. If you want to work on those, check out next section to
 learn how to use those tools to build documentation.
+
+Examples
+--------
+
+All examples must give some description of the data they use
+in an admonition at the beginning of the example,
+and link to the full dataset description
+(see in ``nilearn/datasets/description``).
+
+.. code-block:: python
+
+      # .. admonition:: dataset
+      #
+      #    This example uses the :ref:`haxby dataset <haxby_dataset>`.
+      #
+
+Where possible the dataset used should be mentioned in the title of the example.
 
 Reports
 -------

@@ -18,12 +18,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import requests
+from requests.adapters import HTTPAdapter, Retry
 
 from nilearn._utils import logger
 from nilearn._utils.docs import (
     fill_doc,
     render_description_directives,
 )
+from nilearn._utils.helpers import is_notebook
 from nilearn._utils.logger import _has_rich, find_stack_level, readable_time
 from nilearn._utils.param_validation import (
     check_is_of_allowed_type,
@@ -34,6 +36,15 @@ from nilearn.datasets.utils import get_data_dirs
 from nilearn.nilearn_typing import NSubject, Verbose
 
 _REQUESTS_TIMEOUT = (15.1, 61)
+
+# Retry policy for HTTP(S) downloads.
+# Some servers hosting datasets (e.g. OSF)
+# occasionally time out or return server errors:
+# retry a few times with an exponential backoff
+# (2, 4, 8 seconds between attempts) before giving up.
+_DOWNLOAD_RETRIES = 3
+_DOWNLOAD_BACKOFF_FACTOR = 2
+_RETRY_STATUS_CODES = (429, 500, 502, 503, 504)
 PACKAGE_DIRECTORY = Path(__file__).absolute().parent
 
 
@@ -142,7 +153,6 @@ def _chunk_report_(
         If not resuming, set to zero.
 
     %(verbose)s
-
     """
     if not total_size:
         logger.log(f"\rDownloaded {int(bytes_so_far)} of ? bytes.", verbose)
@@ -167,6 +177,36 @@ def _chunk_report_(
         )
 
 
+def _use_rich_progress() -> bool:
+    """Check whether a rich progress bar should be used for downloads.
+
+    The progress bar redraws itself in place
+    using terminal control sequences.
+    When the output is not an interactive terminal
+    (for example in continuous integration or when redirected to a file),
+    those sequences end up as stray characters in the logs
+    and each redraw becomes a new line.
+
+    So a rich progress bar is only used if rich is installed
+    and the output is an interactive terminal
+    or a notebook (Jupyter or marimo).
+    """
+    if not _has_rich():
+        return False
+
+    if is_notebook():
+        return True
+
+    isatty = getattr(sys.stdout, "isatty", None)
+    if isatty is None:
+        return False
+    try:
+        return bool(isatty())
+    except ValueError:
+        # stdout is closed
+        return False
+
+
 @fill_doc
 def _chunk_read_(
     response,
@@ -179,7 +219,8 @@ def _chunk_read_(
 ) -> None:
     """Download a file chunk by chunk and show advancement.
 
-    If ``rich`` is installed, a :class:`rich.progress.Progress` bar is
+    If ``rich`` is installed and the output is an interactive terminal
+    or a notebook (Jupyter or marimo), a :class:`rich.progress.Progress` bar is
     used to display advancement. Otherwise, a fallback text-based report
     is printed instead (see :func:`_chunk_report_`).
 
@@ -209,7 +250,6 @@ def _chunk_read_(
     -------
     data : :obj:`str`
         The downloaded file.
-
     """
     try:
         if total_size is None:
@@ -228,7 +268,8 @@ def _chunk_read_(
         )
         total_size = None
 
-    use_rich = report_hook and _has_rich()
+    task_id = None
+    use_rich = report_hook and _use_rich_progress()
     if use_rich:
         from rich.progress import (
             BarColumn,
@@ -264,7 +305,7 @@ def _chunk_read_(
         # otherwise the progress bar stays as the active live display
         # and all subsequent downloads fail.
         if use_rich:
-            progress.start()
+            progress.start()  # type: ignore[unbound-name]
         for chunk in response.iter_content(chunk_size):
             bytes_so_far += len(chunk)
 
@@ -303,7 +344,7 @@ def get_dataset_dir(
 
     %(data_dir)s
 
-    default_paths : :obj:`list` of string or None, default=None
+    default_paths : :obj:`list` of :obj:`str` or None, default=None
         Default system paths in which the dataset may already have been
         installed by a third party software. They will be checked first.
 
@@ -324,7 +365,6 @@ def get_dataset_dir(
     3. the global environment variable NILEARN_SHARED_DATA
     4. the user environment variable NILEARN_DATA
     5. nilearn_data in the user home folder
-
     """
     paths = []
     # Search possible data-specific system paths
@@ -415,9 +455,7 @@ def _is_within_directory(directory, target):
     abs_directory = Path(directory).resolve().absolute()
     abs_target = Path(target).resolve().absolute()
 
-    prefix = os.path.commonprefix([abs_directory, abs_target])
-
-    return prefix == str(abs_directory)
+    return abs_target.is_relative_to(abs_directory)
 
 
 def _safe_extract(tar, path=".", members=None, *, numeric_owner=False) -> None:
@@ -455,7 +493,6 @@ def uncompress_file(file_, delete_archive=True, verbose=1) -> None:
     Notes
     -----
     This handles zip, tar, gzip and bzip files only.
-
     """
     logger.log(f"Extracting data from {file_}...", verbose=verbose)
 
@@ -518,11 +555,11 @@ def _filter_column(array, col: str, criteria):
     col : :obj:`str`
         Name of the column.
 
-    criteria : integer (or float), pair of integers, string or list of these
+    criteria : :obj:`int` (or float), pair of integers,
+               :obj:`str` or list of these
         if integer, select elements in column matching integer
         if a tuple, select elements between the limits given by the tuple
         if a string, select elements that match the string
-
     """
     # Raise an error if the column does not exist. This is the only way to
     # test it across all possible types (pandas, recarray...)
@@ -578,7 +615,6 @@ def filter_columns(array, filters, combination="and"):
     combination : :obj:`str` {'and', 'or'}, default='and'
         String describing the combination operator. Possible values are "and"
         and "or".
-
     """
     check_parameter_in_allowed(combination, ["and", "or"], "combination")
     if combination == "and":
@@ -597,8 +633,11 @@ class _NaiveFTPAdapter(requests.adapters.BaseAdapter):
     def send(
         self,
         request,
+        stream=False,  # noqa: ARG002
         timeout=None,
-        **kwargs,  # noqa: ARG002
+        verify=True,  # noqa: ARG002
+        cert=None,  # noqa: ARG002
+        proxies=None,  # noqa: ARG002
     ):
         with contextlib.suppress(Exception):
             timeout, _ = timeout
@@ -616,6 +655,33 @@ class _NaiveFTPAdapter(requests.adapters.BaseAdapter):
 
     def close(self) -> None:
         pass
+
+
+def _new_session() -> requests.Session:
+    """Create a requests session to download datasets.
+
+    HTTP(S) requests are retried on connection errors, read timeouts
+    and transient server errors (see ``_RETRY_STATUS_CODES``),
+    with an exponential backoff between attempts.
+    ``Retry-After`` headers (e.g. sent with a 429 response) are respected.
+
+    If all retries fail on a server error,
+    the last response is returned
+    so that it can be handled with ``raise_for_status``.
+    """
+    session = requests.Session()
+    retries = Retry(
+        total=_DOWNLOAD_RETRIES,
+        backoff_factor=_DOWNLOAD_BACKOFF_FACTOR,
+        status_forcelist=_RETRY_STATUS_CODES,
+        respect_retry_after_header=True,
+        raise_on_status=False,
+    )
+    adapter = HTTPAdapter(max_retries=retries)
+    session.mount("http://", adapter)
+    session.mount("https://", adapter)
+    session.mount("ftp:", _NaiveFTPAdapter())
+    return session
 
 
 @fill_doc
@@ -666,11 +732,9 @@ def fetch_single_file(
     -----
     If, for any reason, the download procedure fails, all downloaded files are
     removed.
-
     """
     if session is None:
-        with requests.Session() as sess:
-            sess.mount("ftp:", _NaiveFTPAdapter())
+        with _new_session() as sess:
             return fetch_single_file(
                 url,
                 data_dir,
@@ -876,7 +940,7 @@ def fetch_files(data_dir, files, resume=True, verbose=1, session=None):
     ----------
     %(data_dir)s
 
-    files : :obj:`list` of (string, string, dict)
+    files : :obj:`list` of (:obj:`str`, :obj:`str`, dict)
         List of files and their corresponding url with dictionary that contains
         options regarding the files. Eg. (file_path, url, opt). If a file_path
         is not found in data_dir, as in data_dir/file_path the download will
@@ -898,13 +962,11 @@ def fetch_files(data_dir, files, resume=True, verbose=1, session=None):
     -------
     files : :obj:`list` of string
         Absolute paths of downloaded files on disk.
-
     """
     check_params(locals())
 
     if session is None:
-        with requests.Session() as sess:
-            sess.mount("ftp:", _NaiveFTPAdapter())
+        with _new_session() as sess:
             return fetch_files(
                 data_dir,
                 files,
@@ -1031,7 +1093,6 @@ def tree(path, pattern=None, dictionary=False):
 
     dictionary : :obj:`bool`, default=False
         If True, the function will return a dict instead of a list.
-
     """
     path = Path(path)
     files = []
@@ -1055,3 +1116,8 @@ def tree(path, pattern=None, dictionary=False):
     if len(files) > 0:
         dirs["."] = files
     return dirs
+
+
+def zenodo_url(record: int, file: str) -> str:
+    """Build a url for a file on zenodo."""
+    return f"https://zenodo.org/api/records/{record}/files/{file}/content"

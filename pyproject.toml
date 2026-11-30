@@ -9,9 +9,9 @@ dev = [
     { include-group = "doc" },
     { include-group = "style" },
     { include-group = "rich" },
-    "docstring_parser",
-    "tox>=4",
-    "tox-uv"
+    "tox>=4.0.0",
+    "tox-uv>=1.0.0",
+    "docstring_parser>=0.18.0"
 ]
 # Requirements necessary for building the documentation
 doc = [
@@ -40,6 +40,7 @@ doc = [
 ]
 min = [
     "joblib==1.5.0",
+    "narwhals==2.0.1",
     "nibabel==5.2.0",
     "numpy==1.26.0",
     "pandas==2.3.0",
@@ -47,7 +48,9 @@ min = [
     # scikit-learn version 1.7.0 has a bug that prevents _repr_html_ to run
     # correctly
     # https://scikit-learn.org/stable/whats_new/v1.7.html#sklearn-base
-    "scikit-learn==1.6.0,!=1.7.0",
+    # sklearn 1.9.0 creates sluggish HTML representation of estimators with many features
+    # https://github.com/scikit-learn/scikit-learn/issues/34203
+    "scikit-learn==1.6.0,!=1.7.0,!=1.9.0",
     "scipy==1.12.0",
     "jinja2==3.1.6"
 ]
@@ -60,7 +63,7 @@ min_plotting = [
 # For prettier printing
 rich = ["rich>=12.3.0"]
 # Applying style guide
-style = ['prek']
+style = ['prek>=0.5.0']
 test = [
     { include-group = "test_common" },
     "coverage>=7.0.0",
@@ -73,7 +76,7 @@ test = [
 test_common = [
     "numpydoc>=1.8.0",
     "polars>=1.0.0",
-    "pytest>=8.0.0",
+    "pytest>=9.1.0",
     "pytest-csv>=3.0.0",
     "pytest-randomly>=4.0.0",
     "pytest-reporter-html1>=0.9.2,<0.9.4",
@@ -105,12 +108,15 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python :: 3.14"
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15"
 ]
 dependencies = [
     "joblib>=1.5.0",
+    # same minimum version as scikit-learn, which depends on narwhals
+    # from scikit-learn 1.9.0
+    "narwhals>=2.0.1",
     "nibabel>=5.2.0",
-    "numpy>=1.26.0",
     "pandas>=2.3.0",
     "requests>=2.33.0",
     # sklearn 1.7.0 has a bug that prevents _repr_html_ to run correctly
@@ -119,6 +125,9 @@ dependencies = [
     # https://github.com/scikit-learn/scikit-learn/issues/34203
     "scikit-learn>=1.6.0,!=1.7.0,!=1.9.0",
     "jinja2>=3.1.6",
+    "numpy>=1.26.0",
+    # last scipy bump needed:
+    # https://github.com/nilearn/nilearn/pull/6626/files#r4207802582
     "scipy>=1.12.0",
     "packaging>=26.0.0"
 ]
@@ -296,18 +305,39 @@ name = "assets only imported by reporting, plotting, glm"
 protected_modules = ["nilearn._assets"]
 type = "protected"
 
+[tool.numpydoc_validation]
+# https://numpydoc.readthedocs.io/en/latest/validation.html#built-in-validation-checks
+checks = [
+    "all",
+    "GL06",
+    "GL08",
+    "SS01",
+    "ES01",
+    "PR01",
+    "PR02",
+    "PR03",
+    "PR04",
+    "PR05",
+    "PR07",
+    "PR08",
+    "PR09",
+    "RT01",
+    "RT02",
+    "RT03",
+    "SA01",
+    "SA02",
+    "SA03",
+    "SA04",
+    "SS06",
+    "EX01"
+]
+
 [tool.pyrefly]
-# Errors already present in the code base are listed in the baseline file
-# and are not reported, so only new errors fail the check.
-# Regenerate it with: pyrefly check --update-baseline
-baseline = "pyrefly-baseline.json"
-baseline-format = "minimal"
-baseline-matching-mode = "concise-description"
 # Skip the bodies of unannotated functions and treat their return type
 # as Any, as mypy did.
 check-unannotated-defs = false
 infer-return-types = "never"
-preset = "legacy"
+preset = "default"
 project-excludes = ["**/nilearn_cache/**/*", "**/nilearn/_version.py"]
 project-includes = ["nilearn/**/*.py"]
 python-version = "3.11"
@@ -328,8 +358,7 @@ replace-imports-with-any = [
     "rich.*",
     "scipy.*",
     "sklearn.*",
-    "statsmodels.*",
-    "svg.*"
+    "statsmodels.*"
 ]
 
 [tool.pyrefly.errors]
@@ -339,12 +368,17 @@ redundant-condition = "error"
 # We do not run doctests systematically with "--doctest-modules".
 # This is because some doctests outside of nilearn.plotting require matplotlib
 # and would lead to import errors when run without the plotting dependencies.
-addopts = "-ra --strict-config --strict-markers --showlocals --capture=no -v --template=maint_tools/templates/index.html"
+addopts = "-ra --strict-config --strict-markers --showlocals --capture=no -v --template-dir=maint_tools/templates --template=index.html --max-warnings=650"
 doctest_optionflags = "NORMALIZE_WHITESPACE ELLIPSIS"
 # see https://docs.pytest.org/en/stable/how-to/capture-warnings.html#controlling-warnings
 filterwarnings = [
     # ignoring warnings about using a non-interactive plotting backend
-    'ignore:.*you are using the.*:UserWarning'
+    'ignore:.*you are using the.*:UserWarning',
+    # ignoring warnings from pytest-reporter-html1 when rendering docstrings
+    # with docutils>=0.22 in the HTML test report
+    'ignore:Argument "writer_name" will be removed:PendingDeprecationWarning'
+    # PyparsingDeprecationWarning is ignored in nilearn/conftest.py
+    # only when pyparsing is installed and defines it
 ]
 junit_family = "xunit2"
 log_cli_level = "INFO"
@@ -352,7 +386,7 @@ log_level = "INFO"
 markers = [
     # For tests that exceed the timeout allowed for each test.
     # Slow tests are run separately from the others in a different pytest invocation
-    # with no timeout limit so that slow tests are only run if all "fasts" tests pass.
+    # with a longer timeout limit so that slow tests are only run if all "fasts" tests pass.
     # Also helps find tests that could point
     # to potential performance issues (in the code or in the test).
     "slow",
@@ -362,7 +396,7 @@ markers = [
     "engines",  # used to specify engines for a test to be selected from available ones
     "mpl_image_compare"  # registered here so --strict-markers works without pytest-mpl installed
 ]
-minversion = "8.0"
+minversion = "9.1"
 testpaths = ["nilearn"]
 xfail_strict = true
 

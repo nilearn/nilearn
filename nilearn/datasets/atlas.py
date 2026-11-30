@@ -30,9 +30,10 @@ from nilearn.datasets._utils import (
     fetch_files,
     fetch_single_file,
     get_dataset_dir,
+    zenodo_url,
 )
 from nilearn.image import check_niimg, new_img_like, reorder_img
-from nilearn.nilearn_typing import DataDir, Resume, Url, Verbose
+from nilearn.nilearn_typing import DataDir, Resume, TypedBunch, Url, Verbose
 
 
 class Atlas(Bunch):
@@ -145,7 +146,7 @@ def rgb_to_hex_lookup(
 
 
 @fill_doc
-def fetch_atlas_difumo(
+def fetch_atlas_difumo(  # numpydoc ignore=RT05
     dimension: Literal[64, 128, 256, 512, 1024] = 64,
     resolution_mm: Literal[2, 3] = 2,
     data_dir: DataDir = None,
@@ -163,10 +164,6 @@ def fetch_atlas_difumo(
     see the :ref:`dataset description <difumo_atlas>`.
 
     .. nilearn_versionadded:: 0.7.1
-
-    Notes
-    -----
-    %(fetcher_note)s
 
     Parameters
     ----------
@@ -191,6 +188,9 @@ def fetch_atlas_difumo(
 
         %(difumo_atlas_content)s
 
+    Notes
+    -----
+    %(fetcher_note)s
     """
     check_params(locals())
     atlas_type = "probabilistic"
@@ -251,7 +251,7 @@ def fetch_atlas_difumo(
 
 
 @fill_doc
-def fetch_atlas_craddock_2012(
+def fetch_atlas_craddock_2012(  # numpydoc ignore=RT05
     data_dir: DataDir = None,
     url: Url = None,
     resume: Resume = True,
@@ -331,7 +331,7 @@ def fetch_atlas_craddock_2012(
 
 
 @fill_doc
-def fetch_atlas_destrieux_2009(
+def fetch_atlas_destrieux_2009(  # numpydoc ignore=RT05
     lateralized: bool = True,
     data_dir: DataDir = None,
     url: Url = None,
@@ -372,13 +372,13 @@ def fetch_atlas_destrieux_2009(
 
         %(destrieux_2009_atlas_content)s
 
-    Notes
-    -----
-    %(fetcher_note)s
-
     See Also
     --------
     nilearn.datasets.fetch_atlas_surf_destrieux
+
+    Notes
+    -----
+    %(fetcher_note)s
     """
     check_params(locals())
 
@@ -498,14 +498,13 @@ def fetch_atlas_harvard_oxford(
             can be strictly smaller
             than the number of region names in ``labels``.
 
-    Notes
-    -----
-    %(fetcher_note)s
-
     See Also
     --------
     nilearn.datasets.fetch_atlas_juelich
 
+    Notes
+    -----
+    %(fetcher_note)s
     """
     check_params(locals())
 
@@ -666,14 +665,13 @@ def fetch_atlas_juelich(
             can be strictly smaller
             than the number of region names in ``labels``.
 
-    Notes
-    -----
-    %(fetcher_note)s
-
     See Also
     --------
     nilearn.datasets.fetch_atlas_harvard_oxford
 
+    Notes
+    -----
+    %(fetcher_note)s
     """
     check_params(locals())
 
@@ -904,7 +902,7 @@ def _compute_symmetric_split(source, atlas_niimg, names):
 
 
 @fill_doc
-def fetch_atlas_msdl(
+def fetch_atlas_msdl(  # numpydoc ignore=RT05
     data_dir: DataDir = None,
     url: Url = None,
     resume: Resume = True,
@@ -970,7 +968,9 @@ def fetch_atlas_msdl(
 
 
 @fill_doc
-def fetch_coords_power_2011() -> Bunch[str, pd.DataFrame | str]:
+def fetch_coords_power_2011() -> TypedBunch[
+    str, pd.DataFrame | str
+]:  # numpydoc ignore=RT05
     """Download and load the Power et al. brain atlas composed of 264 ROIs.
 
     For more information
@@ -982,7 +982,6 @@ def fetch_coords_power_2011() -> Bunch[str, pd.DataFrame | str]:
         Dictionary-like object, contains:
 
         %(power_2011_atlas_content)s
-
     """
     csv = PACKAGE_DIRECTORY / "data" / "power_2011.csv"
     rois = pd.read_csv(csv)
@@ -997,7 +996,7 @@ def fetch_coords_power_2011() -> Bunch[str, pd.DataFrame | str]:
 
 
 @fill_doc
-def fetch_atlas_smith_2009(
+def fetch_atlas_smith_2009(  # numpydoc ignore=RT05
     data_dir: DataDir = None,
     url: Url = None,
     resume: Resume = True,
@@ -1099,7 +1098,7 @@ def fetch_atlas_smith_2009(
 
 
 @fill_doc
-def fetch_atlas_yeo_2011(
+def fetch_atlas_yeo_2011(  # numpydoc ignore=RT05
     data_dir: DataDir = None,
     url: Url = None,
     resume: Resume = True,
@@ -1165,13 +1164,10 @@ def fetch_atlas_yeo_2011(
     check_parameter_in_allowed(thickness, ("thin", "thick"), "thickness")
 
     if url is None:
-        url = (
-            "ftp://surfer.nmr.mgh.harvard.edu/pub/data/"
-            "Yeo_JNeurophysiol11_MNI152.zip"
-        )
+        url = zenodo_url(24531234, "yeo_2011.zip")
     opts = {"uncompress": True}
 
-    dataset_name = "yeo_2011"
+    dataset_name = "yeo_2011_atlas"
     keys = (
         "thin_7",
         "thick_7",
@@ -1192,7 +1188,8 @@ def fetch_atlas_yeo_2011(
     )
 
     filenames = [
-        (Path("Yeo_JNeurophysiol11_MNI152", f), url, opts) for f in basenames
+        (Path("yeo_2011", "Yeo_JNeurophysiol11_MNI152", f), url, opts)
+        for f in basenames
     ]
 
     data_dir = get_dataset_dir(
@@ -1202,7 +1199,7 @@ def fetch_atlas_yeo_2011(
         data_dir, filenames, resume=resume, verbose=verbose
     )
 
-    fdescr = Description.from_registry("yeo_2011_atlas")
+    fdescr = Description.from_registry(dataset_name)
 
     params = dict(
         [
@@ -1249,7 +1246,7 @@ def _update_lut_freesurder(lut):
 
 
 @fill_doc
-def fetch_atlas_aal(
+def fetch_atlas_aal(  # numpydoc ignore=RT05
     version: Literal["3v2", "SPM12", "SPM5", "SPM8"] = "3v2",
     data_dir: DataDir = None,
     url: Url = None,
@@ -1305,7 +1302,6 @@ def fetch_atlas_aal(
     Notes
     -----
     %(fetcher_note)s
-
     """
     check_params(locals())
 
@@ -1318,12 +1314,14 @@ def fetch_atlas_aal(
     opts = {"uncompress": True}
 
     backup_url = {
-        "3v2": "https://osf.io/6jngh/download",
-        "SPM12": "https://osf.io/s94qg/download",
-        "SPM8": "https://osf.io/rkpeh/download",
-        "SPM5": "https://osf.io/948y2/download",
+        "3v2": zenodo_url(24626598, "AAL3v2_for_SPM12.tar.gz"),
+        "SPM12": zenodo_url(24626595, "aal_for_SPM12.tar.gz"),
+        "SPM8": zenodo_url(24626589, "24626589"),
+        "SPM5": zenodo_url(24626576, "aal_for_SPM5.zip"),
     }
 
+    basenames = ()
+    filenames = []
     if url is None:
         base_url = "https://www.gin.cnrs.fr/"
         if version == "SPM12":
@@ -1472,7 +1470,6 @@ def fetch_atlas_basc_multiscale_2015(
     Notes
     -----
     %(fetcher_note)s
-
     """
     check_params(locals())
 
@@ -1526,9 +1523,9 @@ def fetch_atlas_basc_multiscale_2015(
 
 
 @fill_doc
-def fetch_coords_dosenbach_2010(
+def fetch_coords_dosenbach_2010(  # numpydoc ignore=RT05
     ordered_regions: bool = True,
-) -> Bunch[str, str | pd.DataFrame | list[str] | np.ndarray]:
+) -> TypedBunch[str, str | pd.DataFrame | pd.Series | list[str]]:
     """Load the Dosenbach et al 160 ROIs.
 
     These ROIs cover much of the cerebral cortex
@@ -1549,7 +1546,6 @@ def fetch_coords_dosenbach_2010(
         Dictionary-like object, contains:
 
         %(seitzman_2018_atlas_content)s
-
     """
     csv = PACKAGE_DIRECTORY / "data" / "dosenbach_2010.csv"
     out_csv = pd.read_csv(csv)
@@ -1570,14 +1566,15 @@ def fetch_coords_dosenbach_2010(
         "networks": out_csv["network"],
         "description": Description.from_registry("dosenbach_2010_atlas"),
         "template": "MNI",
+        "atlas_type": "deterministic",
     }
     return Bunch(**params)
 
 
 @fill_doc
-def fetch_coords_seitzman_2018(
+def fetch_coords_seitzman_2018(  # numpydoc ignore=RT05
     ordered_regions: bool = True,
-) -> Bunch[str, str | pd.DataFrame | np.ndarray]:
+) -> TypedBunch[str, str | pd.DataFrame | np.ndarray]:
     """Load the Seitzman et al. 300 ROIs.
 
     For more information
@@ -1597,7 +1594,6 @@ def fetch_coords_seitzman_2018(
         Dictionary-like object, contains:
 
         %(seitzman_2018_atlas_content)s
-
     """
     roi_file = (
         PACKAGE_DIRECTORY
@@ -1641,12 +1637,12 @@ def fetch_coords_seitzman_2018(
 
 
 @fill_doc
-def fetch_atlas_allen_2011(
+def fetch_atlas_allen_2011(  # numpydoc ignore=RT05
     data_dir: DataDir = None,
     url: Url = None,
     resume: Resume = True,
     verbose: Verbose = 1,
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Download and return file names for the Allen and MIALAB :term:`ICA` \
     :term:`Probabilistic atlas` (dated 2011).
 
@@ -1673,14 +1669,13 @@ def fetch_atlas_allen_2011(
     Notes
     -----
     %(fetcher_note)s
-
     """
     check_params(locals())
 
     atlas_type = "probabilistic"
 
     if url is None:
-        url = "https://osf.io/hrcku/download"
+        url = zenodo_url(24503289, "allen_rsn_2011.zip")
 
     keys = ("maps", "rsn28", "comps")
 
@@ -1728,12 +1723,12 @@ def fetch_atlas_allen_2011(
 
 
 @fill_doc
-def fetch_atlas_surf_destrieux(
+def fetch_atlas_surf_destrieux(  # numpydoc ignore=RT05
     data_dir: DataDir = None,
     url: Url = None,
     resume: Resume = True,
     verbose: Verbose = 1,
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Download and load Destrieux et al, 2010 cortical \
     :term:`Deterministic atlas`.
 
@@ -1790,7 +1785,6 @@ def fetch_atlas_surf_destrieux(
                 "right": destrieux.map_right,
             },
         )
-
     """
     check_params(locals())
 
@@ -1895,9 +1889,10 @@ def _download_talairach(talairach_dir, verbose) -> None:
         )[0]
     except SSLError:
         # See https://github.com/nilearn/nilearn/issues/5896
+        # See https://github.com/nilearn/nilearn/issues/6640
         # A copy of the atlas was hence added
-        # to Nilearn OSF
-        backup_url = "https://osf.io/x4b2w/download"
+        # to Nilearn OSF and then moved Zenodo
+        backup_url = zenodo_url(24628197, "talairach.nii")
         temp_file = fetch_single_file(
             backup_url, Path(temp_dir), verbose=verbose
         )
@@ -1917,7 +1912,7 @@ def _download_talairach(talairach_dir, verbose) -> None:
 
 
 @fill_doc
-def fetch_atlas_talairach(
+def fetch_atlas_talairach(  # numpydoc ignore=RT05
     level_name: Literal["hemisphere", "lobe", "gyrus", "tissue", "ba"],
     data_dir: DataDir = None,
     verbose: Verbose = 1,
@@ -1954,9 +1949,11 @@ def fetch_atlas_talairach(
 
     atlas_type = "deterministic"
 
+    atlas_name = "talairach_atlas"
+
     check_parameter_in_allowed(level_name, _TALAIRACH_LEVELS, "level_name")
     talairach_dir = get_dataset_dir(
-        "talairach_atlas", data_dir=data_dir, verbose=verbose
+        atlas_name, data_dir=data_dir, verbose=verbose
     )
 
     img_file = talairach_dir / f"{level_name}.nii.gz"
@@ -1971,7 +1968,7 @@ def fetch_atlas_talairach(
     return Atlas(
         maps=atlas_img,
         labels=labels,
-        description=Description.from_registry("talairach_atlas"),
+        description=Description.from_registry(atlas_name),
         lut=generate_atlas_look_up_table("fetch_atlas_talairach", name=labels),
         atlas_type=atlas_type,
         template="Talairach",
@@ -1979,7 +1976,7 @@ def fetch_atlas_talairach(
 
 
 @fill_doc
-def fetch_atlas_pauli_2017(
+def fetch_atlas_pauli_2017(  # numpydoc ignore=RT05
     atlas_type: Literal["probabilistic", "deterministic"] = "probabilistic",
     data_dir: DataDir = None,
     verbose: Verbose = 1,
@@ -2049,7 +2046,7 @@ def fetch_atlas_pauli_2017(
 
 
 @fill_doc
-def fetch_atlas_schaefer_2018(
+def fetch_atlas_schaefer_2018(  # numpydoc ignore=RT05
     n_rois: Literal[100, 200, 300, 400, 500, 600, 700, 800, 900, 1000] = 400,
     yeo_networks: Literal[7, 17] = 7,
     resolution_mm: Literal[1, 2] = 1,

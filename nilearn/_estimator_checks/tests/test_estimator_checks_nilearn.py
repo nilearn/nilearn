@@ -6,9 +6,10 @@ import pytest
 from nibabel import Nifti1Image
 from sklearn.covariance import EmpiricalCovariance
 
-from nilearn._estimator_checks.nilearn_checks import (
+from nilearn._estimator_checks.nilearn_check_generator import (
     nilearn_check_estimator,
 )
+from nilearn._estimator_checks.utils import clone
 from nilearn._utils.data_gen import generate_maps
 from nilearn.conftest import (
     _affine_eye,
@@ -89,15 +90,9 @@ DECODING = [
     ),
 ]
 
-DECOMPOSITION = [
-    DictLearning(random_state=RANDOM_STATE),
-    CanICA(random_state=RANDOM_STATE),
-]
+DECOMPOSITION = [DictLearning(), CanICA()]
 
-GLM = [
-    FirstLevelModel(random_state=RANDOM_STATE),
-    SecondLevelModel(),
-]
+GLM = [FirstLevelModel(), SecondLevelModel()]
 
 MASKERS = [
     NiftiMasker(),
@@ -125,7 +120,7 @@ MASKERS = [
 ]
 
 REGIONS = [
-    HierarchicalKMeans(n_clusters=2, random_state=RANDOM_STATE),
+    HierarchicalKMeans(n_clusters=2),
     RegionExtractor(
         maps_img=generate_maps(
             shape=_shape_3d_large(),
@@ -135,9 +130,9 @@ REGIONS = [
         )[0]
     ),
     ReNA(mask_img=_img_3d_mni(), n_clusters=2),
-    Parcellations(method="kmeans", n_parcels=5, random_state=RANDOM_STATE),
-    Parcellations(method="ward", n_parcels=5, random_state=RANDOM_STATE),
-    Parcellations(method="rena", n_parcels=5, random_state=RANDOM_STATE),
+    Parcellations(method="kmeans", n_parcels=5),
+    Parcellations(method="ward", n_parcels=5),
+    Parcellations(method="rena", n_parcels=5),
 ]
 
 
@@ -194,11 +189,17 @@ def test_check_estimator_count():
 
 
 @pytest.mark.slow
-@pytest.mark.flaky(reruns=1, reruns_delay=2)
 @pytest.mark.parametrize(
     "estimator, name, check",
     nilearn_check_estimator(estimators=_estimators_to_test()),
 )
 def test_check_estimator_nilearn(estimator, name, check):  # noqa: ARG001
-    """Check compliance with nilearn estimators rules."""
-    check(estimator)
+    """Check compliance with nilearn estimators rules.
+
+    Use a clone of the estimator (with random_state set):
+    cloning here is required to ensure that,
+    when the same test is run across several threads
+    (parallel with pytest-run-parallel),
+    the different threads do not share the same estimator in memory.
+    """
+    check(clone(estimator))

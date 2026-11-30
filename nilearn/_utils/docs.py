@@ -11,6 +11,7 @@ https://github.com/mne-tools/mne-python/blob/main/mne/utils/docs.py
 
 # sourcery skip: merge-dict-assign
 
+import importlib
 import json
 import re
 import sys
@@ -22,6 +23,7 @@ import pandas as pd
 from sklearn.utils import Bunch
 
 from nilearn._base import PACKAGE_DIRECTORY, documentation_url
+from nilearn.nilearn_typing import TypedBunch
 
 ##############################################################################
 #
@@ -174,7 +176,8 @@ logistic = "Logistic regression"
 rc = "Ridge classifier"
 dc = "Dummy classifier with stratified strategy"
 
-
+# TODO (sklearn >= 1.10)
+# update the sections below for logistic and logistic_l1
 docdict["classifier_options"] = f"""
 
     - ``"svc"``: :class:`{svc} <sklearn.svm.LinearSVC>` with L2 penalty.
@@ -203,6 +206,9 @@ docdict["classifier_options"] = f"""
 
         logistic = LogisticRegressionCV(l1_ratios=(0,), solver="liblinear")
 
+        # with sklearn >= 1.10
+        logistic = LogisticRegressionCV(l1_ratios=(0,), solver="newton-cd")
+
     - ``"logistic_l1"``: \
         :class:`{logistic} <sklearn.linear_model.LogisticRegressionCV>` \
         with L1 penalty.
@@ -210,6 +216,9 @@ docdict["classifier_options"] = f"""
     .. code-block:: python
 
         logistic_l1 = LogisticRegressionCV(l1_ratios=(1,), solver="liblinear")
+
+        # with sklearn >= 1.10
+        logistic_l1 = LogisticRegressionCV(l1_ratios=(1,), solver="newton-cd")
 
     - ``"logistic_l2"``: \
         :class:`{logistic} <sklearn.linear_model.LogisticRegressionCV>` \
@@ -302,21 +311,47 @@ connected : :obj:`bool`, optional
 """
 
 # confounds
-docdict["confounds"] = """
+confounds = """
 confounds : :class:`numpy.ndarray`, :obj:`str`, :class:`pathlib.Path`, \
-            :class:`pandas.DataFrame` \
-            or :obj:`list` of confounds timeseries, default=None
+            {dataframes}, None,  \
+            or :obj:`list` or :obj:`tuple` of :class:`numpy.ndarray`, \
+            :obj:`str`, :class:`pathlib.Path`, {dataframes}, \
+            default=None
     This parameter is passed to :func:`nilearn.signal.clean`.
     Please see the related documentation for details.
-    shape: (number of scans, number of confounds)
+
+    Array must have shape must be (instant number, confound number),
+    or just (instant number,).
+
+    If a or :class:`pathlib.Path`
+    :obj:`str` is provided, it is assumed to be the name of a csv file
+    containing signals as columns, with an optional one-line header.
+
+    If a list is provided, all confounds are removed from the input
+    signal, as if all were in the same array.
+
+    For dataframes, each column corresponds to a confound variable
+    to be included in the regression model of the respective image.
+    The number of rows must match the number of volumes in the
+    respective image.
 """
+docdict["confounds"] = confounds.format(dataframes=":class:`pandas.DataFrame`")
+# for functions that also accept polars dataframes
+# see https://github.com/nilearn/nilearn/issues/6335
+docdict["confounds_clean_img"] = confounds.format(
+    dataframes=":class:`pandas.DataFrame`, polars.DataFrame"
+)
+
 docdict["confounds_multi"] = """
-confounds : :obj:`list` of confounds, default=None
-    List of confounds (arrays, dataframes,
-    str or path of files loadable into an array).
+confounds : confounds, or :obj:`list` or :obj:`tuple` of confounds, \
+            default=None
+    Confounds (arrays, dataframes,
+    str or path of files loadable into an array or dataframe)
+    or list or tuples of confounds.
     As confounds are passed to :func:`nilearn.signal.clean`,
     please see the related documentation for details about accepted types.
     Must be of same length than imgs.
+
 """
 
 # copy_header
@@ -858,6 +893,15 @@ n_subjects : :obj:`int`, :obj:`list` or :obj:`tuple` of :obj:`int`, or None
     Number of subjects to load, or their one-based indices.
     If ``None`` is given, all available subjects are loaded.
     An empty list or tuple is not allowed.
+"""
+
+# noise_model
+docdict["noise_model"] = """
+noise_model : {'ar(N)', 'ols'}, default='ar1'
+    The temporal variance model.
+    To specify the order of an autoregressive model
+    place the order after the characters ``ar``,
+    for example to specify a third order model use ``ar3``.
 """
 
 # opening
@@ -1822,9 +1866,11 @@ docdict["signals_transform_surface"] = signals_transform.format(1, 2, 1, 2)
 # signals returned Multi Nifti maskers by transform, fit_transform...
 docdict[
     "signals_transform_multi_nifti"
-] = """signals : :obj:`list` of :obj:`numpy.ndarray` or :obj:`numpy.ndarray`
+] = """signals : :obj:`numpy.ndarray`, :obj:`pandas.DataFrame`, \
+          polars.DataFrame, or :obj:`list` of :obj:`numpy.ndarray`, \
+          :obj:`pandas.DataFrame` or polars.DataFrame
         Signal for each :term:`voxel`.
-        Output shape for :
+        Output shape for arrays:
 
         - 3D images: (number of elements,) array
         - 4D images: (number of scans, number of elements) array
@@ -1899,7 +1945,6 @@ def _indentcount_lines(lines):
     1
     >>> _indentcount_lines(["    "])
     0
-
     """
     indentno = sys.maxsize
     for line in lines:
@@ -1923,7 +1968,6 @@ def fill_doc(f: Callable) -> Callable:
     -------
     f : callable
         The function, potentially with an updated `__doc__`.
-
     """
     docstring = f.__doc__
     if not docstring:
@@ -1971,7 +2015,7 @@ def fill_doc(f: Callable) -> Callable:
 # It must therefore not require downloading any data.
 
 
-DATASET_DESCRIPTIONS: dict[str, Bunch] = {
+DATASET_DESCRIPTIONS: dict[str, TypedBunch] = {
     "aal_atlas": Bunch(
         content=Bunch(
             lut=Bunch(type=pd.DataFrame, desc=lut),
@@ -1992,11 +2036,14 @@ DATASET_DESCRIPTIONS: dict[str, Bunch] = {
         license="usage is unrestricted for non-commercial research purposes.",
     ),
     "dosenbach_2010_atlas": Bunch(),
-    "fiac": Bunch(license="unknown"),
+    "fiac": Bunch(),
+    "fsaverage": Bunch(),
+    "fsaverage_polymesh": Bunch(),
     "harvard_oxford_atlas": Bunch(
         content=Bunch(lut=Bunch(type=pd.DataFrame, desc=lut)),
         license="See https://fsl.fmrib.ox.ac.uk/fsl/docs/license.html",
     ),
+    "icbm152_2009": Bunch(),
     "juelich_atlas": Bunch(
         content=Bunch(lut=Bunch(type=pd.DataFrame, desc=lut)),
         license="See https://fsl.fmrib.ox.ac.uk/fsl/docs/license.html",
@@ -2007,6 +2054,9 @@ DATASET_DESCRIPTIONS: dict[str, Bunch] = {
     ),
     "msdl_atlas": Bunch(
         license="usage is unrestricted for non-commercial research purposes."
+    ),
+    "oasis_vbm": Bunch(
+        license="Provided under an open access data use agreement (DUA)."
     ),
     "pauli_2017_atlas": Bunch(
         content=Bunch(lut=Bunch(type=pd.DataFrame, desc=lut)),
@@ -2032,10 +2082,12 @@ DATASET_DESCRIPTIONS: dict[str, Bunch] = {
 }
 
 
-def _fill_content_from_json(content: Bunch, json_file: str) -> Bunch:
+def _fill_content_from_json(content: TypedBunch, json_file: str) -> TypedBunch:
     # import some packages that are needed
     # for the eval below
     # to turn string into an actual type
+    import pathlib  # noqa : F401
+
     import nibabel  # noqa : F401
     import numpy as np  # noqa : F401
 
@@ -2056,7 +2108,10 @@ def _fill_content_from_json(content: Bunch, json_file: str) -> Bunch:
                 "to dataset description: key already present."
             )
         content[key] = Bunch(**value)
-        content[key].type = eval(content[key].type)
+        # nilearn types cannot be imported here (circular import):
+        # keep them as strings, they are resolved lazily when needed.
+        if not content[key].type.startswith("nilearn."):
+            content[key].type = eval(content[key].type)
 
     return content
 
@@ -2111,7 +2166,7 @@ def content_to_rst(name: str, indent="") -> str:
 def type_to_rst(type_) -> str:
     """Render a type (or type hint) as restructured text."""
     if isinstance(type_, str):
-        return type_
+        return f":class:`{type_}`" if type_.startswith("nilearn.") else type_
     if type_ is None or type_ is type(None):
         return "``None``"
 
@@ -2165,10 +2220,16 @@ def render_description_directives(rst: str) -> str:
 def _matches_type(value, type_) -> bool:
     """Check if value matches a type (or type hint).
 
-    Types given as strings cannot be checked and are considered a match.
+    Nilearn types given as dotted strings (e.g. 'nilearn.surface.PolyMesh')
+    are imported before checking.
+    Other types given as strings cannot be checked
+    and are considered a match.
     """
     if isinstance(type_, str):
-        return True
+        if not type_.startswith("nilearn."):
+            return True
+        module, name = type_.rsplit(".", 1)
+        type_ = getattr(importlib.import_module(module), name)
     if type_ is None or type_ is type(None):
         return value is None
 
@@ -2208,10 +2269,10 @@ def check_content_types(data, content) -> list[str]:
 
     Parameters
     ----------
-    data : :obj:`sklearn.utils.Bunch`
+    data : :class:`sklearn.utils.Bunch`
         Data returned by a fetcher.
 
-    content : :obj:`sklearn.utils.Bunch`
+    content : :class:`sklearn.utils.Bunch`
         Content of the description of the data:
         see ``DATASET_DESCRIPTIONS``.
 

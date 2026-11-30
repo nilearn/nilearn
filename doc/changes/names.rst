@@ -10,6 +10,8 @@
 
 .. _Aina Frau-Pascual: https://github.com/ainafp
 
+.. _Akaash P: https://github.com/theknuckle
+
 .. _Alex Rothberg: https://github.com/cancan101
 
 .. _Alexandre Abadie: https://github.com/aabadie
@@ -65,6 +67,8 @@
 
 .. _Binh Nguyen: https://tbng.github.io/
 
+.. _Brent McPherson: https://github.com/bcmcpher
+
 .. _Caglar Cakan: https://github.com/caglorithm
 
 .. _Cedric Conday: https://github.com/CedricConday
@@ -112,6 +116,8 @@
 .. _Elvis Dohmatob: https://dohmatob.github.io/
 
 .. _Eric Larson: https://larsoner.com/
+
+.. _Eva B: https://github.com/evadiva3
 
 .. _Evan Edmond: https://evan.science/
 
@@ -174,6 +180,8 @@
 .. _Jean Kossaifi: https://jeankossaifi.com/
 
 .. _Jean-Rémi King: https://github.com/kingjr
+
+.. _Jeffrey Cooney: https://github.com/jdotc1
 
 .. _Jelle Roelof Dalenberg: https://github.com/jrdalenberg
 
@@ -315,6 +323,8 @@
 
 .. _Pierre-Olivier Quirion: https://github.com/poquirion
 
+.. _Plato Ism: https://github.com/aplatogg
+
 .. _Pradeep Reddy Raamana: https://github.com/raamana
 
 .. _Prakhar Jain: https://github.com/PrakharJain1509
@@ -326,6 +336,8 @@
 .. _Reyyi Shreyas: https://github.com/reyyishreyas
 
 .. _Rishika Kapil: https://github.com/RishikaKaps
+
+.. _Rishit Garg: https://github.com/Rishit412
 
 .. _Robert Luke: https://github.com/rob-luke
 
@@ -356,6 +368,8 @@
 .. _Sami Jawhar: https://github.com/sjawhar
 
 .. _Sanjana Soni: https://github.com/isha822
+
+.. _Siddhardha Nanda: https://github.com/SID-6921
 
 .. _Simon Steinkamp: https://github.com/SRSteinkamp
 
@@ -410,6 +424,10 @@
 .. _Yasmin Mzayek: https://github.com/ymzayek
 
 .. _Yichun Huang: https://github.com/YCHuang0610
+
+.. _Yuvraj Lamba: https://github.com/uvcode01-max
+
+.. _Zachary Nudelman: https://github.com/zachnudels
 
 .. _Zvi Baratz: https://github.com/ZviBaratz
 
