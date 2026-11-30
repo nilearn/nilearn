@@ -490,7 +490,6 @@ def test_drift_order_in_params(contrasts):
     )
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.single_process
 def test_flm_generate_report_surface_data(rng):
     """Generate report from flm fitted surface.
@@ -530,7 +529,7 @@ def test_flm_generate_report_surface_data_error(
         smoothing_fwhm=None,
     )
     events = basic_paradigm()
-    model.fit(surf_img_2d(9), events=events)
+    model.fit(surf_img_2d(30), events=events)
 
     with pytest.raises(
         TypeError, match="'bg_img' must a SurfaceImage instance"
@@ -549,7 +548,8 @@ def test_carousel_several_runs(
     # change name of design matrix columns and use contrast expression
     # to have different plots for each run
     rk = 6
-    shapes = ((7, 7, 7, 5), (7, 7, 7, 10), (7, 7, 7, 15))
+    # use more scans than regressors in each run
+    shapes = ((7, 7, 7, 10), (7, 7, 7, 15), (7, 7, 7, 20))
     _, fmri_data, design_matrices = generate_fake_fmri_data_and_design(
         shapes, rk=rk
     )

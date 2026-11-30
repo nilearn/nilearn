@@ -9,8 +9,8 @@ from sklearn.covariance import EmpiricalCovariance
 from nilearn._estimator_checks.nilearn_check_generator import (
     nilearn_check_estimator,
 )
+from nilearn._estimator_checks.utils import clone
 from nilearn._utils.data_gen import generate_maps
-from nilearn._utils.helpers import is_windows_platform
 from nilearn.conftest import (
     _affine_eye,
     _img_3d_mni,
@@ -189,11 +189,17 @@ def test_check_estimator_count():
 
 
 @pytest.mark.slow
-@pytest.mark.flaky(reruns=5, reruns_delay=2, condition=is_windows_platform())
 @pytest.mark.parametrize(
     "estimator, name, check",
     nilearn_check_estimator(estimators=_estimators_to_test()),
 )
 def test_check_estimator_nilearn(estimator, name, check):  # noqa: ARG001
-    """Check compliance with nilearn estimators rules."""
-    check(estimator)
+    """Check compliance with nilearn estimators rules.
+
+    Use a clone of the estimator (with random_state set):
+    cloning here is required to ensure that,
+    when the same test is run across several threads
+    (parallel with pytest-run-parallel),
+    the different threads do not share the same estimator in memory.
+    """
+    check(clone(estimator))

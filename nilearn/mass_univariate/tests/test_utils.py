@@ -1,6 +1,7 @@
 """Test for nilearn.mass_univariate._utils."""
 
 import math
+import re
 
 import numpy as np
 import pytest
@@ -226,6 +227,17 @@ def test_calculate_cluster_measures_on_empty_array():
     assert test_mass[0] == true_mass
 
 
+@pytest.mark.parametrize("shape", [(2, 3, 4), (1, 2, 3, 4)])
+def test_normalize_matrix_on_axis_invalid_shape(shape):
+    """Higher-dimensional arrays should produce the intended shape error."""
+    message = (
+        "This function only accepts 2D arrays. "
+        f"An array of shape {shape!r} was passed."
+    )
+    with pytest.raises(ValueError, match=re.escape(message)):
+        _utils.normalize_matrix_on_axis(np.ones(shape))
+
+
 def test_t_score_with_covars_and_normalized_design_nocovar(rng):
     """Test t-scores computation without covariates."""
     # Normalized data
@@ -294,9 +306,15 @@ def test_return_score_threshs(arr3d, two_sided_test, dh):
     """
     arr3d[0, 0] = np.nan
 
-    score_threshs = _utils._return_score_threshs(
-        arr3d, dh=dh, two_sided_test=two_sided_test
-    )
+    if dh == 0.9:
+        with pytest.warns(UserWarning, match="Not enough steps for TFCE"):
+            score_threshs = _utils._return_score_threshs(
+                arr3d, dh=dh, two_sided_test=two_sided_test
+            )
+    else:
+        score_threshs = _utils._return_score_threshs(
+            arr3d, dh=dh, two_sided_test=two_sided_test
+        )
 
     max_score = (
         np.nanmax(np.abs(arr3d)) if two_sided_test else np.nanmax(arr3d)
