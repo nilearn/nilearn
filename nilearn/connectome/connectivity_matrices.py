@@ -671,49 +671,27 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
             The object itself. Useful for chaining operations.
         """
         del y
-        self._fit_transform(X, do_fit=True)
+        X = _as_subject_list(X)
+        self._check_input(X, reset=True)
+        self._prepare_fit(X)
+        connectivities, covariances = self._compute_connectivities(X)
+        self._store_fit_attributes(connectivities, covariances)
+        log("Finished fit", verbose=self.verbose)
         return self
 
-    def _fit_transform(
-        self,
-        X,
-        do_transform=False,
-        do_fit=False,
-        confounds: pd.DataFrame | np.ndarray | None = None,
-    ):
-        """Avoid duplication of computation."""
-        X = _as_subject_list(X)
+    def _check_tangent_group(self, X):
+        """Raise if tangent transform is applied to a single subject.
 
-        self._check_input(X, confounds=confounds, reset=bool(do_fit))
-
-        if do_fit:
-            self._prepare_fit(X)
-
-        if do_transform and self.kind == "tangent" and len(X) <= 1:
-            # Check that people are applying transform to a group of subjects
-            # We can only impose this in transform,
-            # as it is legit to fit only on a single given reference point
+        Tangent space parametrization returns deviations to the mean,
+        so it can only be applied to a group of subjects.
+        Fitting on a single subject stays allowed.
+        """
+        if self.kind == "tangent" and len(X) <= 1:
             raise ValueError(
                 "Tangent space parametrization can only "
                 "be applied to a group of subjects, as it returns "
                 f"deviations to the mean. You provided {X!r}"
             )
-
-        # Compute all the matrices, stored in "connectivities"
-        connectivities, covariances = self._compute_connectivities(X)
-
-        # Store the mean
-        if do_fit:
-            self._store_fit_attributes(connectivities, covariances)
-            log("Finished fit", verbose=self.verbose)
-
-        # Compute the vector we return on transform
-        if do_transform:
-            connectivities = self._transform_connectivities(
-                connectivities, confounds
-            )
-
-        return connectivities
 
     @fill_doc
     def fit_transform(
@@ -751,9 +729,10 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
             Vectors are cleaned when vectorize=True and confounds are provided.
         """
         del y
-        return self._fit_transform(
-            X, do_fit=True, do_transform=True, confounds=confounds
-        )
+        X = _as_subject_list(X)
+        self._check_tangent_group(X)
+        self.fit(X)
+        return self.transform(X, confounds=confounds)
 
     def transform(self, X, confounds: pd.DataFrame | np.ndarray | None = None):
         """Apply transform to covariances matrices to get the connectivity \
@@ -782,7 +761,11 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
             Vectors are cleaned when vectorize=True and confounds are provided.
         """
         check_is_fitted(self)
-        return self._fit_transform(X, do_transform=True, confounds=confounds)
+        X = _as_subject_list(X)
+        self._check_input(X, confounds=confounds, reset=False)
+        self._check_tangent_group(X)
+        connectivities, _ = self._compute_connectivities(X)
+        return self._transform_connectivities(connectivities, confounds)
 
     def __sklearn_is_fitted__(self) -> bool:
         return hasattr(self, "cov_estimator_")

@@ -985,11 +985,6 @@ def test_confounds_connectome_measure_errors(signals):
         conn_measure._check_input(X=signals, confounds=1.0)
 
     with pytest.raises(TypeError, match=msg):
-        conn_measure._fit_transform(
-            X=signals, do_fit=True, do_transform=True, confounds=1.0
-        )
-
-    with pytest.raises(TypeError, match=msg):
         conn_measure.fit_transform(X=signals, y=None, confounds=1.0)
 
     # Raising error for input confounds are given but not vectorize=True
