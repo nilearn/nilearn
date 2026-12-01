@@ -31,7 +31,7 @@ HIGHLIGHTS
 Fixes
 -----
 
-- :bdg-dark:`Code` Fix :func:`~nilearn.image.index_img` raising a ``ValueError`` for negative-step slices of surface images (:gh:`6749` by `mayankm00007 <https://github.com/mayankm00007>`_).
+- :bdg-dark:`Code` Fix :func:`~nilearn.image.index_img` raising a ``ValueError`` for negative-step slices of surface images (:gh:`6749` by `Mayan km`_).
 
 - :bdg-dark:`Code` Fix :func:`~nilearn.connectome.group_sparse_covariance` and :class:`~nilearn.connectome.GroupSparseCovariance` returning divergent, non-positive-definite precision matrices when ``alpha=0`` (:gh:`6681` by `Yuvraj Lamba`_).
 
