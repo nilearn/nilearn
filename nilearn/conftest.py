@@ -1,5 +1,6 @@
 """Configuration and extra fixtures for pytest."""
 
+import threading
 from collections.abc import Callable, Generator
 from pathlib import Path
 from types import ModuleType
@@ -11,6 +12,7 @@ import pytest
 from nibabel import Nifti1Image
 from scipy.signal import get_window
 
+from nilearn._utils import html_document
 from nilearn._utils.helpers import (
     is_gil_enabled,
     is_matplotlib_installed,
@@ -74,51 +76,90 @@ if not is_gil_enabled():
     )
 
 
-def pytest_configure(config):  # noqa: ARG001
-    """Use Agg so that no figures pop up."""
+def pytest_configure(config):
+    """Use Agg so that no figures pop up.
+
+    Also ignore pyparsing deprecation warnings we have no control over:
+    they come from older versions of our dependencies (e.g. matplotlib)
+    using newer pyparsing.
+    The filter is only added if pyparsing defines that warning class,
+    as pytest errors on categories it cannot import.
+    """
     if matplotlib is not None:
         matplotlib.use("Agg", force=True)
 
+    # TODO: warnings are only thrown when testing oldest supported versions
+    # of our dependencies (matplotlib),
+    # so this ignore could be removed in the future
+    try:
+        from pyparsing import PyparsingDeprecationWarning  # noqa: F401
+    except ImportError:
+        pass
+    else:
+        config.addinivalue_line(
+            "filterwarnings",
+            "ignore::pyparsing.PyparsingDeprecationWarning",
+        )
+
 
 def pytest_collection_modifyitems(items):
-    """Set estimator tests flaky only on windows platform.
+    """Set estimator tests flaky only on windows platform \
+    and mark some estimator checks as thread unsafe.
 
     https://docs.pytest.org/en/stable/example/markers.html#automatically-adding-markers-based-on-test-names
     """
     flaky_tests = [
-        # _estimator_checks
-        "test_check_estimator_nilearn",
-        # datasets
-        "test_fetch_oasis_vbm",
         # decomposition
         "test_canica_square_img",
-        # glm
-        "test_run_glm_ar3",
-        "test_glm_ar_estimates",
-        "test_glm_random_state",
-        # maskers
-        "test_small_radius",
-        # regions
-        "test_fit_on_single_nifti_image",
-        "test_no_warnings",
-        "test_no_int64_warnings",
-        "test_all_methods_with_surface",
-        "test_with_surface_and_confounds",
-        "test_with_multi_surface",
-        "test_with_surface_mask",
-        "test_hierarchical_k_means",
-        "test_scaling",
-        "test_surface",
-        "test_n_clusters_warning",
-        # surface
-        "test_load_uniform_ball_cloud",
     ]
+
+    # Estimator checks that capture stdout (contextlib.redirect_stdout),
+    # which is not thread safe.
+    thread_unsafe_checks = {
+        "check_img_estimator_verbose",
+        "check_masker_mask_img",
+        "check_masker_transform_resampling",
+        "check_masker_verbose",
+        "check_verbosity_embedded_masker",
+    }
 
     for item in items:
         if not isinstance(item, pytest.Function):
             continue
-        if is_windows_platform() and item.originalname in flaky_tests:
+        if is_windows_platform() and (
+            item.originalname in flaky_tests
+            or (
+                item.originalname == "test_check_estimator_nilearn"
+                and getattr(item, "callspec", None) is not None
+                and item.callspec.params.get("name") == "CanICA"
+            )
+        ):
             item.add_marker(pytest.mark.flaky(reruns=5, reruns_delay=2))
+        if item.originalname == "test_check_estimator_nilearn":
+            check = item.callspec.params["check"]
+            if getattr(check, "func", check).__name__ in thread_unsafe_checks:
+                item.add_marker(
+                    pytest.mark.thread_unsafe(reason="captures stdout")
+                )
+
+
+@pytest.fixture(autouse=True, scope="session")
+def no_html_views_warning() -> Generator[None, None, None]:
+    """Disable the warning about the number of open HTML views.
+
+    Open views are counted for the whole process,
+    so the warning can be thrown by any test generating HTML views
+    when tests run in parallel threads.
+    The warning itself is tested in test_open_view_warning.
+
+    Yields
+    ------
+    None
+    """
+    max_views = html_document.MAX_IMG_VIEWS_BEFORE_WARNING
+    html_document.set_max_img_views_before_warning(None)
+    yield
+    html_document.set_max_img_views_before_warning(max_views)
 
 
 @pytest.fixture(autouse=True)
@@ -143,10 +184,43 @@ def _rng(seed=42):
     return np.random.default_rng(seed)
 
 
+class _ThreadLocalGenerator(np.random.Generator):
+    """Random number generator with one independent generator per thread.
+
+    Each thread gets its own generator initialized with the same seed,
+    so all threads draw the same sequence of numbers
+    as a single-threaded run would.
+
+    This is needed because pytest-run-parallel shares fixtures across threads:
+    with a plain generator, each thread would get different numbers
+    depending on how threads interleave.
+    """
+
+    def __init__(self, seed):
+        super().__init__(np.random.PCG64(seed))
+        object.__setattr__(self, "_seed", seed)
+        object.__setattr__(self, "_local", threading.local())
+
+    def _generator(self) -> np.random.Generator:
+        local = object.__getattribute__(self, "_local")
+        if not hasattr(local, "generator"):
+            local.generator = _rng(object.__getattribute__(self, "_seed"))
+        return local.generator
+
+    def __getattribute__(self, name):
+        if name.startswith("__") or name == "_generator":
+            return object.__getattribute__(self, name)
+        return getattr(object.__getattribute__(self, "_generator")(), name)
+
+
 @pytest.fixture()
 def rng() -> np.random.Generator:
-    """Return a seeded random number generator."""
-    return _rng()
+    """Return a seeded random number generator.
+
+    Safe to use when running tests in parallel threads:
+    each thread gets the same sequence of random numbers.
+    """
+    return _ThreadLocalGenerator(seed=42)
 
 
 # ------------------------ AFFINES ------------------------#
@@ -900,6 +974,48 @@ def _make_surface_img_and_design(
 def surface_glm_data() -> Callable[..., tuple[SurfaceImage, pd.DataFrame]]:
     """Create a surface image and design matrix for testing."""
     return _make_surface_img_and_design
+
+
+# ------------------------ DATAFRAMES ------------------------#
+
+
+@pytest.fixture(params=["pandas", "polars"])
+def dataframe_backend(request) -> str:
+    """Return the name of a dataframe library to test with.
+
+    Tests using this fixture run once per library.
+    Tests run with ``"polars"`` are skipped if polars is not installed.
+
+    Returns
+    -------
+    :obj:`str`
+        Name of the dataframe library.
+    """
+    if request.param == "polars":
+        pytest.importorskip("polars")
+    return request.param
+
+
+@pytest.fixture
+def to_dataframe_backend(dataframe_backend) -> Callable[[pd.DataFrame], Any]:
+    """Return a function converting a pandas dataframe \
+    to the library under test.
+
+    Use it to build test inputs from a pandas dataframe,
+    so that the same test runs with each library of ``dataframe_backend``.
+
+    Returns
+    -------
+    Callable
+        Function taking a :class:`pandas.DataFrame`
+        and returning the equivalent dataframe of the library under test.
+    """
+    if dataframe_backend == "pandas":
+        return lambda df: df
+
+    import polars as pl
+
+    return pl.from_pandas
 
 
 # ------------------------ PLOTTING ------------------------#

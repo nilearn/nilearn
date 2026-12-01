@@ -103,8 +103,8 @@ on:
         #     │ │ │ │ │
         #     │ │ │ │ │
         #     * * * * *
-        # Runs at 00:00, on day 1 of every 3rd month
-    -   cron: 0 0 1 */3 *
+        # Runs at 00:00, every Monday
+    -   cron: 0 0 * * 1
 
     # This enables manual triggering from GitHub UI
     # https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch
@@ -169,7 +169,7 @@ jobs:
             with:
                 python-version: ${{ env.MIN_PYTHON_VERSION }}
         -   name: Install tox
-            run: uv tool install tox --with=tox-uv --with=tox-gh-actions
+            run: uv tool install tox --with=tox-uv
         -   name: Show tox config
             run: tox c
         -   name: Check doc strings
@@ -318,7 +318,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                py: ['3.14']
+                py: ['3.15']
                 env: [doc_latest]
                 include:
                 -   py: '3.11'
@@ -387,7 +387,7 @@ jobs:
                 name: build_type
 
         -   name: Install tox
-            run: uv tool install tox --with=tox-uv --with=tox-gh-actions
+            run: uv tool install tox --with=tox-uv
 
         -   name: Show tox config
             run: tox c

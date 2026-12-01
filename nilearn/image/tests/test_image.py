@@ -42,6 +42,7 @@ from nilearn.conftest import (
     _img_3d_rand,
     _rng,
     _shape_4d_default,
+    _surf_img_1d,
 )
 from nilearn.exceptions import DimensionError
 from nilearn.image.image import (
@@ -75,7 +76,7 @@ from nilearn.image.image import (
 )
 from nilearn.image.resampling import resample_img
 from nilearn.image.tests._testing import match_headers_keys
-from nilearn.surface.surface import SurfaceImage
+from nilearn.surface.surface import SurfaceImage, at_least_2d
 from nilearn.surface.surface import get_data as get_surface_data
 from nilearn.surface.utils import (
     assert_polymesh_equal,
@@ -469,7 +470,7 @@ def test_smooth_img_warning(img_3d_mni):
 
 
 @pytest.mark.parametrize("fwhm", [None, 0.0, 4.0])
-def test_smooth_img_surface_nan_do_not_propagate(surf_img_1d, fwhm):
+def test_smooth_img_surface_nan_do_not_propagate(fwhm):
     """Non-finite vertices must be zeroed, as they are for volumes.
 
     Regression test for https://github.com/nilearn/nilearn/issues/6487.
@@ -478,27 +479,29 @@ def test_smooth_img_surface_nan_do_not_propagate(surf_img_1d, fwhm):
     the smoothing iterations spread each non-finite vertex over its
     neighbors instead.
     """
-    surf_img_1d.data.parts["left"][0] = np.nan
-    surf_img_1d.data.parts["left"][1] = np.inf
-    surf_img_1d.data.parts["right"][0] = -np.inf
+    imgs = _surf_img_1d()
+    imgs.data.parts["left"][0] = np.nan
+    imgs.data.parts["left"][1] = np.inf
+    imgs.data.parts["right"][0] = -np.inf
 
-    smoothed = smooth_img(surf_img_1d, fwhm=fwhm)
+    smoothed = smooth_img(imgs, fwhm=fwhm)
 
     for part in smoothed.data.parts.values():
         assert np.all(np.isfinite(part))
 
 
-def test_smooth_img_surface_does_not_modify_input(surf_img_1d):
+def test_smooth_img_surface_does_not_modify_input():
     """Cleaning non-finite values must not touch the input image."""
-    surf_img_1d.data.parts["left"][0] = np.nan
+    imgs = _surf_img_1d()
+    imgs.data.parts["left"][0] = np.nan
     expected = {
-        part: values.copy() for part, values in surf_img_1d.data.parts.items()
+        part: values.copy() for part, values in imgs.data.parts.items()
     }
 
-    smooth_img(surf_img_1d, fwhm=4.0)
+    smooth_img(imgs, fwhm=4.0)
 
     for part, values in expected.items():
-        assert_array_equal(surf_img_1d.data.parts[part], values)
+        assert_array_equal(imgs.data.parts[part], values)
 
 
 def test_smooth_img_surface(surf_img_1d):
@@ -718,6 +721,31 @@ def test_crop_img_threshold_tolerance_2():
     assert (get_data(cropped_img)[2:-1, 1:-1, 1:-1] == 1).all()
     assert (get_data(cropped_img)[1, 1:-1, 1:-1] == 0.5).all()
     assert cropped_img.shape == (1 + 2 + 2, 4 + 2, 3 + 2)
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.int8])
+def test_crop_img_integer_data_no_overflow(affine_eye, dtype):
+    """Check that cropping integer images does not overflow.
+
+    Negating the minimum of (unsigned) integer data used to overflow
+    and lead to a wrong infinity norm.
+    """
+    data = np.full((10, 10, 10), 3, dtype=dtype)
+    data[3:6, 3:6, 3:6] = 5
+    if dtype == np.int8:
+        data[0, 0, 0] = -128
+        data[3:6, 3:6, 3:6] = 100
+    img = Nifti1Image(data, affine=affine_eye)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        cropped_img = crop_img(img, rtol=0.7, pad=False)
+
+    if dtype == np.uint8:
+        assert cropped_img.shape == (3, 3, 3)
+    else:
+        # the -128 voxel at the origin must be kept
+        assert cropped_img.shape == (6, 6, 6)
 
 
 @pytest.mark.parametrize("pad", [True, False])
@@ -980,6 +1008,67 @@ def test_pd_index_img(rng, img_4d_rand_eye):
     assert_array_equal(get_data(np_index_img), get_data(pd_index_img))
 
 
+@pytest.mark.parametrize("as_series", [True, False])
+def test_index_img_dataframe(
+    rng, img_4d_rand_eye, to_dataframe_backend, as_series
+):
+    """Check boolean indices in a dataframe or series \
+        of each library (polars, pandas, ...) \
+    give the same result as a numpy array on volume image.
+    """
+    arr = rng.uniform(size=img_4d_rand_eye.shape[3]) > 0.5
+    index = to_dataframe_backend(pd.DataFrame({"arr": arr}))
+    if as_series:
+        index = index["arr"]
+
+    expected = index_img(img_4d_rand_eye, arr)
+    result = index_img(img_4d_rand_eye, index)
+
+    assert_array_equal(get_data(result), get_data(expected))
+
+
+@pytest.mark.parametrize("as_series", [True, False])
+def test_index_img_surface_dataframe(
+    surf_img_2d, to_dataframe_backend, as_series
+):
+    """Check indices in a dataframe or series \
+        of each library (polars, pandas, ...) \
+    give the same result as a numpy array on surface images.
+    """
+    input_img = surf_img_2d(8)
+    arr = (np.arange(8) % 3) == 1
+    index = to_dataframe_backend(pd.DataFrame({"arr": arr}))
+    if as_series:
+        index = index["arr"]
+
+    expected = index_img(input_img, arr)
+    result = index_img(input_img, index)
+
+    assert_surface_image_equal(result, expected)
+
+
+@pytest.mark.parametrize("data_type", ["volume", "surface"])
+def test_index_img_dataframe_several_columns_error(
+    img_4d_rand_eye, surf_img_2d, to_dataframe_backend, data_type
+):
+    """Check dataframes with more than one column are rejected.
+
+    Flattening them would give an index longer than the image.
+    """
+    img = (
+        img_4d_rand_eye
+        if data_type == "volume"
+        else surf_img_2d(img_4d_rand_eye.shape[3])
+    )
+    n_samples = img.shape[-1]
+    index = to_dataframe_backend(
+        pd.DataFrame({"a": [True] * n_samples, "b": [False] * n_samples})
+    )
+
+    with pytest.raises(ValueError, match="must have a single column"):
+        index_img(img, index)
+
+
 def test_iter_img_3d_imag_error(affine_eye):
     img_3d = Nifti1Image(np.ones((3, 4, 5)), affine_eye)
     expected_error_msg = (
@@ -1060,7 +1149,9 @@ def test_iter_img_surface_2d(surf_img_1d, surf_img_2d):
 
     output = list(iter_img(surf_img_1d))
 
-    assert_surface_image_equal(output[0], surf_img_1d)
+    assert_surface_image_equal(output[0], at_least_2d(surf_img_1d))
+    # input must not be modified
+    assert len(surf_img_1d.shape) == 1
 
 
 def test_new_img_like_mgz():
@@ -1255,7 +1346,11 @@ def test_input_in_threshold_img_errors(
     # incompatible inputs raise errors
     with pytest.raises(
         TypeError,
-        match=r"Mask and input images must be of compatible types.",
+        match=(
+            "If 'img' is a Niimg-like object, "
+            "'mask_img' should also be a 3D Niimg-like object"
+            r".*SurfaceImage"
+        ),
     ):
         threshold_img(vol_img, threshold=1, mask_img=surf_mask_1d)
 
@@ -1267,7 +1362,11 @@ def test_input_in_threshold_img_errors(
 
     with pytest.raises(
         TypeError,
-        match=r"Mask and input images must be of compatible types.",
+        match=(
+            "If 'img' is a SurfaceImage object, "
+            "'mask_img' should also be a SurfaceImage object"
+            r".*Nifti1Image"
+        ),
     ):
         threshold_img(surf_img_1d, threshold=1, mask_img=vol_mask)
 
@@ -1610,7 +1709,7 @@ def test_isnan_threshold_img_data(affine_eye, shape_3d_default):
 
     maps_img = Nifti1Image(data, affine_eye)
 
-    with pytest.warns(UserWarning, match="Non-finite values detected"):
+    with pytest.warns(RuntimeWarning, match="Non-finite values detected"):
         threshold_img(maps_img, threshold=0.8)
 
 
@@ -1830,15 +1929,17 @@ def test_binarize_img_surface(surf_img_1d):
     assert_array_equal(np.unique(get_surface_data(img2)), np.array([0, 1]))
 
 
-def test_binarize_negative_img(img_4d_rand_eye, rng):
-    # Test option to use original or absolute values
-    img_data = img_4d_rand_eye.dataobj
+def test_binarize_negative_img(rng, affine_eye):
+    """Test option to use original or absolute values."""
+    shape = (7, 8, 9, 5)
+    data = rng.random(shape)
+
     # Create a mask for half of the values and make them negative
-    neg_mask = rng.choice(
-        [True, False], size=img_4d_rand_eye.shape, p=[0.5, 0.5]
-    )
-    img_data[neg_mask] *= -1
-    img = new_img_like(img_4d_rand_eye, img_data)
+    neg_mask = rng.choice([True, False], size=shape, p=[0.5, 0.5])
+    data[neg_mask] *= -1
+
+    img = Nifti1Image(data, affine_eye)
+
     # Binarize using original and absolute values
     img_original = binarize_img(img, threshold=0, two_sided=False)
     img_absolute = binarize_img(img, threshold=0, two_sided=True)
@@ -1931,6 +2032,31 @@ def test_clean_img(affine_eye, shape_3d_default, rng):
     data_img_ = clean_img(img)
 
     assert_almost_equal(get_data(data_img_), get_data(data_img_mask_))
+
+
+@pytest.mark.parametrize("data_type", ["volume", "surface"])
+def test_clean_img_confounds_dataframe(
+    rng, img_4d_rand_eye, surf_img_2d, to_dataframe_backend, data_type
+):
+    """Check confounds as a dataframe of each library (polars, pandas, ...) \
+    give the same result as an array, for volume and surface images.
+    """
+    if data_type == "volume":
+        img = img_4d_rand_eye
+        data_getter = get_data
+    else:
+        img = surf_img_2d(img_4d_rand_eye.shape[3])
+        data_getter = get_surface_data
+
+    confounds = rng.standard_normal((img.shape[-1], 2))
+    confounds_df = to_dataframe_backend(
+        pd.DataFrame(confounds, columns=["a", "b"])
+    )
+
+    expected = clean_img(img, standardize=None, confounds=confounds)
+    result = clean_img(img, standardize=None, confounds=confounds_df)
+
+    assert_array_almost_equal(data_getter(result), data_getter(expected))
 
 
 def test_clean_img_surface(surf_img_2d, surf_img_1d, surf_mask_1d) -> None:
@@ -2251,6 +2377,20 @@ def test_concat_imgs_surface(surf_img_2d):
         assert value.dtype == np.float16
 
 
+def test_concat_imgs_surface_1d_input_unchanged(surf_img_1d):
+    """Check concat_imgs does not modify the 1D surface images it is given."""
+    n_vertices = surf_img_1d.shape[0]
+    imgs = [surf_img_1d, new_img_like(surf_img_1d, surf_img_1d.data)]
+
+    img = concat_imgs(imgs)
+
+    assert img.shape == (n_vertices, 2)
+    for input_img in imgs:
+        assert input_img.shape == (n_vertices,)
+        for value in input_img.data.parts.values():
+            assert value.ndim == 1
+
+
 def nifti_generator(buffer):
     for _ in range(10):
         buffer.append(_img_3d_rand())
@@ -2490,30 +2630,30 @@ def test_check_niimg_wildcards(affine_eye, shape, wildcards, tmp_path):
 
 
 @pytest.fixture
-def img_in_home_folder(
-    img_3d_mni,
-) -> Generator[Nifti1Image, None, None]:
-    """Create a test file in the home folder.
+def img_in_home_folder(img_3d_mni, tmp_path, monkeypatch) -> Nifti1Image:
+    """Create a test file in a temporary home folder.
 
-    Teardown: use yield instead of return to make sure the file
-    is deleted after the test,
-    even if the test fails.
-    https://docs.pytest.org/en/stable/how-to/fixtures.html#teardown-cleanup-aka-fixture-finalization
+    The home directory is monkeypatched to a per-test temporary folder
+    so that tests running in parallel do not share (and race on)
+    a file in the actual home folder of the user.
 
-    Yields
-    ------
+    Returns
+    -------
     nibabel.Nifti1Image
     """
-    created_file = Path("~/test.nii")
-    img_3d_mni.to_filename(created_file.expanduser())
-    assert created_file.expanduser().exists()
+    # HOME is used on posix, USERPROFILE on Windows
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
 
-    yield img_3d_mni
+    created_file = Path("~/test.nii").expanduser()
+    assert created_file.parent == tmp_path
 
-    created_file.expanduser().unlink()
+    img_3d_mni.to_filename(created_file)
+    assert created_file.exists()
+
+    return img_3d_mni
 
 
-@pytest.mark.single_process
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
     "filename", ["~/test.nii", r"~/test.nii", Path("~/test.nii")]
@@ -2529,7 +2669,6 @@ def test_check_niimg_user_expand(img_in_home_folder, filename):
 
 
 @pytest.mark.thread_unsafe
-@pytest.mark.single_process
 @pytest.mark.parametrize(
     "filename",
     [
@@ -2792,7 +2931,6 @@ class PhonyNiimage(spatialimages.SpatialImage):
         return self.data.shape
 
 
-@pytest.mark.ai_generated
 def test_check_niimg_4d_phony_image():
     """Test a Niimg-like object that does not hold a shape attribute."""
     phony_img = PhonyNiimage()
