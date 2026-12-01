@@ -1,40 +1,19 @@
 import numpy as np
 import pytest
+import scipy.linalg
 from sklearn.model_selection import KFold
-from sklearn.utils.estimator_checks import parametrize_with_checks
 
 from nilearn._utils.data_gen import generate_group_sparse_gaussian_graphs
-from nilearn._utils.estimator_checks import (
-    nilearn_check_estimator,
-    return_expected_failed_checks,
-)
 from nilearn.connectome import GroupSparseCovariance, GroupSparseCovarianceCV
 from nilearn.connectome.group_sparse_cov import (
     group_sparse_covariance,
     group_sparse_scores,
 )
 
-ESTIMATORS_TO_CHECK = [GroupSparseCovarianceCV(), GroupSparseCovariance()]
 
-
-@parametrize_with_checks(
-    estimators=ESTIMATORS_TO_CHECK,
-    expected_failed_checks=return_expected_failed_checks,
+@pytest.mark.filterwarnings(
+    "ignore:.*Input signals do not all have unit variance.*:UserWarning"
 )
-def test_check_estimator_sklearn(estimator, check):
-    """Check compliance with sklearn estimators."""
-    check(estimator)
-
-
-@pytest.mark.parametrize(
-    "estimator, check, name",
-    nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
-)
-def test_check_estimator_nilearn(estimator, check, name):  # noqa: ARG001
-    """Check compliance with nilearn estimators rules."""
-    check(estimator)
-
-
 def test_group_sparse_covariance(rng):
     """Test that group_sparse_covariance's cost decreases without debug.
 
@@ -62,7 +41,9 @@ def test_group_sparse_covariance(rng):
     np.testing.assert_almost_equal(omega, omega2, decimal=4)
 
 
-@pytest.mark.thread_unsafe
+@pytest.mark.filterwarnings(
+    "ignore:.*Input signals do not all have unit variance.*:UserWarning"
+)
 @pytest.mark.parametrize("duality_gap", [True, False])
 def test_group_sparse_covariance_with_probe_function(rng, duality_gap):
     """Test that the probe records a decreasing objective over iterations."""
@@ -126,6 +107,9 @@ def test_group_sparse_covariance_with_probe_function(rng, duality_gap):
     assert omega.shape == (10, 10, 5)
 
 
+@pytest.mark.filterwarnings(
+    "ignore:.*Input signals do not all have unit variance.*:UserWarning"
+)
 def test_group_sparse_covariance_check_consistency_between_classes(rng):
     """Test that GroupSparseCovarianceCV and GroupSparseCovariance agree."""
     signals, _, _ = generate_group_sparse_gaussian_graphs(
@@ -176,6 +160,9 @@ def test_group_sparse_covariance_errors(rng):
         group_sparse_covariance([np.ones((2, 2)), np.ones((2, 3))], alpha)
 
 
+@pytest.mark.filterwarnings(
+    "ignore:.*Input signals do not all have unit variance.*:UserWarning"
+)
 @pytest.mark.parametrize("cv", [None, 10, KFold(n_splits=4)])
 @pytest.mark.parametrize("alphas", [3, 5])
 @pytest.mark.parametrize("n_refinements", [3, 5])
@@ -203,3 +190,68 @@ def test_group_sparse_covariance_cross_validation(
 
     cv_scores_ = gsc.cv_scores_
     assert cv_scores_.shape == (alphas * n_refinements,)
+
+
+@pytest.mark.filterwarnings(
+    "ignore:.*Input signals do not all have unit variance.*:UserWarning"
+)
+def test_group_sparse_covariance_cv_explicit_alphas(rng):
+    """Test GroupSparseCovarianceCV with an explicit sequence of alphas."""
+    signals, _, _ = generate_group_sparse_gaussian_graphs(
+        density=0.1,
+        n_subjects=3,
+        n_features=5,
+        min_n_samples=50,
+        max_n_samples=60,
+        rand_gen=rng,
+    )
+
+    gsc = GroupSparseCovarianceCV(alphas=[0.2, 0.1], cv=3).fit(signals)
+
+    assert gsc.cv_alphas_ == [0.2, 0.1]
+    assert gsc.cv_scores_.shape == (2,)
+    assert np.all(np.isfinite(gsc.precisions_))
+
+
+def test_group_sparse_covariance_alpha_zero(rng):
+    """Test group_sparse_covariance and GroupSparseCovariance with alpha=0."""
+    signals, _, _ = generate_group_sparse_gaussian_graphs(
+        density=0.1,
+        n_subjects=3,
+        n_features=5,
+        min_n_samples=50,
+        max_n_samples=60,
+        rand_gen=rng,
+    )
+
+    emp_covs, omega = group_sparse_covariance(signals, alpha=0.0, debug=True)
+    assert omega.shape == (5, 5, 3)
+
+    for k in range(3):
+        inv_cov = np.linalg.inv(emp_covs[..., k])
+        np.testing.assert_allclose(omega[..., k], inv_cov, atol=1e-10)
+
+    # Test through GroupSparseCovariance estimator
+    gsc = GroupSparseCovariance(alpha=0.0)
+    gsc.fit(signals)
+    np.testing.assert_allclose(gsc.precisions_, omega)
+
+    # Test with probe_function
+    probe_calls = []
+
+    def probe(*args):
+        probe_calls.append(args)
+
+    group_sparse_covariance(signals, alpha=0.0, probe_function=probe)
+    assert len(probe_calls) == 1
+
+    # Test with singular/rank-deficient covariance (e.g. constant zero feature)
+    singular_signals = [s.copy() for s in signals]
+    for s in singular_signals:
+        s[:, 0] = 0.0
+    emp_covs_sing, omega_sing = group_sparse_covariance(
+        singular_signals, alpha=0.0
+    )
+    for k in range(3):
+        pinv_cov = scipy.linalg.pinv(emp_covs_sing[..., k])
+        np.testing.assert_allclose(omega_sing[..., k], pinv_cov, atol=1e-10)

@@ -7,6 +7,7 @@ import pytest
 from nibabel import Nifti1Image
 from numpy.testing import assert_array_equal
 
+from nilearn.conftest import _surf_img_1d
 from nilearn.datasets import load_fsaverage_data
 from nilearn.image import get_data, math_img
 from nilearn.reporting.get_clusters_table import (
@@ -205,15 +206,15 @@ def test_get_clusters_table_surface_return_label_maps_deprecation(surf_img_1d):
     ],
 )
 def test_get_clusters_table_surface(
-    surf_img_1d, stat_threshold, cluster_threshold, expected_n_cluster
+    stat_threshold, cluster_threshold, expected_n_cluster
 ):
     """Test n_clusters detected.
 
     Also check negative thresholds for one sided.
     """
-    surf_img_1d.data.parts["left"] = np.asarray([5.1, 5.2, 5.3, -5])
-    surf_img_1d.data.parts["right"] = np.asarray([0, 4, 0, 5.4, -5.2])
-    stat_img = surf_img_1d
+    stat_img = _surf_img_1d()
+    stat_img.data.parts["left"] = np.asarray([5.1, 5.2, 5.3, -5])
+    stat_img.data.parts["right"] = np.asarray([0, 4, 0, 5.4, -5.2])
 
     clusters_table, label_maps = get_clusters_table(
         stat_img,
@@ -246,7 +247,6 @@ def test_get_clusters_table_surface(
     ],
 )
 def test_get_clusters_table_surface_two_sided(
-    surf_img_1d,
     stat_threshold,
     cluster_threshold,
     expected_n_cluster_left,
@@ -254,9 +254,9 @@ def test_get_clusters_table_surface_two_sided(
     contain_neg_and_pos,
 ):
     """Test n_clusters detected with two sided."""
-    surf_img_1d.data.parts["left"] = np.asarray([5.1, 5.2, 5.3, -5])
-    surf_img_1d.data.parts["right"] = np.asarray([0, 4, 0, 5.4, -5.2])
-    stat_img = surf_img_1d
+    stat_img = _surf_img_1d()
+    stat_img.data.parts["left"] = np.asarray([5.1, 5.2, 5.3, -5])
+    stat_img.data.parts["right"] = np.asarray([0, 4, 0, 5.4, -5.2])
 
     clusters_table, label_maps = get_clusters_table(
         stat_img,
@@ -485,7 +485,7 @@ def test_get_clusters_table_nans(shape, affine_eye):
     data[4:6, 7:9, 8:10] = -5.0
     data[data == 0] = np.nan
     stat_img = Nifti1Image(data, affine_eye)
-    with pytest.warns(UserWarning, match="Non-finite values detected"):
+    with pytest.warns(RuntimeWarning, match="Non-finite values detected"):
         clusters_table, _ = get_clusters_table(
             stat_img,
             1e-2,

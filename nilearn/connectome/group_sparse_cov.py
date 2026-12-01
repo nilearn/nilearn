@@ -6,7 +6,7 @@ import collections.abc
 import itertools
 import operator
 import warnings
-from typing import Self
+from typing import Any, Self
 
 import numpy as np
 import scipy.linalg
@@ -23,6 +23,7 @@ from nilearn._utils.docs import fill_doc
 from nilearn._utils.extmath import is_spd
 from nilearn._utils.logger import find_stack_level
 from nilearn._utils.param_validation import check_params, sanitize_verbose
+from nilearn.nilearn_typing import Verbose
 
 
 def compute_alpha_max(emp_covs, n_samples):
@@ -49,17 +50,16 @@ def compute_alpha_max(emp_covs, n_samples):
     Returns
     -------
     alpha_max : :obj:`float`
-        minimal value for the regularization parameter that gives a
+        Minimal value for the regularization parameter that gives a
         fully sparse matrix.
 
     alpha_min : :obj:`float`
-        minimal value for the regularization parameter that gives a fully
+        Minimal value for the regularization parameter that gives a fully
         dense matrix.
 
     References
     ----------
     .. footbibliography::
-
     """
     A = np.copy(emp_covs)
     n_samples = np.asarray(n_samples).copy()
@@ -86,7 +86,6 @@ def _update_submatrix(full, sub, sub_inv, p, h, v) -> None:
     and column.
 
     This computation is based on the Sherman-Woodbury-Morrison identity.
-
     """
     n = p - 1
     v[: n + 1] = full[: n + 1, n]
@@ -122,7 +121,6 @@ def _assert_submatrix(full: np.ndarray, sub: np.ndarray, n: int) -> None:
     by removing the p-th col and row in "full".
 
     Used only for debugging.
-
     """
     true_sub = np.empty_like(sub)
     true_sub[:n, :n] = full[:n, :n]
@@ -139,7 +137,7 @@ def group_sparse_covariance(
     alpha,
     max_iter=50,
     tol=1e-3,
-    verbose=0,
+    verbose: Verbose = 0,
     probe_function=None,
     precisions_init=None,
     debug=False,
@@ -203,15 +201,14 @@ def group_sparse_covariance(
     Returns
     -------
     emp_covs : numpy.ndarray, shape (n_features, n_features, n_subjects)
-        empirical covariances matrices
+        Empirical covariances matrices.
 
     precisions : numpy.ndarray, shape (n_features, n_features, n_subjects)
-        estimated precision matrices
+        Estimated precision matrices.
 
     References
     ----------
     .. footbibliography::
-
     """
     check_params(locals())
 
@@ -234,31 +231,108 @@ def group_sparse_covariance(
     return emp_covs, precisions
 
 
-def _group_sparse_covariance(
-    emp_covs,
-    n_samples,
-    alpha,
-    max_iter=10,
-    tol=1e-3,
-    precisions_init=None,
-    probe_function=None,
-    verbose=0,
-    debug=False,
-):
-    """Implement an internal version of group_sparse_covariance.
+def _group_sparse_covariance_zero_alpha(
+    emp_covs: np.ndarray,
+    n_samples: np.ndarray,
+    alpha: float,
+    max_iter: int,
+    tol: float | None,
+    probe_function: collections.abc.Callable[..., Any] | None = None,
+) -> np.ndarray:
+    """Compute precision matrices for unregularized case alpha=0."""
+    n_subjects = emp_covs.shape[-1]
+    omega = np.empty_like(emp_covs, order="F")
+    for k in range(n_subjects):
+        omega[..., k] = scipy.linalg.pinv(emp_covs[..., k])
 
-    See its docstring for details.
+    if probe_function is not None:
+        probe_function(
+            emp_covs, n_samples, alpha, max_iter, tol, 0, omega, None
+        )
 
-    """
+    return omega
+
+
+def _setup_group_sparse_covariance(
+    emp_covs: np.ndarray,
+    n_samples: collections.abc.Sequence[int] | np.ndarray,
+    alpha: float,
+    tol: float | None,
+) -> tuple[np.ndarray, float | None, int, int]:
+    """Validate parameters and normalize sample weights."""
     if tol == -1:
         tol = None
 
     _check_alpha(alpha)
 
+    n_samples_arr = np.asarray(n_samples, dtype=np.float64)
+    n_samples_arr /= n_samples_arr.sum()  # essential for numerical stability
+
     n_subjects = emp_covs.shape[-1]
     n_features = emp_covs[0].shape[0]
-    n_samples = np.asarray(n_samples)
-    n_samples /= n_samples.sum()  # essential for numerical stability
+
+    return n_samples_arr, tol, n_subjects, n_features
+
+
+def _update_submatrix_w_state(
+    omega: np.ndarray,
+    debug: bool,
+    W: np.ndarray,
+    W_inv: np.ndarray,
+    n_subjects: int,
+    p: int,
+    h: np.ndarray,
+    v: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Initialize or update submatrix W and its inverse for coordinate p."""
+    if p == 0:
+        return _set_initial_state_w_and_w_inv(omega, debug, p)
+
+    if debug:
+        omega_orig = omega.copy()
+        _update_w_and_w_inv(omega, debug, W, W_inv, n_subjects, p, h, v)
+        np.testing.assert_almost_equal(omega_orig, omega)
+    else:
+        _update_w_and_w_inv(omega, debug, W, W_inv, n_subjects, p, h, v)
+
+    return W, W_inv
+
+
+def _format_iteration_suffix(max_norm: float | None) -> str:
+    """Format the variation suffix for iteration logging."""
+    if max_norm is not None:
+        return f" variation (max norm): {max_norm:.3e} "
+    return ""
+
+
+def _group_sparse_covariance(
+    emp_covs: np.ndarray,
+    n_samples: collections.abc.Sequence[int] | np.ndarray,
+    alpha: float,
+    max_iter: int = 10,
+    tol: float | None = 1e-3,
+    precisions_init: np.ndarray | None = None,
+    probe_function: collections.abc.Callable[..., Any] | None = None,
+    verbose: Verbose = 0,
+    debug: bool = False,
+) -> np.ndarray:
+    """Implement an internal version of group_sparse_covariance.
+
+    See its docstring for details.
+    """
+    n_samples, tol, n_subjects, n_features = _setup_group_sparse_covariance(
+        emp_covs, n_samples, alpha, tol
+    )
+
+    if alpha == 0:
+        return _group_sparse_covariance_zero_alpha(
+            emp_covs,
+            n_samples,
+            alpha,
+            max_iter,
+            tol,
+            probe_function=probe_function,
+        )
 
     _check_diagonal_normalization(emp_covs, n_subjects)
 
@@ -304,11 +378,7 @@ def _group_sparse_covariance(
     alpha2 = alpha**2
 
     for n in range(max_iter):
-        suffix = (
-            f" variation (max norm): {max_norm:.3e} "
-            if max_norm is not None
-            else ""
-        )
+        suffix = _format_iteration_suffix(max_norm)
 
         logger.log(
             f"* iteration {n:d} ({100.0 * n / max_iter:.0f} %){suffix} ...",
@@ -317,20 +387,9 @@ def _group_sparse_covariance(
 
         omega_old[...] = omega
         for p in range(n_features):
-            if p == 0:
-                W, W_inv = _set_initial_state_w_and_w_inv(omega, debug, p)
-
-            else:
-                if debug:
-                    omega_orig = omega.copy()
-
-                _update_w_and_w_inv(
-                    omega, debug, W, W_inv, n_subjects, p, h, v
-                )
-
-                if debug:
-                    # Check that omega has not been modified.
-                    np.testing.assert_almost_equal(omega_orig, omega)
+            W, W_inv = _update_submatrix_w_state(
+                omega, debug, W, W_inv, n_subjects, p, h, v
+            )
 
             # In the following lines, implicit loop on k (subjects)
             # Extract y and u
@@ -377,6 +436,7 @@ def _group_sparse_covariance(
                     # overall convergence rate (the tighter the better.)
 
                     gamma = 0.0  # initial value
+                    fval = 0.0
                     # Precompute some quantities
                     cc = c * c
                     two_ccq = 2.0 * cc * q
@@ -589,7 +649,6 @@ class GroupSparseCovariance(CacheMixin, NilearnBaseEstimator):
     References
     ----------
     .. footbibliography::
-
     """
 
     def __init__(
@@ -597,7 +656,7 @@ class GroupSparseCovariance(CacheMixin, NilearnBaseEstimator):
         alpha=0.1,
         tol=1e-3,
         max_iter=10,
-        verbose=0,
+        verbose: Verbose = 0,
         memory=None,
         memory_level=0,
     ):
@@ -610,8 +669,8 @@ class GroupSparseCovariance(CacheMixin, NilearnBaseEstimator):
         self.verbose = verbose
 
     @fill_doc
-    def fit(self, subjects, y=None) -> Self:
-        """Fits the group sparse precision model according \
+    def fit(self, subjects, y: None = None) -> Self:
+        """Fit the group sparse precision model according \
         to the given training data and parameters.
 
         Parameters
@@ -627,8 +686,7 @@ class GroupSparseCovariance(CacheMixin, NilearnBaseEstimator):
         Returns
         -------
         self : GroupSparseCovariance instance
-            the object itself. Useful for chaining operations.
-
+            The object itself. Useful for chaining operations.
         """
         del y
         check_params(self.__dict__)
@@ -705,11 +763,10 @@ def empirical_covariances(subjects, assume_centered=False, standardize=False):
     -------
     emp_covs : numpy.ndarray, \
         shape : (feature number, feature number, subject number)
-        empirical covariances.
+        Empirical covariances.
 
     n_samples : numpy.ndarray, shape: (subject number,)
-        number of samples for each subject. dtype is np.float64.
-
+        Number of samples for each subject. dtype is np.float64.
     """
     if not hasattr(subjects, "__iter__"):
         raise ValueError(
@@ -778,17 +835,18 @@ def group_sparse_scores(
     Returns
     -------
     log_lik : :obj:`float`
-        log-likelihood of precisions on the given covariances. This is the
-        opposite of the loss function, without the regularization term
+        Log-likelihood of precisions on the given covariances.
+        This is the opposite of the loss function,
+        without the regularization term.
 
     objective : :obj:`float`
-        value of objective function. This is the value minimized by
-        group_sparse_covariance()
+        Value of objective function.
+        This is the value minimized by ``group_sparse_covariance()``.
 
     duality_gap : :obj:`float`
-        duality gap upper bound. The returned bound is tight: it vanishes for
-        the optimal precision matrices
-
+        Duality gap upper bound.
+        The returned bound is tight:
+        it vanishes for the optimal precision matrices.
     """
     n_features, _, n_subjects = emp_covs.shape
 
@@ -867,7 +925,7 @@ def group_sparse_covariance_path(
     tol=1e-3,
     max_iter=10,
     precisions_init=None,
-    verbose=0,
+    verbose: Verbose = 0,
     debug=False,
     probe_function=None,
 ):
@@ -913,13 +971,12 @@ def group_sparse_covariance_path(
     Returns
     -------
     precisions_list : :obj:`list` of numpy.ndarray
-        estimated precisions for each value of alpha provided. The length of
-        this list is the same as that of parameter "alphas".
+        Estimated precisions for each value of alpha provided.
+        The length of this list is the same as that of parameter "alphas".
 
     scores : :obj:`list` of float
-        for each estimated precision, score obtained on the test set. Output
-        only if test_subjs is not None.
-
+        For each estimated precision, score obtained on the test set.
+        Output only if test_subjs is not None.
     """
     check_params(locals())
 
@@ -968,7 +1025,6 @@ class EarlyStopProbe:
     Stop optimizing as soon as the score on the test set starts decreasing.
     An instance of this class is supposed to be passed in the probe_function
     argument of group_sparse_covariance().
-
     """
 
     def __init__(self, test_subjs, verbose=0):
@@ -1081,7 +1137,6 @@ class GroupSparseCovarianceCV(NilearnBaseEstimator):
     iteratively refined grid: first the cross-validated scores on a grid are
     computed, then a new refined grid is centered around the maximum, and so
     on.
-
     """
 
     def __init__(
@@ -1093,7 +1148,7 @@ class GroupSparseCovarianceCV(NilearnBaseEstimator):
         max_iter_cv=50,
         tol=1e-3,
         max_iter=100,
-        verbose=0,
+        verbose: Verbose = 0,
         n_jobs=1,
         debug=False,
         early_stopping=True,
@@ -1112,7 +1167,7 @@ class GroupSparseCovarianceCV(NilearnBaseEstimator):
         self.early_stopping = early_stopping
 
     @fill_doc
-    def fit(self, subjects, y=None) -> Self:
+    def fit(self, subjects, y: None = None) -> Self:
         """Compute cross-validated group-sparse precisions.
 
         Parameters
@@ -1128,8 +1183,7 @@ class GroupSparseCovarianceCV(NilearnBaseEstimator):
         Returns
         -------
         self : GroupSparseCovarianceCV
-            the object instance itself.
-
+            The object instance itself.
         """
         del y
         check_params(self.__dict__)
@@ -1176,13 +1230,13 @@ class GroupSparseCovarianceCV(NilearnBaseEstimator):
         n_alphas = self.alphas
 
         if isinstance(n_alphas, collections.abc.Sequence):
-            alphas = list(self.alphas)
+            alphas = list(n_alphas)
             n_refinements = 1
         else:
             n_refinements = self.n_refinements
             alpha_1, _ = compute_alpha_max(emp_covs, n_samples)
             alpha_0 = 1e-2 * alpha_1
-            alphas = np.logspace(  # type: ignore[assignment]
+            alphas = np.logspace(
                 np.log10(alpha_0), np.log10(alpha_1), n_alphas
             )[::-1]
 
@@ -1191,6 +1245,7 @@ class GroupSparseCovarianceCV(NilearnBaseEstimator):
         # Copying the cv generators to use them n_refinements times.
         cv_ = zip(*cv, strict=False)
 
+        best_index = 0
         for i, (this_cv) in enumerate(itertools.tee(cv_, n_refinements)):
             # Compute the cross-validated loss on the current grid
             train_test_subjs = []

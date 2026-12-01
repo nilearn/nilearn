@@ -1,4 +1,4 @@
-.. _localizer_first_level_dataset:
+.. _localizer_first_level:
 
 localizer first level dataset
 =============================
@@ -30,22 +30,16 @@ The protocol described is the so-called “ARCHI Standard” functional localize
 
 For details on the task, please see :footcite:t:`Pinel2007`.
 
-Direct download link from OSF: https://osf.io/2bqxn
+Direct download link from Zenodo: https://doi.org/10.5281/zenodo.24504516
 
 Content
 -------
-The dataset includes
-    :'epi_img': the input 4D image
-    :'events': a csv file describing the paradigm
-    :'description': data description
-    :'t_r': repetition time of the function data in seconds
-    :'slice_time_ref': slice timing reference used during slice timing correction
+.. nilearn_dataset_content:: localizer_first_level
 
 References
 ----------
-
 .. footbibliography::
 
 License
 -------
-unknown
+.. nilearn_dataset_license:: localizer_first_level

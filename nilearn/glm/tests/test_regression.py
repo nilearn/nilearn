@@ -47,6 +47,7 @@ def test_residuals(X, Y):
 
     Short of some numerical rounding errors.
     """
+    X = X.copy()
     X[:, 0] = 1
     model = OLSModel(design=X)
     results = model.fit(Y)
@@ -65,7 +66,9 @@ def test_predicted_r_square(X, Y):
     Yshort = Y.copy()[:10]
 
     model = OLSModel(design=Xshort)
-    results = model.fit(Yshort)
+    # no residual degrees of freedom left
+    with pytest.warns(RuntimeWarning, match="divide by zero"):
+        results = model.fit(Yshort)
 
     assert_almost_equal(results.residuals.sum(), 0)
     assert_array_almost_equal(results.predicted, Yshort)
@@ -74,6 +77,7 @@ def test_predicted_r_square(X, Y):
 
 def test_ols_degenerate(X, Y):
     """Test that OLSModel's degrees of freedom account for collinearity."""
+    X = X.copy()
     X[:, 0] = X[:, 1] + X[:, 2]
     model = OLSModel(design=X)
     results = model.fit(Y)
@@ -83,11 +87,31 @@ def test_ols_degenerate(X, Y):
 
 def test_ar_degenerate(X, Y):
     """Test that ARModel's degrees of freedom account for collinearity."""
+    X = X.copy()
     X[:, 0] = X[:, 1] + X[:, 2]
     model = ARModel(design=X, rho=0.9)
     results = model.fit(Y)
 
     assert results.df_residuals == 31
+
+
+@pytest.mark.parametrize(
+    "model_cls, kwargs", [(OLSModel, {}), (ARModel, {"rho": 0.4})]
+)
+def test_dispersion_rank_deficient(X, Y, model_cls, kwargs):
+    """Check that dispersion and t do not depend on a redundant column.
+
+    Regression test for https://github.com/nilearn/nilearn/issues/6607
+    """
+    X_redundant = np.column_stack([X, X[:, 1] + X[:, 2]])
+    full_rank = model_cls(design=X, **kwargs).fit(Y)
+    rank_deficient = model_cls(design=X_redundant, **kwargs).fit(Y)
+
+    assert rank_deficient.df_residuals == full_rank.df_residuals
+    assert_array_almost_equal(rank_deficient.dispersion, full_rank.dispersion)
+    assert_array_almost_equal(
+        rank_deficient.t(column=0), full_rank.t(column=0)
+    )
 
 
 def test_simple_results(X, Y):

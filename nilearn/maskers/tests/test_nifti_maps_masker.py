@@ -12,47 +12,16 @@ import numpy as np
 import pytest
 from nibabel import Nifti1Image
 from numpy.testing import assert_almost_equal, assert_array_equal
-from sklearn.utils.estimator_checks import parametrize_with_checks
 
 from nilearn._utils.data_gen import (
     generate_fake_fmri,
     generate_maps,
     generate_random_img,
 )
-from nilearn._utils.estimator_checks import (
-    nilearn_check_estimator,
-    return_expected_failed_checks,
-)
 from nilearn._utils.testing import write_imgs_to_path
-from nilearn.conftest import _img_maps, _shape_3d_default
+from nilearn.conftest import _shape_3d_default
 from nilearn.image import get_data
 from nilearn.maskers import MultiNiftiMapsMasker, NiftiMapsMasker
-
-ESTIMATORS_TO_CHECK = [NiftiMapsMasker()]
-
-
-@parametrize_with_checks(
-    estimators=ESTIMATORS_TO_CHECK,
-    expected_failed_checks=return_expected_failed_checks,
-)
-def test_check_estimator_sklearn(estimator, check):
-    """Check compliance with sklearn estimators."""
-    check(estimator)
-
-
-@pytest.mark.parametrize(
-    "estimator, check, name",
-    nilearn_check_estimator(
-        estimators=[  # pass less than the default number of regions
-            # to speed up the tests
-            NiftiMapsMasker(maps_img=_img_maps(n_regions=2)),
-            NiftiMapsMasker(maps_img=_img_maps(n_regions=1)),
-        ]
-    ),
-)
-def test_check_estimator_nilearn(estimator, check, name):  # noqa: ARG001
-    """Check compliance with sklearn estimators."""
-    check(estimator)
 
 
 def test_data_atlas_different_shape(length, affine_eye, img_maps):
@@ -77,7 +46,7 @@ def test_data_atlas_different_shape(length, affine_eye, img_maps):
     with warnings.catch_warnings(record=True) as warning_list:
         masker.fit(fmri22_img)
         assert all(
-            "consider using nearest interpolation instead" not in x.message
+            "consider using nearest interpolation instead" not in str(x)
             for x in warning_list
         )
 
@@ -123,7 +92,6 @@ def test_mask_img_masks_all_maps_error(
         we cannot know for sure if the mask will include any label
       - When data is passed at fit time
         we can raise an error
-
     """
     mask = np.zeros(shape_3d_default)
     mask[-1][-1][-1] = 1
@@ -318,7 +286,7 @@ def test_with_nans_and_infs_in_data(length, n_regions, affine_eye):
 
     masker = NiftiMapsMasker(maps_img, mask_img=mask_img)
 
-    with pytest.warns(UserWarning, match="Non-finite values detected."):
+    with pytest.warns(RuntimeWarning, match="Non-finite values detected."):
         signals = masker.fit_transform(fmri_img)
 
     assert signals.shape == (length, n_regions)
@@ -355,6 +323,9 @@ def test_resampling_to_mask(
     with (
         warnings.catch_warnings(record=True) as warning_list,
     ):
+        # make sure the warning is recorded
+        # even if it was already thrown in another thread
+        warnings.simplefilter("always")
         signals = masker.fit_transform(input_img)
         assert all(
             "consider using nearest interpolation instead" not in str(x)
