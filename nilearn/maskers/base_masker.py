@@ -885,7 +885,7 @@ class _BaseSurfaceMasker(_BaseMasker):
 
         if not isinstance(imgs, list):
             imgs = [imgs]
-        imgs = concat_imgs(imgs)
+        imgs = concat_imgs(imgs, dtype=self._get_target_dtype(imgs))
         check_surf_img(imgs)
 
         check_compatibility_mask_and_images(self.mask_img_, imgs)
