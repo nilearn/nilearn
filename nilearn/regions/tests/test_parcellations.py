@@ -114,7 +114,13 @@ def test_warnings(img_4d_zeros_eye):
     """Check warning when n_parcels cannot be reached."""
     parcellator = Parcellations(method="kmeans", n_parcels=7)
 
-    with pytest.warns(UserWarning, math="foo"):
+    with pytest.warns(
+        UserWarning,
+        match=(
+            "The number of generated labels does not match "
+            "the requested number of parcels"
+        ),
+    ):
         parcellator.fit(img_4d_zeros_eye)
 
 
