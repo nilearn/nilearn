@@ -1060,14 +1060,15 @@ def _inject_motion_outlier(
 
 def test_load_confounds_scrub_warning(tmp_path):
     """Warn when a requested scrub strategy flags volumes \
-    that first_level_from_bids never excludes from the model.
+    that first_level_from_bids never excludes from the model, \
+    unless the caller opted in to getting the sample_mask back.
     """
     bids_path = create_fake_bids_dataset(
         base_dir=tmp_path, n_sub=1, n_ses=0, tasks=["main"], n_runs=[1]
     )
     _inject_motion_outlier(bids_path, row=15)
 
-    with pytest.warns(UserWarning, match="Scrubbing"):
+    with pytest.warns(FutureWarning, match="Scrubbing"):
         first_level_from_bids(
             dataset_path=bids_path,
             task_label="main",
@@ -1079,6 +1080,35 @@ def test_load_confounds_scrub_warning(tmp_path):
             slice_time_ref=0.0,
             drift_model=None,
         )
+
+
+def test_load_confounds_scrub_no_warning_with_return_sample_masks(tmp_path):
+    """Do not warn when the caller opts in to return_sample_masks=True, \
+    and check the returned sample_mask actually flags the outlier.
+    """
+    bids_path = create_fake_bids_dataset(
+        base_dir=tmp_path, n_sub=1, n_ses=0, tasks=["main"], n_runs=[1]
+    )
+    _inject_motion_outlier(bids_path, row=15)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        *_, models_sample_masks = first_level_from_bids(
+            dataset_path=bids_path,
+            task_label="main",
+            space_label="MNI",
+            img_filters=[("desc", "preproc")],
+            confounds_strategy=("motion", "scrub", "wm_csf"),
+            confounds_scrub=5,
+            confounds_fd_threshold=0.5,
+            slice_time_ref=0.0,
+            drift_model=None,
+            return_sample_masks=True,
+        )
+    assert not any("Scrubbing" in str(w.message) for w in caught)
+    sample_mask = models_sample_masks[0][0]
+    assert sample_mask is not None
+    assert 15 not in sample_mask
 
 
 def test_load_confounds_no_scrub_warning_when_not_requested(tmp_path):
