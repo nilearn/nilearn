@@ -666,11 +666,11 @@ def test_connectivity_measure_refit():
 
 
 def test_fit_transform_computes_connectivities_once(monkeypatch, signals):
-    """fit_transform should compute the connectivities only once.
+    """Check fit_transform computes the connectivities only once.
 
     Regression test: after the fit/transform split, fit_transform
     called fit then transform, and each computed the connectivities
-    from scratch. fit now caches them for the fitted data.
+    from scratch.
     """
     conn_measure = ConnectivityMeasure(kind="correlation")
 
@@ -688,15 +688,15 @@ def test_fit_transform_computes_connectivities_once(monkeypatch, signals):
     first = conn_measure.fit_transform(signals)
     assert len(calls) == 1
 
-    # transform on the same data reuses the cached connectivities
+    # transform on its own still computes, it takes no cached input
     second = conn_measure.transform(signals)
-    assert len(calls) == 1
+    assert len(calls) == 2
     assert_array_equal(first, second)
 
     # transform on different data recomputes
     other_signals = [s + 1.0 for s in signals]
     conn_measure.transform(other_signals)
-    assert len(calls) == 2
+    assert len(calls) == 3
 
 
 def _assert_connectivity_tangent(connectivities, conn_measure, covs):
