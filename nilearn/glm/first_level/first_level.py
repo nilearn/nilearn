@@ -2649,7 +2649,6 @@ def _warn_if_scrub_silently_discarded(
     )
 
 
-
 def _format_first_level_from_bids_output(
     models,
     models_run_imgs,
@@ -2668,6 +2667,7 @@ def _format_first_level_from_bids_output(
             models_sample_masks,
         )
     return models, models_run_imgs, models_events, models_confounds
+
 
 def _check_confounds_list(confounds, imgs) -> None:
     """Check the number of confounds.tsv files.
