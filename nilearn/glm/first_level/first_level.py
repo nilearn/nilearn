@@ -2095,15 +2095,14 @@ def first_level_from_bids(
                 )
                 model.mask_img = mask_img
 
-    if return_sample_masks:
-        return (
-            models,
-            models_run_imgs,
-            models_events,
-            models_confounds,
-            models_sample_masks,
-        )
-    return models, models_run_imgs, models_events, models_confounds
+    return _format_first_level_from_bids_output(
+        models,
+        models_run_imgs,
+        models_events,
+        models_confounds,
+        models_sample_masks,
+        return_sample_masks=return_sample_masks,
+    )
 
 
 def _list_valid_subjects(derivatives_path, sub_labels) -> list[str]:
@@ -2607,31 +2606,68 @@ def _get_confounds(
     # "scrub" strategy flagged. Warn here, unless the caller already opted
     # in to getting the sample_mask back via return_sample_masks, since
     # they can then apply it to FirstLevelModel.fit() themselves.
-    some_flagged = "scrub" in kwargs_load_confounds.get(
-        "strategy", ()
-    ) and any(
+    if not return_sample_masks:
+        _warn_if_scrub_silently_discarded(
+            kwargs_load_confounds, confounds_list, sample_masks_list
+        )
+
+    return confounds, sample_masks_list
+
+
+def _warn_if_scrub_silently_discarded(
+    kwargs_load_confounds, confounds_list, sample_masks_list
+) -> None:
+    """Warn when scrubbing was requested but its sample_mask is discarded.
+
+    first_level_from_bids() does not apply or return load_confounds()'s
+    sample_mask unless return_sample_masks=True, so a caller requesting
+    scrubbing through confounds_strategy would otherwise never find out
+    that the flagged volumes were never excluded from the model.
+    """
+    if "scrub" not in kwargs_load_confounds.get("strategy", ()):
+        return
+    some_flagged = any(
         sample_mask is not None and len(sample_mask) < len(confound)
         for sample_mask, confound in zip(
             sample_masks_list, confounds_list, strict=True
         )
     )
-    if some_flagged and not return_sample_masks:
-        warn(
-            "Scrubbing (motion censoring) was requested via "
-            "'confounds_strategy' and some volumes were flagged for "
-            "removal, but first_level_from_bids() does not exclude them "
-            "from the model unless their sample_mask is applied. Pass "
-            "'return_sample_masks=True' to get it back as a fifth return "
-            "value and apply it to FirstLevelModel.fit() yourself. The "
-            "default of 'return_sample_masks' will change to True in "
-            "Nilearn 0.16.0, and the parameter will be removed in "
-            "Nilearn 0.17.0, once sample masks are always returned.",
-            FutureWarning,
-            stacklevel=find_stack_level(),
+    if not some_flagged:
+        return
+    warn(
+        "Scrubbing (motion censoring) was requested via "
+        "'confounds_strategy' and some volumes were flagged for "
+        "removal, but first_level_from_bids() does not exclude them "
+        "from the model unless their sample_mask is applied. Pass "
+        "'return_sample_masks=True' to get it back as a fifth return "
+        "value and apply it to FirstLevelModel.fit() yourself. The "
+        "default of 'return_sample_masks' will change to True in "
+        "Nilearn 0.16.0, and the parameter will be removed in "
+        "Nilearn 0.17.0, once sample masks are always returned.",
+        FutureWarning,
+        stacklevel=find_stack_level(),
+    )
+
+
+
+def _format_first_level_from_bids_output(
+    models,
+    models_run_imgs,
+    models_events,
+    models_confounds,
+    models_sample_masks,
+    return_sample_masks,
+):
+    """Assemble first_level_from_bids()'s 4- or 5-item return tuple."""
+    if return_sample_masks:
+        return (
+            models,
+            models_run_imgs,
+            models_events,
+            models_confounds,
+            models_sample_masks,
         )
-
-    return confounds, sample_masks_list
-
+    return models, models_run_imgs, models_events, models_confounds
 
 def _check_confounds_list(confounds, imgs) -> None:
     """Check the number of confounds.tsv files.
