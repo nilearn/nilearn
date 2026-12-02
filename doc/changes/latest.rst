@@ -95,7 +95,7 @@ Enhancements
 
 - :bdg-secondary:`Maint` Refactor ``threshold_img`` to reduce complexity (:gh:`6629` by `uvcode01-max <https://github.com/uvcode01-max>`_).
 
-- :bdg-secondary:`Maint` Split ``ConnectivityMeasure._fit_transform`` into separate ``fit`` and ``transform`` methods and remove it (:gh:`6629` by `Ilyass Emssaad`_).
+- :bdg-secondary:`Maint` Split ``ConnectivityMeasure._fit_transform`` into separate ``fit`` and ``transform`` methods and remove it, caching the connectivities computed in ``fit`` so ``fit_transform`` does not compute them twice (:gh:`6629` by `Ilyass Emssaad`_).
 
 - :bdg-warning:`Test` Give explicit names to the tests in ``nilearn/glm/tests/test_hemodynamic_models.py`` (:gh:`6747` by `Rishit Garg`_).
 

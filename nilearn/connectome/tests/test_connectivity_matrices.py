@@ -665,6 +665,40 @@ def test_connectivity_measure_refit():
     conn_measure.fit_transform(signals_different_shape)
 
 
+def test_fit_transform_computes_connectivities_once(monkeypatch, signals):
+    """fit_transform should compute the connectivities only once.
+
+    Regression test: after the fit/transform split, fit_transform
+    called fit then transform, and each computed the connectivities
+    from scratch. fit now caches them for the fitted data.
+    """
+    conn_measure = ConnectivityMeasure(kind="correlation")
+
+    calls = []
+    original_compute = conn_measure._compute_connectivities
+
+    def counting_compute(X):
+        calls.append(1)
+        return original_compute(X)
+
+    monkeypatch.setattr(
+        conn_measure, "_compute_connectivities", counting_compute
+    )
+
+    first = conn_measure.fit_transform(signals)
+    assert len(calls) == 1
+
+    # transform on the same data reuses the cached connectivities
+    second = conn_measure.transform(signals)
+    assert len(calls) == 1
+    assert_array_equal(first, second)
+
+    # transform on different data recomputes
+    other_signals = [s + 1.0 for s in signals]
+    conn_measure.transform(other_signals)
+    assert len(calls) == 2
+
+
 def _assert_connectivity_tangent(connectivities, conn_measure, covs):
     """Check output value properties for tangent connectivity measure \
     that they have the expected relationship \

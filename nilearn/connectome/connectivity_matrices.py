@@ -676,8 +676,26 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
         self._prepare_fit(X)
         connectivities, covariances = self._compute_connectivities(X)
         self._store_fit_attributes(connectivities, covariances)
+        # Cache the connectivities and the fitted data so transform
+        # can reuse them when it is called on the same input,
+        # instead of computing them a second time.
+        self._fit_connectivities = connectivities
+        self._fit_subjects = X
         log("Finished fit", verbose=self.verbose)
         return self
+
+    def _is_fit_input(self, X):
+        """Check whether X is the data this estimator was fitted on.
+
+        The comparison is by object identity, so it only matches
+        the exact arrays passed to ``fit``.
+        """
+        fit_subjects = getattr(self, "_fit_subjects", None)
+        return (
+            fit_subjects is not None
+            and len(X) == len(fit_subjects)
+            and all(x is y for x, y in zip(X, fit_subjects, strict=True))
+        )
 
     def _check_tangent_group(self, X):
         """Raise if tangent transform is applied to a single subject.
@@ -764,7 +782,10 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
         X = _as_subject_list(X)
         self._check_input(X, confounds=confounds, reset=False)
         self._check_tangent_group(X)
-        connectivities, _ = self._compute_connectivities(X)
+        if self._is_fit_input(X):
+            connectivities = self._fit_connectivities
+        else:
+            connectivities, _ = self._compute_connectivities(X)
         return self._transform_connectivities(connectivities, confounds)
 
     def __sklearn_is_fitted__(self) -> bool:
