@@ -95,8 +95,6 @@ Enhancements
 
 - :bdg-secondary:`Maint` Refactor ``threshold_img`` to reduce complexity (:gh:`6629` by `uvcode01-max <https://github.com/uvcode01-max>`_).
 
-- :bdg-secondary:`Maint` Split ``ConnectivityMeasure._fit_transform`` into separate ``fit`` and ``transform`` methods and remove it, computing the connectivities once in ``fit_transform`` instead of twice (:gh:`6629` by `Ilyass Emssaad`_).
-
 - :bdg-warning:`Test` Give explicit names to the tests in ``nilearn/glm/tests/test_hemodynamic_models.py`` (:gh:`6747` by `Rishit Garg`_).
 
 - :bdg-success:`API` The ``seeds`` parameter of :class:`~maskers.NiftiSpheresMasker` now also accepts a single triplet of coordinates, for example ``NiftiSpheresMasker(seeds=(0, -52, 18))`` (:gh:`6700` by `Rémi Gau`_).

@@ -560,8 +560,9 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
                 )
                 raise ValueError(error_message)
 
-    def _prepare_fit(self, X):
-        """Set up the covariance estimator and validate ``kind``."""
+    def _fit(self, X, confounds=None):
+        """Fit the estimator and return the connectivities."""
+        self._check_input(X, confounds=confounds, reset=True)
         if self.cov_estimator is None:
             self.cov_estimator_ = LedoitWolf(store_precision=False)
         else:
@@ -585,6 +586,23 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
         check_parameter_in_allowed(self.kind, allowed_kinds, "kind")
 
         self.n_features_in_ = next(iter(s.shape[1] for s in X))
+
+        connectivities, covariances = self._compute_connectivities(X)
+
+        if self.kind == "tangent":
+            self.mean_ = _geometric_mean(covariances, max_iter=30, tol=1e-7)
+            self.whitening_ = _map_eigenvalues(
+                lambda x: 1.0 / np.sqrt(x), self.mean_
+            )
+        else:
+            self.mean_ = np.mean(connectivities, axis=0)
+            # Fight numerical instabilities: make symmetric
+            self.mean_ = self.mean_ + self.mean_.T
+            self.mean_ *= 0.5
+            self.whitening_ = None
+
+        log("Finished fit", verbose=self.verbose)
+        return connectivities
 
     def _compute_connectivities(self, X):
         """Fit the covariance estimator and derive connectivity matrices."""
@@ -611,20 +629,6 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
                 ]
 
         return connectivities, covariances
-
-    def _store_fit_attributes(self, connectivities, covariances):
-        """Store the mean connectivity and whitening matrix."""
-        if self.kind == "tangent":
-            self.mean_ = _geometric_mean(covariances, max_iter=30, tol=1e-7)
-            self.whitening_ = _map_eigenvalues(
-                lambda x: 1.0 / np.sqrt(x), self.mean_
-            )
-        else:
-            self.mean_ = np.mean(connectivities, axis=0)
-            # Fight numerical instabilities: make symmetric
-            self.mean_ = self.mean_ + self.mean_.T
-            self.mean_ *= 0.5
-            self.whitening_ = None
 
     def _transform_connectivities(self, connectivities, confounds):
         """Map connectivities to tangent space and vectorize if requested."""
@@ -672,11 +676,7 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
         """
         del y
         X = _as_subject_list(X)
-        self._check_input(X, reset=True)
-        self._prepare_fit(X)
-        connectivities, covariances = self._compute_connectivities(X)
-        self._store_fit_attributes(connectivities, covariances)
-        log("Finished fit", verbose=self.verbose)
+        self._fit(X)
         return self
 
     def _check_tangent_group(self, X):
@@ -731,14 +731,7 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
         del y
         X = _as_subject_list(X)
         self._check_tangent_group(X)
-        # Compute the connectivities once and reuse them for the
-        # transform step, instead of going through fit then transform
-        # which would compute them twice.
-        self._check_input(X, confounds=confounds, reset=True)
-        self._prepare_fit(X)
-        connectivities, covariances = self._compute_connectivities(X)
-        self._store_fit_attributes(connectivities, covariances)
-        log("Finished fit", verbose=self.verbose)
+        connectivities = self._fit(X, confounds=confounds)
         return self._transform_connectivities(connectivities, confounds)
 
     def transform(self, X, confounds: pd.DataFrame | np.ndarray | None = None):
