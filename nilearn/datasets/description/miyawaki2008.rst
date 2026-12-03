@@ -20,7 +20,7 @@ See :footcite:t:`Miyawaki2008`.
 
 Content
 -------
-.. nilearn_dataset_license:: miyawaki
+.. nilearn_dataset_license:: miyawaki2008
 
 References
 ----------
@@ -28,4 +28,4 @@ References
 
 License
 -------
-.. nilearn_dataset_license:: miyawaki
+.. nilearn_dataset_license:: miyawaki2008

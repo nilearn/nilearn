@@ -22,7 +22,7 @@ statistical maps.
 
    This example uses:
 
-   - data from :ref:`Neurovault <neurovault_dataset>`
+   - data from :ref:`Neurovault <neurovault>`
    - the :ref:`ICBM 152 template <icbm152_2009>`
 """
 # %%

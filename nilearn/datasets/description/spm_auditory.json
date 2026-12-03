@@ -1,6 +1,6 @@
 {
     "anat": {
-        "type": "list[str]",
+        "type": "str",
         "desc": "Full path to 3D nifti image of the anatomical image."
     },
     "func": {

@@ -2484,7 +2484,7 @@ def fetch_neurovault(  # numpydoc ignore=RT05
     number of images to fetch has been reached.
 
     For more information,
-    see the :ref:`neurovault description <neurovault_dataset>`.
+    see the :ref:`neurovault description <neurovault>`.
 
     Parameters
     ----------
@@ -2707,7 +2707,7 @@ def fetch_neurovault_ids(  # numpydoc ignore=RT05
     """Download specific images and collections from neurovault.org.
 
     For more information,
-    see the :ref:`neurovault description <neurovault_dataset>`.
+    see the :ref:`neurovault description <neurovault>`.
 
     Parameters
     ----------
@@ -2751,7 +2751,7 @@ def fetch_neurovault_ids(  # numpydoc ignore=RT05
     Bunch
         Dictionary-like object, contains:
 
-        %(neurovault_content)s
+        %(neurovault_ids_content)s
 
     See Also
     --------
@@ -2773,14 +2773,10 @@ def fetch_neurovault_ids(  # numpydoc ignore=RT05
     Use ``overwrite`` mode to force a new download.
 
     Stops early if too many images fail to be downloaded in a row.
-
-    References
-    ----------
-    .. footbibliography::
     """
     check_params(locals())
 
-    return _fetch_neurovault_implementation(
+    results = _fetch_neurovault_implementation(
         mode=mode,
         collection_ids=collection_ids,
         image_ids=image_ids,
@@ -2791,6 +2787,9 @@ def fetch_neurovault_ids(  # numpydoc ignore=RT05
         timeout=timeout,
         verbose=verbose,
     )
+
+    results.description = Description.from_registry("neurovault_ids")
+    return results
 
 
 @fill_doc

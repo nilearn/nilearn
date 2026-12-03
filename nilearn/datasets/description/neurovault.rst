@@ -1,4 +1,4 @@
-.. _neurovault_dataset:
+.. _neurovault:
 
 Neurovault statistical maps
 ===========================
@@ -19,7 +19,7 @@ and :footcite:t:`Yarkoni2011`.
 
 Content
 -------
-.. nilearn_dataset_content:: neurovault_dataset
+.. nilearn_dataset_content:: neurovault
 
 References
 ----------
@@ -27,4 +27,4 @@ References
 
 License
 -------
-.. nilearn_dataset_license:: neurovault_dataset
+.. nilearn_dataset_license:: neurovault

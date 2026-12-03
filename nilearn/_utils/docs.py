@@ -2059,6 +2059,9 @@ DATASET_DESCRIPTIONS: dict[str, TypedBunch] = {
     "neurovault": Bunch(
         license="All data are distributed under the CC0 license."
     ),
+    "neurovault_ids": Bunch(
+        license="All data are distributed under the CC0 license."
+    ),
     "nki": Bunch(),
     "oasis_vbm": Bunch(
         license="Provided under an open access data use agreement (DUA)."
