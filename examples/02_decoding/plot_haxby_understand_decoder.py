@@ -333,6 +333,48 @@ decoder.fit(fmri_img_cv, y_cv, groups=run_cv)
 scores_nilearn = np.concatenate(list(decoder.cv_scores_.values()))
 
 # %%
+# Which runs were held out?
+# -------------------------
+#
+# Each row shows the training and validation samples in one of the fitted
+# decoder's folds. The x-axis labels each block of samples by run, and the
+# y-axis identifies the run held out for validation. No run contributes
+# samples to both training and validation in the same fold. The separate
+# test run does not appear here. All runs come from one participant, so this
+# tests generalization to a new run, not a new participant. To evaluate
+# generalization to new participants, group samples by participant instead.
+
+fig, ax = plt.subplots(layout="constrained")
+held_out_runs = []
+for fold, (train, validation) in enumerate(decoder.cv_):
+    for indices, marker, color, label in (
+        (train, "|", "tab:blue", "Training"),
+        (validation, "s", "tab:orange", "Validation"),
+    ):
+        ax.scatter(
+            indices,
+            np.full(len(indices), fold),
+            marker=marker,
+            s=16,
+            color=color,
+            label=label if fold == 0 else None,
+        )
+    held_out_runs.append(run_cv[validation[0]])
+
+run_starts = np.r_[0, np.flatnonzero(run_cv[1:] != run_cv[:-1]) + 1]
+run_edges = np.r_[run_starts, len(run_cv)] - 0.5
+for boundary in run_edges[1:-1]:
+    ax.axvline(boundary, color="0.75", linewidth=1)
+run_centers = (run_edges[:-1] + run_edges[1:]) / 2
+ax.set_xticks(run_centers, labels=run_cv[run_starts])
+ax.set_yticks(range(len(held_out_runs)), labels=held_out_runs)
+ax.set(xlabel="Run in cross-validation set", ylabel="Held-out run")
+ax.set_xlim(run_edges[0], run_edges[-1])
+ax.set_ylim(len(held_out_runs) - 0.5, -0.5)
+ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=2)
+plt.show()
+
+# %%
 # Compare the results
 # -------------------
 #
