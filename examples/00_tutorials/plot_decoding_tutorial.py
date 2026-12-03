@@ -14,7 +14,7 @@ meant to be copied to analyze new data: many of the steps are unnecessary.
 .. admonition:: dataset
 
     This example reproduces the :footcite:t:`Haxby2001` study
-    with the :ref:`Haxby dataset <haxby_dataset>`
+    with the :ref:`Haxby dataset <haxby>`
     on a face vs cat discrimination task in a mask of the ventral stream.
 """
 

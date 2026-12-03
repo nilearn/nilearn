@@ -9,7 +9,7 @@ with a user-defined
 .. admonition:: dataset
 
     As in many other examples,
-    we fetch the :ref:`Haxby dataset <haxby_dataset>`
+    we fetch the :ref:`Haxby dataset <haxby>`
     and compare two of the visual task categories: "face" and "house" images.
 
 The example is divided into the following sections:

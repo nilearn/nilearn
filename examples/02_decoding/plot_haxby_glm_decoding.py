@@ -16,7 +16,7 @@ More specifically:
 
 .. admonition:: dataset
 
-    This example uses the :ref:`Haxby dataset <haxby_dataset>`.
+    This example uses the :ref:`Haxby dataset <haxby>`.
 """
 # %%
 # Fetch example Haxby dataset

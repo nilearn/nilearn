@@ -11,7 +11,7 @@ about `multiclass classification <https://scikit-learn.org/stable/modules/multic
 
 .. admonition:: dataset
 
-    This example uses the :ref:`Haxby dataset <haxby_dataset>`.
+    This example uses the :ref:`Haxby dataset <haxby>`.
 """
 
 import numpy as np
@@ -39,7 +39,7 @@ print(f"Functional nifti images are located at: {func_filename}")
 # .. seealso::
 #
 #   For more information about the dataset
-#   see its :ref:`description <haxby_dataset>`.
+#   see its :ref:`description <haxby>`.
 #
 
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")

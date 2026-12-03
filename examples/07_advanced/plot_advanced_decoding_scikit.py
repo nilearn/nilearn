@@ -18,7 +18,7 @@ and in particular to the :ref:`advanced section <going_further>`.
 .. admonition:: dataset
 
     As in many other examples, we decode the visual category of
-    stimuli in the the :ref:`Haxby dataset <haxby_dataset>`,
+    stimuli in the the :ref:`Haxby dataset <haxby>`,
     focusing on distinguishing two categories:
     "face" and "cat" images.
 """

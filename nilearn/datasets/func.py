@@ -61,7 +61,7 @@ from nilearn.surface import SurfaceImage
 # TODO (nilearn >= 0.17.0) remove decorator
 @rename_parameters({"subjects": "n_subjects"}, end_version="0.17.0")
 @fill_doc
-def fetch_haxby(
+def fetch_haxby(  # numpydoc ignore=RT05
     data_dir: DataDir = None,
     n_subjects: NSubject = (2,),
     fetch_stimuli: bool = False,
@@ -71,7 +71,8 @@ def fetch_haxby(
 ) -> TypedBunch[str, Any]:
     """Download and loads complete the Haxby dataset.
 
-    See :footcite:t:`Haxby2001`.
+    For more information,
+    see the :ref:`dataset description <haxby>`.
 
     .. nilearn_versionchanged:: 0.15.0
 
@@ -99,56 +100,11 @@ def fetch_haxby(
     data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
-        - 'anat': :obj:`list` of :obj:`str`.
-            Paths to anatomic images.
-
-        - 'func': :obj:`list` of :obj:`str`.
-            Paths to nifti file with :term:`BOLD` data.
-
-        - 'session_target': :obj:`list` of :obj:`str`.
-            Paths to text file containing run and target data.
-
-        - 'mask': :obj:`str`. Path to fullbrain mask file.
-
-        - 'mask_vt': :obj:`list` of :obj:`str`.
-            Paths to nifti ventral temporal mask file.
-
-        - 'mask_face': :obj:`list` of :obj:`str`.
-            Paths to nifti with face-responsive brain regions.
-
-        - 'mask_face_little': :obj:`list` of :obj:`str`.
-            Paths to nifti with face-responsive brain regions.
-            Spatially more constrained version of  ``mask_face``.
-
-        - 'mask_house': :obj:`list` of :obj:`str`.
-            Paths to nifti with house-responsive brain regions.
-
-        - 'mask_house_little': :obj:`list` of :obj:`str`.
-            Paths to nifti with house-responsive brain regions.
-            Spatially more constrained version of ``mask_house``.
-
-        - 't_r': :obj:`float`
-            Repetition time of the functional data.
+        %(haxby_content)s
 
     Notes
     -----
     %(fetcher_note)s
-
-    PyMVPA provides a tutorial making use of this dataset:
-    http://www.pymvpa.org/tutorial.html
-
-    More information about its structure:
-    http://dev.pymvpa.org/datadb/haxby2001.html
-
-    See `additional information
-    <https://www.science.org/doi/10.1126/science.1063736>`
-
-    Run 8 in subject 5 does not contain any task labels.
-    The anatomical image for subject 6 is unavailable.
-
-    References
-    ----------
-    .. footbibliography::
     """
     check_params(locals())
 
@@ -158,7 +114,7 @@ def fetch_haxby(
     )
     subject_mask = np.asarray(n_subjects) + 1
 
-    dataset_name = "haxby2001"
+    dataset_name = "haxby"
     data_dir = get_dataset_dir(
         dataset_name, data_dir=data_dir, verbose=verbose
     )
@@ -225,8 +181,6 @@ def fetch_haxby(
             Path(readme).parent, pattern="*.jpg", dictionary=True
         )
 
-    fdescr = get_dataset_descr(dataset_name)
-
     # return the data
     return Bunch(
         anat=files[7::n_files],
@@ -238,7 +192,7 @@ def fetch_haxby(
         mask_face_little=files[5::n_files],
         mask_house_little=files[6::n_files],
         mask=mask,
-        description=fdescr,
+        description=Description.from_registry(dataset_name),
         t_r=2.5,
         **kwargs,
     )

@@ -2043,6 +2043,7 @@ DATASET_DESCRIPTIONS: dict[str, TypedBunch] = {
         content=Bunch(lut=Bunch(type=pd.DataFrame, desc=lut)),
         license="See https://fsl.fmrib.ox.ac.uk/fsl/docs/license.html",
     ),
+    "haxby": Bunch(),
     "icbm152_2009": Bunch(),
     "juelich_atlas": Bunch(
         content=Bunch(lut=Bunch(type=pd.DataFrame, desc=lut)),

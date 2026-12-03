@@ -1,0 +1,46 @@
+{
+   "func": {
+      "type": "list[str]",
+      "desc": "Full Paths to nifti images with bold data."
+   },
+   "session_target": {
+      "type": "list[str]",
+      "desc": "Text file containing run data."
+   },
+   "mask": {
+      "type": "pd.DataFrame",
+      "desc": "Full Paths to nifti images with employed mask."
+   },
+   "session": {
+      "type": "str",
+      "desc": "Text file with condition labels."
+   },
+   "anat": {
+      "type": "str",
+      "desc": "Full Paths to nifti images with anatomical data."
+   },
+   "mask_vt": {
+      "type": "str",
+      "desc": "Full Paths to nifti images with mask for ventral visual/temporal cortex."
+   },
+      "mask_face": {
+      "type": "str",
+      "desc": "Full Paths to nifti images with mask for face-responsive brain regions."
+   },
+      "mask_house": {
+      "type": "str",
+      "desc": "Full Paths to nifti images with mask for house-responsive brain regions."
+   },
+      "mask_face_little": {
+      "type": "str",
+      "desc": "Full Paths to nifti images with mask for face-responsive brain regions (spatially more constrained)."
+   },
+    "mask_house_little": {
+      "type": "str",
+      "desc": "Full Paths to nifti images with mask for house-responsive brain regions (spatially more constrained)."
+   },
+    "t_r": {
+        "type": "float",
+        "desc": "Repetition time in seconds."
+    }
+}

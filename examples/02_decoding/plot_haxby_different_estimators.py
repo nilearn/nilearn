@@ -7,7 +7,7 @@ decoding task of the Haxby dataset.
 
 .. admonition:: dataset
 
-    This example uses the :ref:`Haxby dataset <haxby_dataset>`.
+    This example uses the :ref:`Haxby dataset <haxby>`.
 """
 
 # We start by loading data using nilearn dataset fetcher
