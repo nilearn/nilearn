@@ -1678,7 +1678,7 @@ def first_level_from_bids(
 
     return_sample_masks : :obj:`bool`, default=False
 
-        .. nilearn_versionadded:: 0.13.0
+        .. nilearn_versionadded:: 0.15.0
 
         If ``True``, also return the ``sample_mask`` computed by
         :func:`~nilearn.interfaces.fmriprep.load_confounds` for each run,
@@ -2624,6 +2624,8 @@ def _warn_if_scrub_silently_discarded(
     scrubbing through confounds_strategy would otherwise never find out
     that the flagged volumes were never excluded from the model.
     """
+    # TODO (nilearn 0.16) update warning
+    # TODO (nilearn 0.17) remove the whole function
     if "scrub" not in kwargs_load_confounds.get("strategy", ()):
         return
     some_flagged = any(
@@ -2659,6 +2661,7 @@ def _format_first_level_from_bids_output(
 ):
     """Assemble first_level_from_bids()'s 4- or 5-item return tuple."""
     if return_sample_masks:
+        # TODO (nilearn>=0.17.0) always return 5 values)
         return (
             models,
             models_run_imgs,
