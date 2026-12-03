@@ -26,7 +26,7 @@ from nilearn.datasets import fetch_haxby
 haxby_dataset = fetch_haxby()
 
 # %%
-# Load behavioral data
+# Load the events structure
 import pandas as pd
 
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
@@ -37,7 +37,7 @@ conditions = labels["labels"]
 condition_mask = conditions.isin(["face", "house", "chair"])
 
 # %%
-# Split data into train and test samples, using the chunks
+# Split data into train and test samples, using the chunks (run labels)
 condition_mask_train = (condition_mask) & (labels["chunks"] <= 6)
 condition_mask_test = (condition_mask) & (labels["chunks"] > 6)
 
@@ -80,7 +80,7 @@ print(f"FREM classification accuracy : {accuracy:g}%")
 
 # %%
 # Plot confusion matrix
-# ------------------------------------
+# ---------------------
 
 import numpy as np
 from sklearn.metrics import confusion_matrix

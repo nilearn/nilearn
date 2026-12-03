@@ -14,14 +14,14 @@ about `multiclass classification <https://scikit-learn.org/stable/modules/multic
     This example uses the :ref:`Haxby dataset <haxby>`.
 """
 
+# %%
+# Load and prepare the Haxby dataset
+# ----------------------------------
 import numpy as np
 import pandas as pd
 
 from nilearn.datasets import fetch_haxby
 
-# %%
-# Load and prepare the Haxby dataset
-# ----------------------------------
 haxby_dataset = fetch_haxby()
 
 func_filename = haxby_dataset.func[0]

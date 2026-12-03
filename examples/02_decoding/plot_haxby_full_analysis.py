@@ -52,6 +52,7 @@ conditions = labels["labels"]
 task_mask = conditions != "rest"
 
 categories = conditions[task_mask].unique()
+
 run_labels = labels["chunks"][task_mask]
 
 # %%

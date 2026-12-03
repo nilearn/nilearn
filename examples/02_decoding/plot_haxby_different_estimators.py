@@ -10,21 +10,16 @@ decoding task of the Haxby dataset.
     This example uses the :ref:`Haxby dataset <haxby>`.
 """
 
+# %%
+# Loading the data
+# ----------------
 # We start by loading data using nilearn dataset fetcher
 from nilearn.datasets import fetch_haxby
 from nilearn.image import get_data
 from nilearn.plotting import plot_stat_map, show
 
-# %%
-# Loading the data
-# ----------------
 haxby_dataset = fetch_haxby()
 
-# print basic information on the dataset
-print(
-    "First subject anatomical nifti image (3D) is located "
-    f"at: {haxby_dataset.anat[0]}"
-)
 print(
     "First subject functional nifti image (4D) is located "
     f"at: {haxby_dataset.func[0]}"
@@ -169,10 +164,14 @@ plt.title(
 # Restrict the decoding to face vs house
 
 condition_mask = np.logical_or(conditions == "face", conditions == "house")
+
 stimuli = conditions[condition_mask]
 assert len(stimuli) == 216
+
 fmri_niimgs_condition = index_img(func_filename, condition_mask)
+
 run_labels = labels["chunks"][condition_mask]
+
 categories = stimuli.unique()
 assert len(categories) == 2
 

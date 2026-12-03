@@ -50,9 +50,11 @@ conditions = labels["labels"]
 
 # remove resting-state runs from the data and the target
 task_mask = conditions != "rest"
+
 run_labels = labels["chunks"][task_mask]
 
 fmri_niimgs = index_img(func_filename, task_mask)
+
 classification_target = conditions[task_mask]
 
 # %%

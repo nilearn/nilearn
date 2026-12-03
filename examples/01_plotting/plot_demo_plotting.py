@@ -28,7 +28,6 @@ from nilearn.datasets import fetch_haxby, load_sample_motor_activation_image
 # Fetch the Haxby dataset to have EPI images and masks.
 haxby_dataset = fetch_haxby()
 
-# print basic information on the dataset
 print(
     f"First subject anatomical nifti image (3D) is at: {haxby_dataset.anat[0]}"
 )

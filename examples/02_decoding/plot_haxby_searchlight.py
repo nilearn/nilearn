@@ -23,11 +23,12 @@ from nilearn.image import get_data, load_img, new_img_like
 
 haxby_dataset = fetch_haxby()
 
-# print basic information on the dataset
-print(f"Anatomical nifti image (3D) is located at: {haxby_dataset.mask}")
-print(f"Functional nifti image (4D) is located at: {haxby_dataset.func[0]}")
-
+mask_img = load_img(haxby_dataset.mask)
 func_filename = haxby_dataset.func[0]
+
+print(f"Anatomical nifti image (3D) is located at: {mask_img}")
+print(f"Functional nifti image (4D) is located at: {func_filename}")
+
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 conditions = labels["labels"]
 run_labels = labels["chunks"]
@@ -40,7 +41,10 @@ from nilearn.image import index_img
 condition_mask = conditions.isin(["face", "house"])
 
 fmri_img = index_img(func_filename, condition_mask)
-y, run = conditions[condition_mask], run_labels[condition_mask]
+
+y = conditions[condition_mask]
+
+run = run_labels[condition_mask]
 
 # %%
 # Prepare masks
@@ -50,8 +54,6 @@ y, run = conditions[condition_mask], run_labels[condition_mask]
 #   should be processed (we only keep the slice z = 29 and the back of the
 #   brain to speed up computation)
 import numpy as np
-
-mask_img = load_img(haxby_dataset.mask)
 
 # .astype() makes a copy.
 process_mask = get_data(mask_img).astype(int)

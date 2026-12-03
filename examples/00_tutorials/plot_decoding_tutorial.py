@@ -40,7 +40,6 @@ from nilearn.datasets import fetch_haxby
 
 haxby_dataset = fetch_haxby()
 
-# print basic information on the dataset
 print(haxby_dataset.description.content.func)
 func_filename = haxby_dataset.func[0]
 print(f"First subject functional nifti images (4D) are at: {func_filename}")
@@ -91,15 +90,16 @@ plot_roi(mask_filename, bg_img=haxby_dataset.anat[0], cmap="Paired")
 show()
 
 # %%
-# Load the behavioral labels
-# ..........................
+# Load the event structure
+# ........................
 #
 # We are now almost ready to apply machine-learning to these brain images,
-# for instance to predict the task that the subject was doing.
-# The behavioral labels are stored in a CSV file, separated by spaces.
-# The task was a visual-recognition task, and the labels denote the
-# experimental condition: the type of object that was presented to the
-# subject. This is what we are going to try to predict.
+# for instance to predict the image that the subject was viewing.
+# The labels of those images are stored in a CSV file, separated by spaces.
+# The task was a visual-recognition task,
+# and the labels denote the experimental condition:
+# the type of object that was presented to the subject.
+# This is what we are going to try to predict.
 #
 # We use pandas to load them in an array.
 import pandas as pd
@@ -107,6 +107,9 @@ import pandas as pd
 labels = pd.read_csv(haxby_dataset.session_target[0], delimiter=" ")
 print(labels)
 
+#  %%
+# Each condition was presented 9 times during each of the 12 runs.
+# So a 108 times in total.
 conditions = labels["labels"]
 print(conditions.value_counts())
 
@@ -130,8 +133,8 @@ print(conditions.value_counts())
 condition_mask = conditions.isin(["face", "cat"])
 
 # %%
-# Because the data is in one single large 4D image, we need to use
-# index_img to do the split easily.
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
 fmri_niimgs = index_img(func_filename, condition_mask)
@@ -296,7 +299,7 @@ print(decoder.cv_params_["face"])
 # for instance by leaving out full runs of acquisition.
 #
 # The number of the runs is stored in the CSV file giving
-# the behavioral data.
+# the event structure data.
 # We have to apply our run mask, to select only cats and faces.
 run_labels = labels["chunks"][condition_mask]
 

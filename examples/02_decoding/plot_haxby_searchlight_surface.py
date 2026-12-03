@@ -37,7 +37,9 @@ haxby_dataset = fetch_haxby()
 
 func_filename = haxby_dataset.func[0]
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+
 conditions = labels["labels"]
+
 run_labels = labels["chunks"]
 
 # %%
@@ -48,7 +50,10 @@ from nilearn.image import index_img
 condition_mask = conditions.isin(["face", "house"])
 
 fmri_img = index_img(func_filename, condition_mask)
-y, run = conditions[condition_mask], run_labels[condition_mask]
+
+y = conditions[condition_mask]
+
+run = run_labels[condition_mask]
 
 # %%
 # Surface :term:`BOLD` response

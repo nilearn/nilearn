@@ -24,32 +24,37 @@ from nilearn.datasets import fetch_haxby
 
 haxby_dataset = fetch_haxby()
 func_img = haxby_dataset.func[0]
-# print basic information on the dataset
-print(f"Mask nifti image (3D) is located at: {haxby_dataset.mask}")
+
+print(haxby_dataset.description.content.func)
 print(f"Functional nifti image (4D) is located at: {func_img}")
 
 # %%
-# Load the behavioral data
-# ------------------------
+# Load the events structure
+# -------------------------
 import pandas as pd
 
-# Load target information as string and give a numerical identifier to each
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+
+# %%
+# We restrict the analysis to faces and places.
 conditions = labels["labels"]
 
-# Restrict the analysis to faces and places
+condition_mask = labels["labels"].isin(["face", "house"])
+
+conditions = conditions[condition_mask]
+# Confirm that we now have 2 conditions
+assert len(conditions.unique()) == 2
+
+run_labels = labels["chunks"][condition_mask]
+
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
-condition_mask = labels["labels"].isin(["face", "house"])
-conditions = conditions[condition_mask]
 func_img = index_img(func_img, condition_mask)
 
-# Confirm that we now have 2 conditions
-print(conditions.unique())
-
-# The number of the run is stored in the CSV file giving the behavioral data.
-# We have to apply our run mask, to select only faces and houses.
-run_labels = labels["chunks"][condition_mask]
 
 # %%
 # :term:`ANOVA` pipeline with :class:`~nilearn.decoding.Decoder` object

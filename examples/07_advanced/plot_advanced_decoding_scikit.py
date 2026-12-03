@@ -41,21 +41,25 @@ haxby_dataset = fetch_haxby()
 mask_filename = haxby_dataset.mask_vt[0]
 func_filename = haxby_dataset.func[0]
 
-# Loading the behavioral labels
+# Loading the event structure
 import pandas as pd
 
 labels = pd.read_csv(haxby_dataset.session_target[0], delimiter=" ")
-labels
+print(labels)
 
 # %%
 # We keep only a images from the conditions of interest ("cat" and "face").
 from nilearn.image import index_img
 
 conditions = labels["labels"]
+
 condition_mask = conditions.isin(["face", "cat"])
+
 fmri_niimgs = index_img(func_filename, condition_mask)
+
 conditions = conditions[condition_mask]
 conditions = conditions.to_numpy()
+
 run_label = labels["chunks"][condition_mask]
 
 # %%

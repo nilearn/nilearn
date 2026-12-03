@@ -16,10 +16,6 @@ from nilearn.datasets import fetch_haxby
 
 haxby_dataset = fetch_haxby()
 
-# print basic information on the dataset
-print(
-    f"First anatomical nifti image (3D) is located at: {haxby_dataset.anat[0]}"
-)
 print(
     f"First functional nifti image (4D) is located at: {haxby_dataset.func[0]}"
 )

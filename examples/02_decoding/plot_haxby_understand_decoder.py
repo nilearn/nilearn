@@ -23,20 +23,23 @@ image based on the subject's fMRI data from the Ventral Temporal cortex.
 from nilearn.datasets import fetch_haxby
 
 haxby_dataset = fetch_haxby()
+
 fmri_img = haxby_dataset.func[0]
-# Pick the mask that we will use to extract the data from Ventral Temporal
-# cortex
+# Pick the mask that we will use
+# to extract the data from Ventral Temporal cortex
 mask_vt = haxby_dataset.mask_vt[0]
 
-# Load the behavioral data
+# Load the event structure
 import pandas as pd
 
 from nilearn.image import index_img
 
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 conditions = labels["labels"]
+
 # Keep the trials corresponding to all the labels except the ``rest`` ones
 conditions_mask = conditions != "rest"
+
 y = conditions[conditions_mask]
 y = y.to_numpy()
 
