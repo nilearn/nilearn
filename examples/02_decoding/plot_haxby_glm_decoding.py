@@ -24,7 +24,6 @@ More specifically:
 # We download the Haxby dataset
 # This is a study of visual object category representation
 
-# By default 2nd subject will be fetched
 import numpy as np
 import pandas as pd
 

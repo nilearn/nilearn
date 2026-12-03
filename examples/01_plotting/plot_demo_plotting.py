@@ -36,9 +36,9 @@ print(
     f"First subject functional nifti image (4D) is at: {haxby_dataset.func[0]}"
 )
 
-haxby_anat_filename = haxby_dataset.anat[0]
-haxby_mask_filename = haxby_dataset.mask_vt[0]
-haxby_func_filename = haxby_dataset.func[0]
+anat_filename = haxby_dataset.anat[0]
+mask_filename = haxby_dataset.mask_vt[0]
+func_filename = haxby_dataset.func[0]
 
 # one motor activation map
 stat_img = load_sample_motor_activation_image()
@@ -130,7 +130,7 @@ show()
 # Visualizing anatomical image of the Haxby dataset
 from nilearn.plotting import plot_anat
 
-plot_anat(haxby_anat_filename, title="plot_anat")
+plot_anat(anat_filename, title="plot_anat")
 
 show()
 
@@ -143,7 +143,7 @@ show()
 # with coordinates positioned automatically on region of interest (roi).
 from nilearn.plotting import plot_roi
 
-plot_roi(haxby_mask_filename, bg_img=haxby_anat_filename, title="plot_roi")
+plot_roi(mask_filename, bg_img=anat_filename, title="plot_roi")
 
 show()
 
@@ -157,7 +157,7 @@ show()
 from nilearn.image import mean_img
 from nilearn.plotting import plot_epi
 
-mean_haxby_img = mean_img(haxby_func_filename)
+mean_haxby_img = mean_img(func_filename)
 
 # Visualizing mean image (3D)
 plot_epi(mean_haxby_img, title="plot_epi")

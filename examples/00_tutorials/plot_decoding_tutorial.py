@@ -36,15 +36,14 @@ warnings.filterwarnings(
 # The :func:`~nilearn.datasets.fetch_haxby` function will download the
 # Haxby dataset if not present on the disk, in the nilearn data directory.
 # It can take a while to download about 310 Mo of data from the Internet.
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 
-# By default 2nd subject will be fetched
-haxby_dataset = datasets.fetch_haxby()
-# 'func' is a list of filenames: one for each subject
-fmri_filename = haxby_dataset.func[0]
+haxby_dataset = fetch_haxby()
 
 # print basic information on the dataset
-print(f"First subject functional nifti images (4D) are at: {fmri_filename}")
+print(haxby_dataset.description.content.func)
+func_filename = haxby_dataset.func[0]
+print(f"First subject functional nifti images (4D) are at: {func_filename}")
 
 # %%
 # Visualizing the :term:`fMRI` volume
@@ -65,7 +64,7 @@ print(f"First subject functional nifti images (4D) are at: {fmri_filename}")
 from nilearn.image import mean_img
 from nilearn.plotting import plot_epi, plot_roi, show
 
-plot_epi(mean_img(fmri_filename))
+plot_epi(mean_img(func_filename))
 
 show()
 
@@ -135,7 +134,7 @@ condition_mask = conditions.isin(["face", "cat"])
 # index_img to do the split easily.
 from nilearn.image import index_img
 
-fmri_niimgs = index_img(fmri_filename, condition_mask)
+fmri_niimgs = index_img(func_filename, condition_mask)
 
 # %%
 # We apply the same mask to the targets

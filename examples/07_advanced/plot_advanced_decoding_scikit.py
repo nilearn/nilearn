@@ -34,12 +34,12 @@ and in particular to the :ref:`advanced section <going_further>`.
 # and a table with the visual category label
 # for each image (``session_target``).
 
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 
-haxby_dataset = datasets.fetch_haxby()
+haxby_dataset = fetch_haxby()
 
 mask_filename = haxby_dataset.mask_vt[0]
-fmri_filename = haxby_dataset.func[0]
+func_filename = haxby_dataset.func[0]
 
 # Loading the behavioral labels
 import pandas as pd
@@ -53,7 +53,7 @@ from nilearn.image import index_img
 
 conditions = behavioral["labels"]
 condition_mask = conditions.isin(["face", "cat"])
-fmri_niimgs = index_img(fmri_filename, condition_mask)
+fmri_niimgs = index_img(func_filename, condition_mask)
 conditions = conditions[condition_mask]
 conditions = conditions.to_numpy()
 run_label = behavioral["chunks"][condition_mask]

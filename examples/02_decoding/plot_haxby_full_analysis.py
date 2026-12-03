@@ -40,9 +40,9 @@ warnings.filterwarnings(
 
 import pandas as pd
 
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 
-haxby_dataset = datasets.fetch_haxby()
+haxby_dataset = fetch_haxby()
 func_filename = haxby_dataset.func[0]
 
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")

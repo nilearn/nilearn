@@ -11,17 +11,14 @@ decoding task of the Haxby dataset.
 """
 
 # We start by loading data using nilearn dataset fetcher
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 from nilearn.image import get_data
 from nilearn.plotting import plot_stat_map, show
 
 # %%
 # Loading the data
 # ----------------
-
-
-# by default 2nd subject data will be fetched
-haxby_dataset = datasets.fetch_haxby()
+haxby_dataset = fetch_haxby()
 
 # print basic information on the dataset
 print(

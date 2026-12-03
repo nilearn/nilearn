@@ -104,7 +104,6 @@ Loading the data into nilearn
   nilearn, you can pass in the path to your own files
   (:ref:`more on data input <loading_data>`).
 
-
 * **Masking fMRI data**: To perform the analysis on some :term:`voxels<voxel>` only, we will
   provide a spatial mask of :term:`voxels<voxel>` to keep, which is provided with the dataset
   (here ``mask_vt`` a mask of the ventral temporal cortex that comes with data).

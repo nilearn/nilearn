@@ -37,13 +37,12 @@ example, so the two can be read side by side.
 import numpy as np
 import pandas as pd
 
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 from nilearn.image import index_img
 
-# by default 2nd subject data will be fetched
-haxby_dataset = datasets.fetch_haxby()
+haxby_dataset = fetch_haxby()
 
-fmri_filename = haxby_dataset.func[0]
+func_filename = haxby_dataset.func[0]
 mask_filename = haxby_dataset.mask_vt[0]
 
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
@@ -53,7 +52,7 @@ stimuli = labels["labels"]
 task_mask = stimuli != "rest"
 run_labels = labels["chunks"][task_mask]
 
-fmri_niimgs = index_img(fmri_filename, task_mask)
+fmri_niimgs = index_img(func_filename, task_mask)
 classification_target = stimuli[task_mask]
 
 # %%

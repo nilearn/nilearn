@@ -12,10 +12,9 @@ Simple example to show Nifti data visualization.
 # %%
 # Fetch data
 # ----------
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 
-# By default 2nd subject will be fetched
-haxby_dataset = datasets.fetch_haxby()
+haxby_dataset = fetch_haxby()
 
 # print basic information on the dataset
 print(

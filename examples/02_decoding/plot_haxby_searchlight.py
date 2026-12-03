@@ -28,7 +28,7 @@ haxby_dataset = fetch_haxby()
 print(f"Anatomical nifti image (3D) is located at: {haxby_dataset.mask}")
 print(f"Functional nifti image (4D) is located at: {haxby_dataset.func[0]}")
 
-fmri_filename = haxby_dataset.func[0]
+func_filename = haxby_dataset.func[0]
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 y = labels["labels"]
 run = labels["chunks"]
@@ -40,7 +40,7 @@ from nilearn.image import index_img
 
 condition_mask = y.isin(["face", "house"])
 
-fmri_img = index_img(fmri_filename, condition_mask)
+fmri_img = index_img(func_filename, condition_mask)
 y, run = y[condition_mask], run[condition_mask]
 
 # %%

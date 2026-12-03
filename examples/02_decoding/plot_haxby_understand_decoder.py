@@ -20,10 +20,9 @@ image based on the subject's fMRI data from the Ventral Temporal cortex.
 # %%
 # Load the Haxby dataset
 # ----------------------
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 
-# By default 2nd subject data will be fetched on which we run our analysis
-haxby_dataset = datasets.fetch_haxby()
+haxby_dataset = fetch_haxby()
 fmri_img = haxby_dataset.func[0]
 # Pick the mask that we will use to extract the data from Ventral Temporal
 # cortex

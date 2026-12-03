@@ -20,10 +20,9 @@ warnings.filterwarnings(
 # %%
 # Retrieve the files of the Haxby dataset
 # ---------------------------------------
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 
-# By default 2nd subject will be fetched
-haxby_dataset = datasets.fetch_haxby()
+haxby_dataset = fetch_haxby()
 func_img = haxby_dataset.func[0]
 # print basic information on the dataset
 print(f"Mask nifti image (3D) is located at: {haxby_dataset.mask}")

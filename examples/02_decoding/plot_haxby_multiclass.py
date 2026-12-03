@@ -17,13 +17,12 @@ about `multiclass classification <https://scikit-learn.org/stable/modules/multic
 import numpy as np
 import pandas as pd
 
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 
 # %%
 # Load and prepare the Haxby dataset
 # ----------------------------------
-# By default 2nd subject from haxby datasets will be fetched.
-haxby_dataset = datasets.fetch_haxby()
+haxby_dataset = fetch_haxby()
 
 func_filename = haxby_dataset.func[0]
 mask_filename = haxby_dataset.mask
@@ -35,13 +34,6 @@ print(f"Functional nifti images are located at: {func_filename}")
 # %%
 # We load the behavioral data that we will predict and
 # remove the ``"rest"`` condition, as it is of no interest to us.
-#
-# .. seealso::
-#
-#   For more information about the dataset
-#   see its :ref:`description <haxby>`.
-#
-
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
 non_rest = labels["labels"] != "rest"

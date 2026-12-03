@@ -23,13 +23,13 @@ To have more details, see: :ref:`frem`.
 # ----------------------
 from nilearn.datasets import fetch_haxby
 
-data_files = fetch_haxby()
+haxby_dataset = fetch_haxby()
 
 # %%
 # Load behavioral data
 import pandas as pd
 
-behavioral = pd.read_csv(data_files.session_target[0], sep=" ")
+behavioral = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
 # %%
 # Restrict to face, house, and chair conditions
@@ -47,9 +47,9 @@ condition_mask_test = (condition_mask) & (behavioral["chunks"] > 6)
 # index_img to do the split easily
 from nilearn.image import index_img
 
-func_filenames = data_files.func[0]
-X_train = index_img(func_filenames, condition_mask_train)
-X_test = index_img(func_filenames, condition_mask_test)
+func_filename = haxby_dataset.func[0]
+X_train = index_img(func_filename, condition_mask_train)
+X_test = index_img(func_filename, condition_mask_test)
 y_train = conditions[condition_mask_train].to_numpy()
 y_test = conditions[condition_mask_test].to_numpy()
 
@@ -58,7 +58,7 @@ y_test = conditions[condition_mask_test].to_numpy()
 # Compute the mean EPI to be used for the background of the plotting
 from nilearn.image import mean_img
 
-background_img = mean_img(func_filenames)
+background_img = mean_img(func_filename)
 
 # %%
 # Fit FREM
@@ -67,7 +67,7 @@ from nilearn.decoding import FREMClassifier
 
 # %%
 # Restrict analysis to within the brain mask
-mask = data_files.mask
+mask = haxby_dataset.mask
 
 decoder = FREMClassifier(mask=mask, cv=10, n_jobs=2, verbose=1)
 

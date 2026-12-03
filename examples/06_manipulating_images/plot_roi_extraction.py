@@ -48,18 +48,18 @@ cut_coords = [sagittal, coronal, axial]
 # The data will then be automatically stored in our home directory under
 # ``nilearn_data/``.
 
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 
 # First, we fetch EPI images and masks images from the Haxby dataset.
-haxby_dataset = datasets.fetch_haxby()
+haxby_dataset = fetch_haxby()
 
 # Print basic information on the dataset.
 
 # Functional data
-fmri_filename = haxby_dataset.func[0]
+func_filename = haxby_dataset.func[0]
 
 print(
-    f"First subject functional nifti image (4D) is located at: {fmri_filename}"
+    f"First subject functional nifti image (4D) is located at: {func_filename}"
 )
 print(
     "Labels of the Haxby dataset (text file) is located "
@@ -101,7 +101,7 @@ haxby_labels = run_target["labels"]
 # (integer) in second argument. Output is a Nifti image.
 from nilearn.image import smooth_img
 
-fmri_img = smooth_img(fmri_filename, fwhm=6)
+fmri_img = smooth_img(func_filename, fwhm=6)
 
 # Visualize the mean of the smoothed EPI image using plotting function
 # `plot_epi`.
