@@ -59,9 +59,9 @@ class ConnectivityMeasureBenchmark:
             list[int], list[int], list[int], list[str], list[str], list[bool]
         ]
     ] = (
-        [100],
-        [100],
-        [400],
+        [500],
+        [500],
+        [1000],
         ["covariance", "correlation", "tangent"],
         list(COV_ESTIMATORS),
         [True, False],
