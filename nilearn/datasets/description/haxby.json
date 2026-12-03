@@ -1,7 +1,7 @@
 {
    "func": {
       "type": "list[str]",
-      "desc": "Full paths to 4D nifti images with bold data. One file per subject: for each subject all the 12 independent runs were concatenated into a single 4D image."
+      "desc": "Full paths to 4D nifti images with bold data. One file per subject: for each subject all the 12 independent runs were concatenated into a single 4D image. Each image has 1452 volumes with 40 x 64 x 64 voxels, corresponding to a voxel size of 3.5 x 3.75 x 3.75 mm. Please note, that the timeseries signal is not detrended."
    },
    "session_target": {
       "type": "list[str]",

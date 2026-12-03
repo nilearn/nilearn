@@ -84,6 +84,7 @@ def fetch_haxby(  # numpydoc ignore=RT05
 
     %(n_subjects)s
         By default, 2nd subject will be loaded.
+        Maximum number of subjects is 6.
 
     fetch_stimuli : :obj:`bool`, default=False
         Indicate if stimuli images must be downloaded.
