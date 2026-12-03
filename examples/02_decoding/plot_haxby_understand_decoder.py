@@ -36,16 +36,16 @@ from nilearn.image import index_img
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 conditions = labels["labels"]
 # Keep the trials corresponding to all the labels except the ``rest`` ones
-labels_mask = labels != "rest"
-y = labels[labels_mask]
+conditions_mask = conditions != "rest"
+y = conditions[conditions_mask]
 y = y.to_numpy()
 
 # Load run information
-run_labels = labels["chunks"][labels_mask]
+run_labels = labels["chunks"][conditions_mask]
 run_labels = run_labels.to_numpy()
 
 # Also keep the fmri data corresponding to these labels
-fmri_img = index_img(fmri_img, labels_mask)
+fmri_img = index_img(fmri_img, conditions_mask)
 
 # Overview of the input data
 import numpy as np
