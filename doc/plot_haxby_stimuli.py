@@ -1,22 +1,13 @@
-"""
-Show stimuli of Haxby dataset
-=============================
+"""Generate figures of the stimuli of the Haxby dataset."""
 
-.. admonition:: dataset
+from pathlib import Path
 
-    This example plots an overview of the stimuli used
-    in the :ref:`Haxby dataset <haxby_dataset>`.
-"""
+import matplotlib.pyplot as plt
 
-# %%
 from nilearn import datasets
-from nilearn.plotting import show
 
 haxby_dataset = datasets.fetch_haxby(n_subjects=1, fetch_stimuli=True)
 stimulus_information = haxby_dataset.stimuli
-
-# %%
-import matplotlib.pyplot as plt
 
 for stim_type in stimulus_information:
     # skip control images, there are too many
@@ -32,6 +23,6 @@ for stim_type in stimulus_information:
         for ax in axes.ravel():
             ax.axis("off")
 
-show()
-
-# sphinx_gallery_dummy_images=7
+    fig.savefig(
+        Path(__file__).parent / "images" / f"haxby_stim-{stim_type}.png"
+    )
