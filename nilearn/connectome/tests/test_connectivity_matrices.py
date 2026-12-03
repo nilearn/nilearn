@@ -12,7 +12,6 @@ from sklearn.covariance import EmpiricalCovariance, LedoitWolf
 from nilearn._utils.extmath import is_spd
 from nilearn.connectome.connectivity_matrices import (
     ConnectivityMeasure,
-    _as_subject_list,
     _check_spd,
     _check_square,
     _form_symmetric,
@@ -972,7 +971,7 @@ def test_confounds_connectome_measure_errors(signals):
     msg = "Input must be an iterable"
 
     with pytest.raises(TypeError, match=msg):
-        _as_subject_list(1.0)
+        conn_measure._check_subjects(1.0)
 
     # Generate signals and compute covariances and apply confounds while
     # computing covariances

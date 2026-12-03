@@ -421,44 +421,6 @@ def prec_to_partial(precision: np.ndarray) -> np.ndarray:
     return partial_correlation
 
 
-def _as_subject_list(X):
-    """Cast the input to a list of per-subject time series.
-
-    This makes it easier to check with sklearn estimator compliance.
-    """
-    if not hasattr(X, "__iter__"):
-        raise TypeError(
-            "Input must be an iterable of numpy arrays. "
-            f"Got {X.__class__.__name__}"
-        )
-    if isinstance(X, np.ndarray) and X.ndim == 2:
-        X = [X]
-    X = list(X)
-
-    subjects_types = [type(s) for s in X]
-    if set(subjects_types) != {np.ndarray}:
-        raise ValueError(
-            "Each subject must be 2D numpy.ndarray.\n "
-            f"You provided {subjects_types}"
-        )
-
-    subjects_dims = [s.ndim for s in X]
-    if set(subjects_dims) != {2}:
-        raise ValueError(
-            "Each subject must be 2D numpy.ndarray.\n "
-            f"You provided arrays of dimensions {subjects_dims}"
-        )
-
-    features_dims = [s.shape[1] for s in X]
-    if len(set(features_dims)) > 1:
-        raise ValueError(
-            "All subjects must have the same number of features.\n"
-            f"You provided: {features_dims}"
-        )
-
-    return X
-
-
 @fill_doc
 class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
     """A class that computes different kinds of \
@@ -537,9 +499,55 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
         self.verbose = verbose
 
     def _check_subjects(self, X, reset=True):
-        """Run sklearn data validation on each subject's time series."""
+        """Check the subjects and return them as a list of 2D arrays.
+
+        The shape checks are collected in a single pass over the
+        subjects. Sklearn data validation runs only after the shape
+        checks pass, so a failed check leaves no fitted state behind.
+        """
+        if not hasattr(X, "__iter__"):
+            raise TypeError(
+                "Input must be an iterable of numpy arrays. "
+                f"Got {X.__class__.__name__}"
+            )
+        if isinstance(X, np.ndarray) and X.ndim == 2:
+            X = [X]
+        subjects = []
+        subjects_types = []
+        subjects_dims = []
+        features_dims = []
         for x in X:
+            subjects.append(x)
+            subjects_types.append(type(x))
+            subjects_dims.append(x.ndim if isinstance(x, np.ndarray) else None)
+            features_dims.append(
+                x.shape[1]
+                if isinstance(x, np.ndarray) and x.ndim == 2
+                else None
+            )
+
+        if set(subjects_types) != {np.ndarray}:
+            raise ValueError(
+                "Each subject must be 2D numpy.ndarray.\n "
+                f"You provided {subjects_types}"
+            )
+
+        if set(subjects_dims) != {2}:
+            raise ValueError(
+                "Each subject must be 2D numpy.ndarray.\n "
+                f"You provided arrays of dimensions {subjects_dims}"
+            )
+
+        if len(set(features_dims)) > 1:
+            raise ValueError(
+                "All subjects must have the same number of features.\n"
+                f"You provided: {features_dims}"
+            )
+
+        for x in subjects:
             validate_data(self, x, reset=reset, accept_sparse=False)
+
+        return subjects
 
     def _check_confounds(
         self, confounds: pd.DataFrame | np.ndarray | None = None
@@ -567,7 +575,6 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
 
     def _fit(self, X):
         """Fit the estimator and return the connectivities."""
-        self._check_subjects(X, reset=True)
         if self.cov_estimator is None:
             self.cov_estimator_ = LedoitWolf(store_precision=False)
         else:
@@ -680,7 +687,7 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
             The object itself. Useful for chaining operations.
         """
         del y
-        X = _as_subject_list(X)
+        X = self._check_subjects(X, reset=True)
         self._fit(X)
         return self
 
@@ -734,7 +741,7 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
             Vectors are cleaned when vectorize=True and confounds are provided.
         """
         del y
-        X = _as_subject_list(X)
+        X = self._check_subjects(X, reset=True)
         self._check_tangent_group(X)
         self._check_confounds(confounds)
         connectivities = self._fit(X)
@@ -767,8 +774,7 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
             Vectors are cleaned when vectorize=True and confounds are provided.
         """
         check_is_fitted(self)
-        X = _as_subject_list(X)
-        self._check_subjects(X, reset=False)
+        X = self._check_subjects(X, reset=False)
         self._check_confounds(confounds)
         self._check_tangent_group(X)
         connectivities, _ = self._compute_connectivities(X)
