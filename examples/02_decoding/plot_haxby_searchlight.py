@@ -30,7 +30,7 @@ print(f"Functional nifti image (4D) is located at: {haxby_dataset.func[0]}")
 func_filename = haxby_dataset.func[0]
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 conditions = labels["labels"]
-run = labels["chunks"]
+run_labels = labels["chunks"]
 
 # %%
 # Restrict to faces and houses
@@ -40,7 +40,7 @@ from nilearn.image import index_img
 condition_mask = conditions.isin(["face", "house"])
 
 fmri_img = index_img(func_filename, condition_mask)
-y, run = conditions[condition_mask], run[condition_mask]
+y, run = conditions[condition_mask], run_labels[condition_mask]
 
 # %%
 # Prepare masks

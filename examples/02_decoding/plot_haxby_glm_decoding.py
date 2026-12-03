@@ -40,7 +40,7 @@ labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 conditions = labels["labels"].to_numpy()
 
 # Record these as an array of runs
-runs = labels["chunks"].to_numpy()
+run_labels = labels["chunks"].to_numpy()
 unique_runs = labels["chunks"].unique()
 
 # fMRI data: a unique file for each run
@@ -54,7 +54,7 @@ events = {}
 # events will take the form of a dictionary of Dataframes, one per run
 for run in unique_runs:
     # get the condition label per run
-    conditions_run = conditions[runs == run]
+    conditions_run = conditions[run_labels == run]
     # get the number of scans per run, then the corresponding
     # vector of frame times
     n_scans = len(conditions_run)
@@ -103,7 +103,7 @@ from nilearn.image import index_img
 
 for run in unique_runs:
     # grab the fmri data for that particular run
-    fmri_run = index_img(func_filename, runs == run)
+    fmri_run = index_img(func_filename, run_labels == run)
 
     # fit the GLM
     glm.fit(fmri_run, events=events[run])

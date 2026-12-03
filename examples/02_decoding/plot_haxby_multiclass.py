@@ -40,8 +40,8 @@ non_rest = labels["labels"] != "rest"
 
 y = labels["labels"][non_rest]
 
-run = labels["chunks"]
-n_runs = len(np.unique(run))
+run_labels = labels["chunks"]
+n_runs = len(np.unique(run_labels))
 
 
 # %%
@@ -53,7 +53,7 @@ from nilearn.maskers import NiftiMasker
 
 nifti_masker = NiftiMasker(
     mask_img=mask_filename,
-    runs=run,
+    runs=run_labels,
     smoothing_fwhm=4,
     standardize="zscore_sample",
     memory="nilearn_cache",
@@ -65,7 +65,7 @@ X = nifti_masker.fit_transform(func_filename)
 # %%
 # Remove the ``"rest"`` condition
 X = X[non_rest]
-run = run[non_rest]
+run = run_labels[non_rest]
 
 # %%
 # Build the decoders, using scikit-learn

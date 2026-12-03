@@ -298,7 +298,7 @@ print(decoder.cv_params_["face"])
 # The number of the runs is stored in the CSV file giving
 # the behavioral data.
 # We have to apply our run mask, to select only cats and faces.
-run_label = labels["chunks"][condition_mask]
+run_labels = labels["chunks"][condition_mask]
 
 # %%
 # The :term:`fMRI` data is acquired by runs,
@@ -318,7 +318,7 @@ decoder = Decoder(
     verbose=1,
     n_jobs=2,
 )
-decoder.fit(fmri_niimgs, conditions, groups=run_label)
+decoder.fit(fmri_niimgs, conditions, groups=run_labels)
 
 print(f"{decoder.cv_scores_['face']=}")
 
@@ -392,7 +392,7 @@ dummy_decoder = Decoder(
     verbose=1,
     n_jobs=2,
 )
-dummy_decoder.fit(fmri_niimgs, conditions, groups=run_label)
+dummy_decoder.fit(fmri_niimgs, conditions, groups=run_labels)
 
 # %%
 # Now, we can compare these scores by simply taking a mean over folds.

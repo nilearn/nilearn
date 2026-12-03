@@ -41,8 +41,8 @@ y = labels[labels_mask]
 y = y.to_numpy()
 
 # Load run information
-run = labels["chunks"][labels_mask]
-run = run.to_numpy()
+run_labels = labels["chunks"][labels_mask]
+run_labels = run_labels.to_numpy()
 
 # Also keep the fmri data corresponding to these labels
 fmri_img = index_img(fmri_img, labels_mask)
@@ -54,7 +54,7 @@ n_labels = len(np.unique(y))
 
 print(f"{n_labels} labels to predict (y): {np.unique(y)}")
 print(f"fMRI data shape (X): {fmri_img.shape}")
-print(f"Runs (groups): {np.unique(run)}")
+print(f"Runs (groups): {np.unique(run_labels)}")
 
 # %%
 # Preprocessing
@@ -242,13 +242,13 @@ classifier = LogisticRegressionCV(
 # set to evaluate the performance of the trained decoder on unseen data.
 
 test_run = 6
-test_mask = run == test_run
+test_mask = run_labels == test_run
 
 # training data for cross-validation
 fmri_img_cv = index_img(fmri_img, ~test_mask)
 y_cv = y[~test_mask]
 y_binary_cv = y_binary[~test_mask]
-run_cv = run[~test_mask]
+run_cv = run_labels[~test_mask]
 
 # Transform fMRI data into a 2D numpy array and standardize it with the masker
 X_cv = masker.fit_transform(fmri_img_cv)
@@ -257,7 +257,7 @@ X_cv = masker.fit_transform(fmri_img_cv)
 fmri_img_test = index_img(fmri_img, test_mask)
 X_test = masker.transform(fmri_img_test)
 y_test = y_binary[test_mask]
-run_test = run[test_mask]
+run_test = run_labels[test_mask]
 # %%
 # Train and cross-validate via an Scikit-Learn pipeline
 # -----------------------------------------------------

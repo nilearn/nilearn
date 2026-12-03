@@ -49,7 +49,7 @@ print(conditions.unique())
 
 # The number of the run is stored in the CSV file giving the behavioral data.
 # We have to apply our run mask, to select only faces and houses.
-run_label = labels["chunks"][condition_mask]
+run_labels = labels["chunks"][condition_mask]
 
 # %%
 # :term:`ANOVA` pipeline with :class:`~nilearn.decoding.Decoder` object
@@ -108,7 +108,7 @@ decoder = Decoder(
     verbose=2,
 )
 # Compute the prediction accuracy for the different folds (i.e. run)
-decoder.fit(func_img, conditions, groups=run_label)
+decoder.fit(func_img, conditions, groups=run_labels)
 
 # Print the CV scores
 print(decoder.cv_scores_["face"])

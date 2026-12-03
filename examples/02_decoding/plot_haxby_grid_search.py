@@ -66,7 +66,7 @@ conditions = labels["labels"]
 condition_mask = conditions.isin(["shoe", "bottle"])
 fmri_niimgs = index_img(fmri_img, condition_mask)
 conditions = conditions[condition_mask]
-runs = labels["chunks"][condition_mask]  # 12 runs total
+run_labels = labels["chunks"][condition_mask]  # 12 runs total
 
 
 # %%
@@ -111,7 +111,7 @@ def fit_decoder(X, y, screening_percentile, verbose=0):
 
 screening_percentiles = [2, 4, 8, 16, 32, 64]
 
-idx_train = runs < 10  # first 10 runs
+idx_train = run_labels < 10  # first 10 runs
 idx_val = ~idx_train  # remaining 2 runs
 
 X_train = index_img(fmri_niimgs, idx_train)
@@ -186,7 +186,7 @@ test_scores = []
 # the test set here are left out from the entire model fitting and
 # selection process
 for idx_train_val, idx_test in outer_cv.split(
-    np.arange(len(runs)), groups=runs
+    np.arange(len(run_labels)), groups=run_labels
 ):
     # inner CV loop for hyperparameter tuning
     # the train set is used to fit the model and the validation set is used to
@@ -196,7 +196,7 @@ for idx_train_val, idx_test in outer_cv.split(
         inner_cv = GroupKFold(n_splits=3)
         val_scores = []
         for idx_train, idx_val in inner_cv.split(
-            idx_train_val, groups=runs.iloc[idx_train_val]
+            idx_train_val, groups=run_labels.iloc[idx_train_val]
         ):
             # inner_cv.split() returns indices relative to idx_train_val, so we
             # need to index into idx_train_val to get the actual indices for
