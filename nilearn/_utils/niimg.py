@@ -414,7 +414,7 @@ def trim_maps(maps, mask, keep_empty=False, order="F"):
         shape: mask.shape. Order is always C.
 
     indices : :class:`numpy.ndarray`
-        Indices of regions that have an non-empty intersection with the
+        Indices of regions that have a non-empty intersection with the
         given mask. len(indices) == trimmed_maps.shape[-1].
     """
     maps = maps.copy()
