@@ -501,9 +501,9 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
     def _check_subjects(self, X, reset=True):
         """Check the subjects and return them as a list of 2D arrays.
 
-        The shape checks are collected in a single pass over the
-        subjects. Sklearn data validation runs only after the shape
-        checks pass, so a failed check leaves no fitted state behind.
+        The subjects are checked one by one in a single pass.
+        Sklearn data validation runs only after the shape checks pass,
+        so a failed check leaves no fitted state behind.
         """
         if not hasattr(X, "__iter__"):
             raise TypeError(
@@ -513,35 +513,30 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
         if isinstance(X, np.ndarray) and X.ndim == 2:
             X = [X]
         subjects = []
-        subjects_types = []
-        subjects_dims = []
-        features_dims = []
+        n_features = None
         for x in X:
+            if type(x) is not np.ndarray:
+                raise ValueError(
+                    "Each subject must be 2D numpy.ndarray.\n "
+                    f"You provided {type(x)}"
+                )
+            if x.ndim != 2:
+                raise ValueError(
+                    "Each subject must be 2D numpy.ndarray.\n "
+                    f"You provided an array of shape {x.shape}"
+                )
+            if n_features is None:
+                n_features = x.shape[1]
+            elif x.shape[1] != n_features:
+                raise ValueError(
+                    "All subjects must have the same number of features.\n"
+                    f"You provided {n_features} and {x.shape[1]} features."
+                )
             subjects.append(x)
-            subjects_types.append(type(x))
-            subjects_dims.append(x.ndim if isinstance(x, np.ndarray) else None)
-            features_dims.append(
-                x.shape[1]
-                if isinstance(x, np.ndarray) and x.ndim == 2
-                else None
-            )
 
-        if set(subjects_types) != {np.ndarray}:
+        if not subjects:
             raise ValueError(
-                "Each subject must be 2D numpy.ndarray.\n "
-                f"You provided {subjects_types}"
-            )
-
-        if set(subjects_dims) != {2}:
-            raise ValueError(
-                "Each subject must be 2D numpy.ndarray.\n "
-                f"You provided arrays of dimensions {subjects_dims}"
-            )
-
-        if len(set(features_dims)) > 1:
-            raise ValueError(
-                "All subjects must have the same number of features.\n"
-                f"You provided: {features_dims}"
+                "Each subject must be 2D numpy.ndarray.\n You provided []"
             )
 
         for x in subjects:
@@ -565,13 +560,12 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
                 f"You provided {confounds.__class__}"
             )
         if not self.vectorize:
-            error_message = (
+            raise ValueError(
                 "'confounds' are provided but vectorize=False. "
                 "Confounds are only cleaned on vectorized matrices "
                 "as second level connectome regression "
                 "but not on symmetric matrices."
             )
-            raise ValueError(error_message)
 
     def _fit(self, X):
         """Fit the estimator and return the connectivities."""
