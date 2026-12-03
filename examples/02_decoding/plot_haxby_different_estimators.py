@@ -35,16 +35,16 @@ import numpy as np
 import pandas as pd
 
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-stimuli = labels["labels"]
+conditions = labels["labels"]
 
 # identify resting state (baseline) labels in order to be able to remove them
-resting_state = stimuli == "rest"
+resting_state = conditions == "rest"
 
 # extract the indices of the images corresponding to some condition or task
 task_mask = np.logical_not(resting_state)
 
 # find names of remaining active labels
-categories = stimuli[task_mask].unique()
+categories = conditions[task_mask].unique()
 
 # extract tags indicating to which acquisition run a tag belongs
 run_labels = labels["chunks"][task_mask]
@@ -61,7 +61,7 @@ func_filename = haxby_dataset.func[0]
 from nilearn.image import index_img
 
 fmri_niimgs = index_img(func_filename, task_mask)
-classification_target = stimuli[task_mask]
+classification_target = conditions[task_mask]
 
 # %%
 # Training the decoder
@@ -168,8 +168,8 @@ plt.title(
 #
 # Restrict the decoding to face vs house
 
-condition_mask = np.logical_or(stimuli == "face", stimuli == "house")
-stimuli = stimuli[condition_mask]
+condition_mask = np.logical_or(conditions == "face", conditions == "house")
+stimuli = conditions[condition_mask]
 assert len(stimuli) == 216
 fmri_niimgs_condition = index_img(func_filename, condition_mask)
 run_labels = labels["chunks"][condition_mask]

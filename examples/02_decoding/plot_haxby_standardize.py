@@ -46,14 +46,14 @@ func_filename = haxby_dataset.func[0]
 mask_filename = haxby_dataset.mask_vt[0]
 
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-stimuli = labels["labels"]
+conditions = labels["labels"]
 
 # remove resting-state runs from the data and the target
-task_mask = stimuli != "rest"
+task_mask = conditions != "rest"
 run_labels = labels["chunks"][task_mask]
 
 fmri_niimgs = index_img(func_filename, task_mask)
-classification_target = stimuli[task_mask]
+classification_target = conditions[task_mask]
 
 # %%
 # Why do the defaults differ?

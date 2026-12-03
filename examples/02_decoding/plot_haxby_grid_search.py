@@ -60,12 +60,12 @@ print(f"Functional nifti image (4D) are located at: {haxby_dataset.func[0]}")
 
 # Load the behavioral data
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-y = labels["labels"]
+conditions = labels["labels"]
 
 # Keep only data corresponding to shoes or bottles
-condition_mask = y.isin(["shoe", "bottle"])
+condition_mask = conditions.isin(["shoe", "bottle"])
 fmri_niimgs = index_img(fmri_img, condition_mask)
-y = y[condition_mask]
+conditions = conditions[condition_mask]
 runs = labels["chunks"][condition_mask]  # 12 runs total
 
 
@@ -115,9 +115,9 @@ idx_train = runs < 10  # first 10 runs
 idx_val = ~idx_train  # remaining 2 runs
 
 X_train = index_img(fmri_niimgs, idx_train)
-y_train = y[idx_train]
+y_train = conditions[idx_train]
 X_val = index_img(fmri_niimgs, idx_val)
-y_val = y[idx_val]
+y_val = conditions[idx_val]
 
 validation_scores = {}  # {screening_percentile: validation_score}
 for screening_percentile in screening_percentiles:
@@ -205,9 +205,9 @@ for idx_train_val, idx_test in outer_cv.split(
             idx_val = idx_train_val[idx_val]
 
             X_train = index_img(fmri_niimgs, idx_train)
-            y_train = y.iloc[idx_train]
+            y_train = conditions.iloc[idx_train]
             X_val = index_img(fmri_niimgs, idx_val)
-            y_val = y.iloc[idx_val]
+            y_val = conditions.iloc[idx_val]
 
             decoder = fit_decoder(
                 X_train,
@@ -254,9 +254,9 @@ for idx_train_val, idx_test in outer_cv.split(
 
     # refit the model and evaluate on the test set
     X_train_val = index_img(fmri_niimgs, idx_train_val)
-    y_train_val = y.iloc[idx_train_val]
+    y_train_val = conditions.iloc[idx_train_val]
     X_test = index_img(fmri_niimgs, idx_test)
-    y_test = y.iloc[idx_test]
+    y_test = conditions.iloc[idx_test]
 
     decoder = fit_decoder(
         X_train_val,

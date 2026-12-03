@@ -34,7 +34,7 @@ import pandas as pd
 from nilearn.image import index_img
 
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-labels = labels["labels"]
+conditions = labels["labels"]
 # Keep the trials corresponding to all the labels except the ``rest`` ones
 labels_mask = labels != "rest"
 y = labels[labels_mask]

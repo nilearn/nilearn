@@ -73,7 +73,7 @@ labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
 # Now, we have the labels that will be useful while computing the
 # student's t-test.
-haxby_labels = labels["labels"]
+conditions = labels["labels"]
 
 # %%
 # We now have the paths to the images in this dataset. The next step is to do a
@@ -150,8 +150,8 @@ import numpy as np
 from scipy import stats
 
 _, p_values = stats.ttest_ind(
-    fmri_data[..., haxby_labels == "face"],
-    fmri_data[..., haxby_labels == "house"],
+    fmri_data[..., conditions == "face"],
+    fmri_data[..., conditions == "house"],
     axis=-1,
 )
 
@@ -389,8 +389,8 @@ masker = NiftiLabelsMasker(
 # %%
 # Preparing for data extraction: setting number of conditions, size, etc. from
 # the Haxby dataset.
-condition_names = haxby_labels.unique()
-n_cond_img = fmri_data[..., haxby_labels == "house"].shape[-1]
+condition_names = conditions.unique()
+n_cond_img = fmri_data[..., conditions == "house"].shape[-1]
 n_conds = len(condition_names)
 
 X1, X2 = np.zeros((n_cond_img, n_conds)), np.zeros((n_cond_img, n_conds))
@@ -402,7 +402,7 @@ X1, X2 = np.zeros((n_cond_img, n_conds)), np.zeros((n_cond_img, n_conds))
 # specified by labels images.
 for i, cond in enumerate(condition_names):
     cond_maps = new_img_like(
-        fmri_img, fmri_data[..., haxby_labels == cond][..., :n_cond_img]
+        fmri_img, fmri_data[..., conditions == cond][..., :n_cond_img]
     )
     mask_data = masker.fit_transform(cond_maps)
     X1[:, i], X2[:, i] = mask_data[:, 0], mask_data[:, 1]

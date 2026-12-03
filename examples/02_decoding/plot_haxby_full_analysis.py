@@ -47,11 +47,11 @@ func_filename = haxby_dataset.func[0]
 
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
-stimuli = labels["labels"]
+conditions = labels["labels"]
 
-task_mask = stimuli != "rest"
+task_mask = conditions != "rest"
 
-categories = stimuli[task_mask].unique()
+categories = conditions[task_mask].unique()
 run_labels = labels["chunks"][task_mask]
 
 # %%
@@ -98,7 +98,7 @@ for mask_name in mask_names:
     for category in categories:
         print(f"\tProcessing {category}")
 
-        classification_target = stimuli[task_mask] == category
+        classification_target = conditions[task_mask] == category
 
         decoder = Decoder(
             estimator="svc_l1",

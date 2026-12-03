@@ -1,7 +1,7 @@
 {
    "func": {
       "type": "list[str]",
-      "desc": "Full paths to 4D nifti images with bold data. One file per subject: for each subject all the independent runs were concatenated into a single 4D image."
+      "desc": "Full paths to 4D nifti images with bold data. One file per subject: for each subject all the 12 independent runs were concatenated into a single 4D image."
    },
    "session_target": {
       "type": "list[str]",
