@@ -512,9 +512,24 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
             )
         if isinstance(X, np.ndarray) and X.ndim == 2:
             X = [X]
-        subjects = []
-        n_features = None
-        for x in X:
+        subjects = list(X)
+        if not subjects:
+            raise ValueError(
+                "Each subject must be 2D numpy.ndarray.\n You provided []"
+            )
+        first_subject = subjects[0]
+        if type(first_subject) is not np.ndarray:
+            raise ValueError(
+                "Each subject must be 2D numpy.ndarray.\n "
+                f"You provided {type(first_subject)}"
+            )
+        if first_subject.ndim != 2:
+            raise ValueError(
+                "Each subject must be 2D numpy.ndarray.\n "
+                f"You provided an array of shape {first_subject.shape}"
+            )
+        n_features = first_subject.shape[1]
+        for x in subjects[1:]:
             if type(x) is not np.ndarray:
                 raise ValueError(
                     "Each subject must be 2D numpy.ndarray.\n "
@@ -525,19 +540,11 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
                     "Each subject must be 2D numpy.ndarray.\n "
                     f"You provided an array of shape {x.shape}"
                 )
-            if n_features is None:
-                n_features = x.shape[1]
-            elif x.shape[1] != n_features:
+            if x.shape[1] != n_features:
                 raise ValueError(
                     "All subjects must have the same number of features.\n"
                     f"You provided {n_features} and {x.shape[1]} features."
                 )
-            subjects.append(x)
-
-        if not subjects:
-            raise ValueError(
-                "Each subject must be 2D numpy.ndarray.\n You provided []"
-            )
 
         for x in subjects:
             validate_data(self, x, reset=reset, accept_sparse=False)
@@ -769,8 +776,8 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
         """
         check_is_fitted(self)
         X = self._check_subjects(X, reset=False)
-        self._check_confounds(confounds)
         self._check_tangent_group(X)
+        self._check_confounds(confounds)
         connectivities, _ = self._compute_connectivities(X)
         return self._transform_connectivities(connectivities, confounds)
 
