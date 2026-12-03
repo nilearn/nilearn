@@ -433,6 +433,29 @@ def _as_subject_list(X):
         )
     if isinstance(X, np.ndarray) and X.ndim == 2:
         X = [X]
+    X = list(X)
+
+    subjects_types = [type(s) for s in X]
+    if set(subjects_types) != {np.ndarray}:
+        raise ValueError(
+            "Each subject must be 2D numpy.ndarray.\n "
+            f"You provided {subjects_types}"
+        )
+
+    subjects_dims = [s.ndim for s in X]
+    if set(subjects_dims) != {2}:
+        raise ValueError(
+            "Each subject must be 2D numpy.ndarray.\n "
+            f"You provided arrays of dimensions {subjects_dims}"
+        )
+
+    features_dims = [s.shape[1] for s in X]
+    if len(set(features_dims)) > 1:
+        raise ValueError(
+            "All subjects must have the same number of features.\n"
+            f"You provided: {features_dims}"
+        )
+
     return X
 
 
@@ -513,56 +536,38 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
         self.discard_diagonal = discard_diagonal
         self.verbose = verbose
 
-    def _check_input(
-        self, X, confounds: pd.DataFrame | np.ndarray | None = None, reset=True
-    ):
-        """Run several checks on input and confounds.
-
-        - all inputs must be 2D arrays of same dimensions
-        - inputs must pass sklearn data validation
-        """
-        subjects_types = [type(s) for s in X]
-        if set(subjects_types) != {np.ndarray}:
-            raise ValueError(
-                "Each subject must be 2D numpy.ndarray.\n "
-                f"You provided {subjects_types}"
-            )
-
-        subjects_dims = [s.ndim for s in X]
-        if set(subjects_dims) != {2}:
-            raise ValueError(
-                "Each subject must be 2D numpy.ndarray.\n "
-                f"You provided arrays of dimensions {subjects_dims}"
-            )
-
-        features_dims = [s.shape[1] for s in X]
-        if len(set(features_dims)) > 1:
-            raise ValueError(
-                "All subjects must have the same number of features.\n"
-                f"You provided: {features_dims}"
-            )
-
+    def _check_subjects(self, X, reset=True):
+        """Run sklearn data validation on each subject's time series."""
         for x in X:
             validate_data(self, x, reset=reset, accept_sparse=False)
 
-        if confounds is not None:
-            if not hasattr(confounds, "__iter__"):
-                raise TypeError(
-                    "'confounds' input argument must be an iterable. "
-                    f"You provided {confounds.__class__}"
-                )
-            if not self.vectorize:
-                error_message = (
-                    "'confounds' are provided but vectorize=False. "
-                    "Confounds are only cleaned on vectorized matrices "
-                    "as second level connectome regression "
-                    "but not on symmetric matrices."
-                )
-                raise ValueError(error_message)
+    def _check_confounds(
+        self, confounds: pd.DataFrame | np.ndarray | None = None
+    ):
+        """Check confounds are iterable and only used when vectorizing.
 
-    def _fit(self, X, confounds=None):
+        Confounds are only cleaned on vectorized matrices,
+        so checking them is only necessary at transform time.
+        """
+        if confounds is None:
+            return
+        if not hasattr(confounds, "__iter__"):
+            raise TypeError(
+                "'confounds' input argument must be an iterable. "
+                f"You provided {confounds.__class__}"
+            )
+        if not self.vectorize:
+            error_message = (
+                "'confounds' are provided but vectorize=False. "
+                "Confounds are only cleaned on vectorized matrices "
+                "as second level connectome regression "
+                "but not on symmetric matrices."
+            )
+            raise ValueError(error_message)
+
+    def _fit(self, X):
         """Fit the estimator and return the connectivities."""
-        self._check_input(X, confounds=confounds, reset=True)
+        self._check_subjects(X, reset=True)
         if self.cov_estimator is None:
             self.cov_estimator_ = LedoitWolf(store_precision=False)
         else:
@@ -731,7 +736,8 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
         del y
         X = _as_subject_list(X)
         self._check_tangent_group(X)
-        connectivities = self._fit(X, confounds=confounds)
+        self._check_confounds(confounds)
+        connectivities = self._fit(X)
         return self._transform_connectivities(connectivities, confounds)
 
     def transform(self, X, confounds: pd.DataFrame | np.ndarray | None = None):
@@ -762,7 +768,8 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
         """
         check_is_fitted(self)
         X = _as_subject_list(X)
-        self._check_input(X, confounds=confounds, reset=False)
+        self._check_subjects(X, reset=False)
+        self._check_confounds(confounds)
         self._check_tangent_group(X)
         connectivities, _ = self._compute_connectivities(X)
         return self._transform_connectivities(connectivities, confounds)
