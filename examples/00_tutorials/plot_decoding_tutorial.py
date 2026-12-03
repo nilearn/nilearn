@@ -104,10 +104,10 @@ show()
 # We use pandas to load them in an array.
 import pandas as pd
 
-behavioral = pd.read_csv(haxby_dataset.session_target[0], delimiter=" ")
-print(behavioral)
+labels = pd.read_csv(haxby_dataset.session_target[0], delimiter=" ")
+print(labels)
 
-conditions = behavioral["labels"]
+conditions = labels["labels"]
 print(conditions.value_counts())
 
 
@@ -298,7 +298,7 @@ print(decoder.cv_params_["face"])
 # The number of the runs is stored in the CSV file giving
 # the behavioral data.
 # We have to apply our run mask, to select only cats and faces.
-run_label = behavioral["chunks"][condition_mask]
+run_label = labels["chunks"][condition_mask]
 
 # %%
 # The :term:`fMRI` data is acquired by runs,

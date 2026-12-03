@@ -69,11 +69,11 @@ print(
 # Second, load the labels stored in a text file into array using pandas.
 import pandas as pd
 
-run_target = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
 # Now, we have the labels that will be useful while computing the
 # student's t-test.
-haxby_labels = run_target["labels"]
+haxby_labels = labels["labels"]
 
 # %%
 # We now have the paths to the images in this dataset. The next step is to do a

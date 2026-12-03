@@ -62,19 +62,19 @@ import numpy as np
 import pandas as pd
 from sklearn.preprocessing import LabelEncoder
 
-df = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-df = df.rename(columns={"chunks": "runs"})
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+labels = labels.rename(columns={"chunks": "runs"})
 
-le = LabelEncoder().fit(df["labels"])
+le = LabelEncoder().fit(labels["labels"])
 categories = le.classes_
-conditions_encoded = le.transform(df["labels"])
+conditions_encoded = le.transform(labels["labels"])
 
 # Find and subset to timepoints where either "face"
 # or "house" images are shown.
 conditions_of_interest = ["face", "house"]
-condition_mask = df["labels"].isin(conditions_of_interest)
+condition_mask = labels["labels"].isin(conditions_of_interest)
 conditions_encoded = conditions_encoded[condition_mask]
-masked_df = df[condition_mask].reset_index()
+masked_df = labels[condition_mask].reset_index()
 
 # %%
 # Mask data and average per run and per condition

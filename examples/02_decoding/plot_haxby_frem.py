@@ -29,17 +29,17 @@ haxby_dataset = fetch_haxby()
 # Load behavioral data
 import pandas as pd
 
-behavioral = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
 # %%
 # Restrict to face, house, and chair conditions
-conditions = behavioral["labels"]
+conditions = labels["labels"]
 condition_mask = conditions.isin(["face", "house", "chair"])
 
 # %%
 # Split data into train and test samples, using the chunks
-condition_mask_train = (condition_mask) & (behavioral["chunks"] <= 6)
-condition_mask_test = (condition_mask) & (behavioral["chunks"] > 6)
+condition_mask_train = (condition_mask) & (labels["chunks"] <= 6)
+condition_mask_test = (condition_mask) & (labels["chunks"] > 6)
 
 # %%
 # Apply this sample mask to X (fMRI data) and y (behavioral labels)

@@ -44,19 +44,19 @@ func_filename = haxby_dataset.func[0]
 # Loading the behavioral labels
 import pandas as pd
 
-behavioral = pd.read_csv(haxby_dataset.session_target[0], delimiter=" ")
-behavioral
+labels = pd.read_csv(haxby_dataset.session_target[0], delimiter=" ")
+labels
 
 # %%
 # We keep only a images from the conditions of interest ("cat" and "face").
 from nilearn.image import index_img
 
-conditions = behavioral["labels"]
+conditions = labels["labels"]
 condition_mask = conditions.isin(["face", "cat"])
 fmri_niimgs = index_img(func_filename, condition_mask)
 conditions = conditions[condition_mask]
 conditions = conditions.to_numpy()
-run_label = behavioral["chunks"][condition_mask]
+run_label = labels["chunks"][condition_mask]
 
 # %%
 # Performing decoding with scikit-learn

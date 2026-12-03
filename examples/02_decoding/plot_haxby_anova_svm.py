@@ -34,13 +34,13 @@ print(f"Functional nifti image (4D) is located at: {func_img}")
 import pandas as pd
 
 # Load target information as string and give a numerical identifier to each
-behavioral = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-conditions = behavioral["labels"]
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+conditions = labels["labels"]
 
 # Restrict the analysis to faces and places
 from nilearn.image import index_img
 
-condition_mask = behavioral["labels"].isin(["face", "house"])
+condition_mask = labels["labels"].isin(["face", "house"])
 conditions = conditions[condition_mask]
 func_img = index_img(func_img, condition_mask)
 
@@ -49,7 +49,7 @@ print(conditions.unique())
 
 # The number of the run is stored in the CSV file giving the behavioral data.
 # We have to apply our run mask, to select only faces and houses.
-run_label = behavioral["chunks"][condition_mask]
+run_label = labels["chunks"][condition_mask]
 
 # %%
 # :term:`ANOVA` pipeline with :class:`~nilearn.decoding.Decoder` object

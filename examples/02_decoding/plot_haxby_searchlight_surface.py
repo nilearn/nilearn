@@ -33,7 +33,6 @@ import pandas as pd
 
 from nilearn.datasets import fetch_haxby
 
-# We fetch 2nd subject from the Haxby datasets (which is default)
 haxby_dataset = fetch_haxby()
 
 func_filename = haxby_dataset.func[0]

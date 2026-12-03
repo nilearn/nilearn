@@ -5,35 +5,35 @@
    },
    "session_target": {
       "type": "list[str]",
-      "desc": "Full paths to text file containing run data organized as space separated values with columns ``labels`` (condition for each volume in the time series) and ``chunks`` where (run that each volume belongs to)."
+      "desc": "Full paths to text file containing run data organized as space separated values with columns ``labels`` (condition for each volume in the BOLD time series) and ``chunks`` (run that each volume belongs to in the BOLD time series)."
    },
    "mask": {
       "type": "str",
-      "desc": "Full paths to nifti images with employed mask."
+      "desc": "Full path to nifti images with employed mask."
    },
    "anat": {
       "type": "list[str]",
-      "desc": "Full paths to nifti images with anatomical data."
+      "desc": "Full paths to nifti images with anatomical data: one file per subject."
    },
    "mask_vt": {
       "type": "list[str]",
-      "desc": "Full paths to nifti images with mask for ventral visual/temporal cortex."
+      "desc": "Full paths to nifti images with mask for ventral visual/temporal cortex: one file per subject."
    },
       "mask_face": {
       "type": "list[str]",
-      "desc": "Full paths to nifti images with mask for face-responsive brain regions."
+      "desc": "Full paths to nifti images with mask for face-responsive brain regions: one file per subject."
    },
       "mask_house": {
       "type": "list[str]",
-      "desc": "Full paths to nifti images with mask for house-responsive brain regions."
+      "desc": "Full paths to nifti images with mask for house-responsive brain regions: one file per subject."
    },
       "mask_face_little": {
       "type": "list[str]",
-      "desc": "Full paths to nifti images with mask for face-responsive brain regions (spatially more constrained)."
+      "desc": "Full paths to nifti images with mask for face-responsive brain regions (spatially more constrained): one file per subject."
    },
     "mask_house_little": {
       "type": "list[str]",
-      "desc": "Full paths to nifti images with mask for house-responsive brain regions (spatially more constrained)."
+      "desc": "Full paths to nifti images with mask for house-responsive brain regions (spatially more constrained): one file per subject."
    },
     "t_r": {
         "type": "float",

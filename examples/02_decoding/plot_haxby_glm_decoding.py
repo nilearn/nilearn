@@ -36,12 +36,12 @@ haxby_dataset = fetch_haxby()
 # ------------------------
 
 # Load target information as string and give a numerical identifier to each
-behavioral = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-conditions = behavioral["labels"].to_numpy()
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+conditions = labels["labels"].to_numpy()
 
 # Record these as an array of runs
-runs = behavioral["chunks"].to_numpy()
-unique_runs = behavioral["chunks"].unique()
+runs = labels["chunks"].to_numpy()
+unique_runs = labels["chunks"].unique()
 
 # fMRI data: a unique file for each run
 func_filename = haxby_dataset.func[0]

@@ -33,15 +33,15 @@ import pandas as pd
 
 from nilearn.image import index_img
 
-behavioral_data = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-labels = behavioral_data["labels"]
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+labels = labels["labels"]
 # Keep the trials corresponding to all the labels except the ``rest`` ones
 labels_mask = labels != "rest"
 y = labels[labels_mask]
 y = y.to_numpy()
 
 # Load run information
-run = behavioral_data["chunks"][labels_mask]
+run = labels["chunks"][labels_mask]
 run = run.to_numpy()
 
 # Also keep the fmri data corresponding to these labels
