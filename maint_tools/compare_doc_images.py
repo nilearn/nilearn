@@ -25,8 +25,6 @@ Use a sparse checkout for speed:
         https://github.com/nilearn/nilearn.github.io.git \
         tmp/nilearn.github.io
     git -C tmp/nilearn.github.io sparse-checkout set dev/_images stable/_images
-
-
 """
 
 import re
