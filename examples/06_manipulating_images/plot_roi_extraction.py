@@ -47,32 +47,24 @@ cut_coords = [sagittal, coronal, axial]
 # We will use the Haxby dataset to demonstrate the complete list of operations.
 # The data will then be automatically stored in our home directory under
 # ``nilearn_data/``.
-
 from nilearn.datasets import fetch_haxby
 
-# First, we fetch EPI images and masks images from the Haxby dataset.
 haxby_dataset = fetch_haxby()
 
-# Print basic information on the dataset.
-
-# Functional data
 func_filename = haxby_dataset.func[0]
-
 print(
     f"First subject functional nifti image (4D) is located at: {func_filename}"
 )
-print(
-    "Labels of the Haxby dataset (text file) is located "
-    f"at: {haxby_dataset.session_target[0]}"
-)
 
-# Second, load the labels stored in a text file into array using pandas.
+# %%
+# Load the events structure
+# -------------------------
 import pandas as pd
 
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
-# Now, we have the labels that will be useful while computing the
-# student's t-test.
+# Get the labels that will be useful while computing the student's t-test.
 conditions = labels["labels"]
 
 # %%

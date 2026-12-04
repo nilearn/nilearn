@@ -46,11 +46,11 @@ run_labels = labels["chunks"]
 # --------------------------------------
 # We remove the ``"rest"`` condition, as it is of no interest to us.
 
-non_rest = conditions != "rest"
+conditions_mask = conditions != "rest"
 
-y = conditions[non_rest]
+y = conditions[conditions_mask]
 
-run = run_labels[non_rest]
+run = run_labels[conditions_mask]
 
 n_runs = len(np.unique(run))
 
@@ -59,7 +59,7 @@ n_runs = len(np.unique(run))
 # we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
-func_filename = index_img(func_filename, non_rest)
+func_filename = index_img(func_filename, conditions_mask)
 
 # %%
 # We extract the data with a NiftiMasker.

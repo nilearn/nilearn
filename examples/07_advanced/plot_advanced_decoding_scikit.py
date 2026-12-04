@@ -41,26 +41,34 @@ haxby_dataset = fetch_haxby()
 mask_filename = haxby_dataset.mask_vt[0]
 func_filename = haxby_dataset.func[0]
 
-# Loading the event structure
+# %%
+# Load the events structure
+# -------------------------
 import pandas as pd
 
-labels = pd.read_csv(haxby_dataset.session_target[0], delimiter=" ")
-print(labels)
-
-# %%
-# We keep only a images from the conditions of interest ("cat" and "face").
-from nilearn.image import index_img
+print(haxby_dataset.description.content.session_target)
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
 conditions = labels["labels"]
 
+run_labels = labels["chunks"]
+
+# %%
+# Restrict to the conditions of interest
+# --------------------------------------
+# We keep only a images from the conditions of interest ("cat" and "face").
 condition_mask = conditions.isin(["face", "cat"])
 
+conditions = conditions[condition_mask].to_numpy()
+
+run_label = run_labels[condition_mask]
+
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
+from nilearn.image import index_img
+
 fmri_niimgs = index_img(func_filename, condition_mask)
-
-conditions = conditions[condition_mask]
-conditions = conditions.to_numpy()
-
-run_label = labels["chunks"][condition_mask]
 
 # %%
 # Performing decoding with scikit-learn
@@ -316,9 +324,3 @@ rfe_svc = Pipeline([("rfe", rfe), ("svc", svc)])
 #                             n_jobs=2,
 #                             verbose=1)
 # But, be aware that this can take some time....
-
-# %%
-# References
-# ----------
-#
-# .. footbibliography::

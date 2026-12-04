@@ -59,18 +59,18 @@ run_labels = labels["chunks"]
 # %%
 # Restrict to the conditions of interest
 # --------------------------------------
-task_mask = conditions != "rest"
+conditions_mask = conditions != "rest"
 
-categories = conditions[task_mask].unique()
+categories = conditions[conditions_mask].unique()
 
-run_labels = run_labels[task_mask]
+run_labels = run_labels[conditions_mask]
 
 # %%
 # Because the data is in one single large 4D image,
 # we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
-task_data = index_img(func_filename, task_mask)
+task_data = index_img(func_filename, conditions_mask)
 
 # %%
 # Decoding on the different masks
@@ -110,7 +110,7 @@ for mask_name in mask_names:
     for category in categories:
         print(f"\tProcessing {category}")
 
-        classification_target = conditions[task_mask] == category
+        classification_target = conditions[conditions_mask] == category
 
         decoder = Decoder(
             estimator="svc_l1",

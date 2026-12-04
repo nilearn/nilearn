@@ -44,20 +44,20 @@ run_labels = labels["chunks"]
 # Restrict to the conditions of interest
 # --------------------------------------
 # We identify the task labels and restrict the labels to those.
-task_mask = conditions != "rest"
+conditions_mask = conditions != "rest"
 
-classification_target = conditions[task_mask]
+classification_target = conditions[conditions_mask]
 
 categories = classification_target.unique()
 
-run_labels = run_labels[task_mask]
+run_labels = run_labels[conditions_mask]
 
 # %%
 # Because the data is in one single large 4D image, we need to use
 # index_img to do the split easily.
 from nilearn.image import index_img
 
-fmri_niimgs = index_img(func_filename, task_mask)
+fmri_niimgs = index_img(func_filename, conditions_mask)
 
 # %%
 # Training the decoder

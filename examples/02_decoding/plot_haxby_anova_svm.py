@@ -43,7 +43,7 @@ run_labels = labels["chunks"]
 # %%
 # Restrict to the conditions of interest
 # --------------------------------------
-condition_mask = labels["labels"].isin(["face", "house"])
+condition_mask = conditions.isin(["face", "house"])
 
 conditions = conditions[condition_mask]
 # Confirm that we now have 2 conditions

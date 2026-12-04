@@ -16,8 +16,6 @@ the :term:`fMRI` (see the generated figures).
 # %%
 # Load Haxby dataset
 # ------------------
-import pandas as pd
-
 from nilearn.datasets import fetch_haxby
 from nilearn.image import get_data, load_img, new_img_like
 
@@ -29,22 +27,33 @@ func_filename = haxby_dataset.func[0]
 print(f"Anatomical nifti image (3D) is located at: {mask_img}")
 print(f"Functional nifti image (4D) is located at: {func_filename}")
 
+# %%
+# Load the events structure
+# -------------------------
+import pandas as pd
+
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+
 conditions = labels["labels"]
+
 run_labels = labels["chunks"]
 
 # %%
 # Restrict to faces and houses
 # ----------------------------
-from nilearn.image import index_img
-
 condition_mask = conditions.isin(["face", "house"])
-
-fmri_img = index_img(func_filename, condition_mask)
 
 y = conditions[condition_mask]
 
 run = run_labels[condition_mask]
+
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
+from nilearn.image import index_img
+
+fmri_img = index_img(func_filename, condition_mask)
 
 # %%
 # Prepare masks

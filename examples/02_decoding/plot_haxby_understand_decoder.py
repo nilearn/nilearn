@@ -29,27 +29,36 @@ fmri_img = haxby_dataset.func[0]
 # to extract the data from Ventral Temporal cortex
 mask_vt = haxby_dataset.mask_vt[0]
 
-# Load the event structure
+# %%
+# Load the events structure
+# -------------------------
 import pandas as pd
 
-from nilearn.image import index_img
-
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+
 conditions = labels["labels"]
 
-# Keep the trials corresponding to all the labels except the ``rest`` ones
+run_labels = labels["chunks"]
+
+# %%
+# Restrict to the conditions of interest
+# --------------------------------------
+# We remove the ``"rest"`` condition, as it is of no interest to us.
 conditions_mask = conditions != "rest"
 
-y = conditions[conditions_mask]
-y = y.to_numpy()
+y = conditions[conditions_mask].to_numpy()
 
-# Load run information
-run_labels = labels["chunks"][conditions_mask]
-run_labels = run_labels.to_numpy()
+run_labels = run_labels[conditions_mask].to_numpy()
 
-# Also keep the fmri data corresponding to these labels
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
+from nilearn.image import index_img
+
 fmri_img = index_img(fmri_img, conditions_mask)
 
+# %%
 # Overview of the input data
 import numpy as np
 

@@ -34,28 +34,42 @@ example, so the two can be read side by side.
 # %%
 # Load the Haxby data
 # -------------------
-import numpy as np
-import pandas as pd
-
 from nilearn.datasets import fetch_haxby
-from nilearn.image import index_img
 
 haxby_dataset = fetch_haxby()
 
 func_filename = haxby_dataset.func[0]
 mask_filename = haxby_dataset.mask_vt[0]
 
+# %%
+# Load the events structure
+# -------------------------
+import pandas as pd
+
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+
 conditions = labels["labels"]
 
-# remove resting-state runs from the data and the target
-task_mask = conditions != "rest"
+run_labels = labels["chunks"]
 
-run_labels = labels["chunks"][task_mask]
+# %%
+# Restrict to the conditions of interest
+# --------------------------------------
+# We remove the ``"rest"`` condition, as it is of no interest to us.
+condition_mask = conditions != "rest"
 
-fmri_niimgs = index_img(func_filename, task_mask)
+run_labels = run_labels[condition_mask]
 
-classification_target = conditions[task_mask]
+classification_target = conditions[condition_mask]
+
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
+from nilearn.image import index_img
+
+fmri_niimgs = index_img(func_filename, condition_mask)
+
 
 # %%
 # Why do the defaults differ?
@@ -84,6 +98,7 @@ print(
 # %%
 # Decoding with each standardization setting
 # ------------------------------------------
+import numpy as np
 from sklearn.model_selection import LeaveOneGroupOut
 
 cv = LeaveOneGroupOut()
