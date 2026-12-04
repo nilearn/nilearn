@@ -16,8 +16,7 @@ to extract time series from nifti
 objects representing multiple subjects
 using different :term:`parcellation` atlases.
 
-The time series of all subjects of the brain development dataset are
-concatenated and given directly to
+The time series of all subjects are concatenated and given directly to
 :class:`~nilearn.connectome.ConnectivityMeasure` for computing parcel-wise
 correlation matrices for each atlas across all subjects.
 
@@ -27,6 +26,14 @@ The example also covers a special case of plotting directed connectome, such
 as results from Granger causality. To demonstrate the utility, we created an
 asymmetric connectome, which would be similar to results from `Granger
 causality <https://en.wikipedia.org/wiki/Granger_causality>`_.
+
+.. admonition:: dataset
+
+    This example uses:
+
+    - the :ref:`DiFuMo atlas <difumo_atlas>`
+    - the :ref:`Yeo 2011 atlas <yeo_2011_atlas>`
+    - the :ref:`development fMRI dataset <development_dataset>`
 """
 
 # control overall verbosity of the script
@@ -59,18 +66,19 @@ from nilearn.datasets import fetch_atlas_yeo_2011
 from nilearn.maskers import MultiNiftiLabelsMasker
 
 yeo = fetch_atlas_yeo_2011(n_networks=17)
-print(
-    "Yeo atlas nifti image (3D) with 17 parcels and liberal mask "
-    f" is located at: {yeo['maps']}"
-)
 
+# %%
+print(yeo.description.content.maps)
+print(f"Yeo atlas nifti image  is located at: {yeo['maps']}")
+
+# %%
 # ConnectivityMeasure from Nilearn uses simple 'correlation' to compute
 # connectivity matrices for all subjects in a list.
 connectome_measure = ConnectivityMeasure(kind="correlation", verbose=verbose)
 
-# create masker using MultiNiftiLabelsMasker to extract functional data within
-# atlas parcels from multiple subjects using parallelization to speed up the
-# computation
+# create masker using MultiNiftiLabelsMasker to extract functional data
+# within atlas parcels from multiple subjects
+# using parallelization to speed up the computation.
 masker = MultiNiftiLabelsMasker(
     labels_img=yeo["maps"],  # Both hemispheres,
     standardize="zscore_sample",
@@ -145,8 +153,8 @@ right_hemi[int(x) :] = 0
 label_image_right = new_img_like(label_image, right_hemi, labels_affine)
 
 # %%
-# Then, create a masker object, compute a connectivity matrix and
-# plot the results for each hemisphere:
+# Then, create a masker object, compute a connectivity matrix
+# and plot the results for each hemisphere:
 
 for hemi, img in zip(
     ["right", "left"], [label_image_right, label_image_left], strict=False
@@ -183,8 +191,8 @@ show()
 # In this section, we use the lag-1 correlation as the connectivity
 # measure, which leads to an asymmetric connectivity matrix.
 # The :func:`~nilearn.plotting.plot_connectome` function
-# accepts both symmetric and asymmetric
-# matrices, but plots the latter as a directed graph.
+# accepts both symmetric and asymmetric matrices,
+# but plots the latter as a directed graph.
 #
 
 
@@ -231,9 +239,9 @@ difumo = fetch_atlas_difumo(dimension=dim, resolution_mm=2)
 # Iterate over fetched atlases to extract coordinates - probabilistic
 from nilearn.maskers import MultiNiftiMapsMasker
 
-# Create masker using MultiNiftiMapsMasker to extract functional data within
-# atlas parcels from multiple subjects using parallelization to speed up the
-# computation.
+# Create masker using MultiNiftiMapsMasker to extract functional data
+# within atlas parcels from multiple subjects
+# using parallelization to speed up the computation.
 masker = MultiNiftiMapsMasker(
     maps_img=difumo.maps,
     standardize="zscore_sample",

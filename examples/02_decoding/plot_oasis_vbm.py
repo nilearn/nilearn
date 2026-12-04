@@ -1,22 +1,17 @@
 """
-Voxel-Based Morphometry on Oasis dataset
-========================================
+Voxel-Based Morphometry: Regression
+===================================
 
 This example uses Voxel-Based Morphometry (:term:`VBM`)
 to study the relationship between aging and gray matter density.
 
-The data comes from the Open Access Series of Imaging Studies
-(`OASIS <https://sites.wustl.edu/oasisbrains/>`_) project.
-If you use it, you need to agree with the data usage agreement available
-on the website.
+.. admonition:: dataset
 
-It has been processed through a standard :term:`VBM` pipeline (using SPM8 and
-NewSegment) to create :term:`VBM` maps, which we study here.
+    This example uses the :ref:`OASIS VBM dataset <oasis_vbm>`.
 
-.. seealso::
-
-    For more information
-    see the :ref:`dataset description <oasis_maps>`.
+    It has been processed through a standard :term:`VBM` pipeline
+    (using SPM8 and NewSegment)
+    to create :term:`VBM` maps, which we study here.
 
 Predictive modeling analysis
 ----------------------------
@@ -35,7 +30,6 @@ to limit the memory usage.
     Indeed, things like the smoothing applied to the data
     and the number of features selected by the :term:`ANOVA` step
     can impact significantly the prediction score.
-
 """
 
 # Use a single variable to control the verbosity of the script.
@@ -58,13 +52,13 @@ from nilearn.datasets import fetch_oasis_vbm
 n_subjects = 200  # more subjects require more memory
 
 oasis_dataset = fetch_oasis_vbm(n_subjects=n_subjects, verbose=verbose)
+gray_matter_map_filenames = oasis_dataset.gray_matter_maps
 
 print(
     "First gray-matter anatomy image (3D) is located at: "
-    f"{oasis_dataset.gray_matter_maps[0]}"
+    f"{gray_matter_map_filenames[0]}"
 )
 
-gray_matter_map_filenames = oasis_dataset.gray_matter_maps
 age = oasis_dataset.ext_vars["age"].to_numpy()
 gm_imgs_train, gm_imgs_test, age_train, age_test = train_test_split(
     gray_matter_map_filenames, age, train_size=0.6, random_state=0
@@ -142,10 +136,40 @@ print(f"explained variance for the cross-validation: {prediction_score:f}")
 
 
 # %%
-# Visualization
-# -------------
+# Which participants were held out?
+# ---------------------------------
+#
+# Each row shows one of the fitted regressor's cross-validation folds. Unlike
+# the Haxby example, which holds out runs from the same participant, this
+# example has one image per participant. The validation markers show which
+# participants were held out of each fold's training subset. Only participants
+# in the outer training set appear here; the separate test set is not shown.
 import matplotlib.pyplot as plt
 
+fig, ax = plt.subplots(layout="constrained")
+for fold, (train, validation) in enumerate(decoder.cv_, start=1):
+    for indices, marker, color, label in (
+        (train, "|", "tab:blue", "Training"),
+        (validation, "s", "tab:orange", "Validation"),
+    ):
+        ax.scatter(
+            indices,
+            np.full(len(indices), fold),
+            marker=marker,
+            s=16,
+            color=color,
+            label=label if fold == 1 else None,
+        )
+ax.set_yticks(range(1, len(decoder.cv_) + 1))
+ax.set_ylim(len(decoder.cv_) + 0.5, 0.5)
+ax.set(xlabel="Participant index in outer training set", ylabel="Fold")
+ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=2)
+plt.show()
+
+
+# %%
+# Visualization
+# -------------
 from nilearn.image import mean_img
 from nilearn.plotting import plot_stat_map, show
 

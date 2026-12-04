@@ -1,6 +1,5 @@
 """Contains the GLM and contrast classes that are meant to be the main \
 objects of fMRI data analyses.
-
 """
 
 import csv
@@ -8,7 +7,7 @@ import inspect
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Self, get_args
-from warnings import warn
+from warnings import catch_warnings, filterwarnings, warn
 
 import numpy as np
 import pandas as pd
@@ -27,6 +26,7 @@ from nilearn._utils.masker_validation import (
 )
 from nilearn._utils.param_validation import (
     check_is_of_allowed_type,
+    check_n_confounds_match_n_images,
     check_parameter_in_allowed,
     check_params,
     check_run_sample_masks,
@@ -57,7 +57,23 @@ from nilearn.interfaces.fmriprep.load_confounds import load_confounds
 from nilearn.maskers import NiftiMasker, SurfaceMasker
 from nilearn.maskers.masker_validation import check_embedded_masker
 from nilearn.masking import intersect_masks
-from nilearn.nilearn_typing import HrfModel, NiimgLike, Tr
+from nilearn.nilearn_typing import (
+    HrfModel,
+    MemoryLevel,
+    MemoryLike,
+    NiimgLike,
+    NJobs,
+    NoiseModel,
+    NonNullScalar,
+    SingleConfound,
+    SmoothingFwhm,
+    Standardize,
+    TableLike,
+    TargetAffine,
+    TargetShape,
+    Tr,
+    Verbose,
+)
 from nilearn.surface import SurfaceImage
 from nilearn.surface.utils import check_polymesh_equal
 
@@ -94,7 +110,6 @@ def mean_scaling(Y, axis=0) -> tuple[np.ndarray, np.ndarray]:
     array([1.5, 3. , 4.5])
     >>> bool(np.allclose(Y_scaled.mean(axis=0), 0))
     True
-
     """
     mean = Y.mean(axis=axis)
     if (mean == 0).any():
@@ -150,7 +165,13 @@ def _yule_walker(x, order):
 
 @fill_doc
 def run_glm(
-    Y, X, noise_model="ar1", bins=100, n_jobs=1, verbose=0, random_state=None
+    Y: np.ndarray,
+    X: np.ndarray,
+    noise_model: NoiseModel = "ar1",
+    bins: int = 100,
+    n_jobs: NJobs = 1,
+    verbose: Verbose = 0,
+    random_state=None,
 ) -> tuple[np.ndarray, dict[str | float, RegressionResults]]:
     """:term:`GLM` fit for an :term:`fMRI` data matrix.
 
@@ -162,11 +183,7 @@ def run_glm(
     X : array of shape (n_time_points, n_regressors)
         The design matrix.
 
-    noise_model : {'ar(N)', 'ols'}, default='ar1'
-        The temporal variance model.
-        To specify the order of an autoregressive model place the
-        order after the characters `ar`, for example to specify a third order
-        model use `ar3`.
+    %(noise_model)s
 
     bins : :obj:`int`, default=100
         Maximum number of discrete bins for the AR coef histogram.
@@ -194,7 +211,6 @@ def run_glm(
     results : :obj:`dict`,
         Keys correspond to the different labels values
         values are RegressionResults instances corresponding to the voxels.
-
     """
     check_params(locals())
 
@@ -214,6 +230,9 @@ def run_glm(
 
     # Create the model
     ols_result = OLSModel(X).fit(Y)
+
+    labels: np.ndarray
+    results: dict[str | float, RegressionResults]
 
     if noise_model[:2] == "ar":
         err_msg = (
@@ -254,7 +273,6 @@ def run_glm(
             labels = np.array([cluster_labels[i] for i in kmeans.labels_])
 
         unique_labels = np.unique(labels)
-        results = {}
 
         # Fit the AR model according to current AR(N) estimates
         ar_result = Parallel(n_jobs=n_jobs, verbose=verbose)(
@@ -283,7 +301,6 @@ def _check_trial_type(events: list[str | Path]) -> None:
     ----------
     events : :obj:`list` of :obj:`str` or :obj:`pathlib.Path``.
               A list of paths of events.tsv files.
-
     """
     file_names = []
 
@@ -380,7 +397,7 @@ class FirstLevelModel(BaseGLM):
             This parameter is ignored by fit() if design matrices
             are passed at fit time.
 
-    min_onset : :obj:`float`, default=-24
+    min_onset : :obj:`float`, default=-24.0
         This parameter specifies the minimal onset relative to the design
         (in seconds). Events that start before (slice_time_ref * t_r +
         min_onset) are not considered.
@@ -431,8 +448,7 @@ class FirstLevelModel(BaseGLM):
         Incompatible with standardize (``standardize=None`` is enforced when
         ``signal_scaling`` is not False).
 
-    noise_model : {'ar1', 'ols'}, default='ar1'
-        The temporal variance model.
+    %(noise_model)s
 
     %(verbose0)s
         If 0, prints nothing
@@ -497,39 +513,58 @@ class FirstLevelModel(BaseGLM):
         if minimize_memory is True,
         RegressionResults if minimize_memory is False
 
-    standardize_ :  any of: 'zscore_sample', 'zscore', 'psc', or None
+    standardize_ :  any of: 'zscore_sample', 'psc', or None
         This value may differ from the ``standardize`` parameters
         as it is set to ``None`` when ``signal_scaling`` is not False.
     """
+
+    drift_model: Literal["polynomial", "cosine", None]
+    drift_order: int
+    high_pass: float
+    hrf_model: HrfModel
+    target_affine: TargetAffine
+    target_shape: TargetShape
+    smoothing_fwhm: SmoothingFwhm
+    memory: MemoryLike
+    memory_level: MemoryLevel
+    min_onset: float
+    minimize_memory: bool
+    noise_model: NoiseModel
+    n_jobs: NJobs
+    slice_time_ref: NonNullScalar
+    standardize: Standardize
+    subject_label: str | None
+    t_r: Tr
+    verbose: Verbose
 
     def __str__(self):
         return "First Level Model"
 
     def __init__(
         self,
-        t_r=None,
-        slice_time_ref=0.0,
+        t_r: Tr = None,
+        slice_time_ref: NonNullScalar = 0.0,
         hrf_model: HrfModel = "glover",
-        drift_model="cosine",
-        high_pass=0.01,
-        drift_order=1,
+        drift_model: Literal["polynomial", "cosine", None] = "cosine",
+        high_pass: float = 0.01,
+        drift_order: int = 1,
         fir_delays=None,
-        min_onset=-24,
+        min_onset: float = -24.0,
         mask_img=None,
-        target_affine=None,
-        target_shape=None,
-        smoothing_fwhm=None,
-        memory=None,
-        memory_level=1,
-        standardize=None,
+        target_affine: TargetAffine = None,
+        target_shape: TargetShape = None,
+        smoothing_fwhm: SmoothingFwhm = None,
+        memory: MemoryLike = None,
+        memory_level: MemoryLevel = 1,
+        standardize: Standardize = None,
         signal_scaling=0,
-        noise_model="ar1",
-        verbose=0,
-        n_jobs=1,
-        minimize_memory=True,
-        subject_label=None,
+        noise_model: NoiseModel = "ar1",
+        verbose: Verbose = 0,
+        n_jobs: NJobs = 1,
+        minimize_memory: bool = True,
+        subject_label: str | None = None,
         random_state=None,
-        reports=True,
+        reports: bool = True,
     ):
         # design matrix parameters
         self.t_r = t_r
@@ -688,15 +723,20 @@ class FirstLevelModel(BaseGLM):
         self, step, run_idx=None, n_runs=None, t0=None, time_in_second=None
     ) -> None:
         """Generate and log messages for different step of the model fit."""
+        msg = ""
         if step == "progress":
             msg = self._report_progress(run_idx, n_runs, t0)
         elif step == "running":
             msg = "Performing GLM computation."
         elif step == "run_done":
+            if time_in_second is None:  # pragma: no cover
+                raise TypeError(f"'time_in_second' cannot be None for {step=}")
             msg = f"GLM took {int(time_in_second)} seconds."
         elif step == "masking":
             msg = "Performing mask computation."
         elif step == "masking_done":
+            if time_in_second is None:  # pragma: no cover
+                raise TypeError(f"'time_in_second' cannot be None for {step=}")
             msg = f"Masking took {int(time_in_second)} seconds."
         elif step == "done":
             msg = (
@@ -873,13 +913,22 @@ class FirstLevelModel(BaseGLM):
             and self.results_ is not None
         )
 
+    @fill_doc
     def fit(
         self,
         run_imgs,
-        events=None,
-        confounds=None,
+        events: pd.DataFrame
+        | pd.Series
+        | str
+        | Path
+        | list[pd.DataFrame | pd.Series | str | Path]
+        | None = None,
+        confounds: SingleConfound | list[SingleConfound] | None = None,
         sample_masks=None,
-        design_matrices=None,
+        design_matrices: TableLike
+        | list[TableLike]
+        | list[pd.DataFrame]
+        | None = None,
         bins=100,
     ) -> Self:
         """Fit the :term:`GLM`.
@@ -934,7 +983,7 @@ class FirstLevelModel(BaseGLM):
             :term:`fMRI` events used to build design matrices.
             One events object expected per run_img.
             Ignored in case designs is not None.
-            If string, then a path to a csv or tsv file is expected.
+            If string, then a path to a CSV or TSV file is expected.
             See :func:`~nilearn.glm.first_level.make_first_level_design_matrix`
             for details on the required content of events files.
 
@@ -942,15 +991,9 @@ class FirstLevelModel(BaseGLM):
 
                 This parameter is ignored if design_matrices are passed.
 
-        confounds : :class:`pandas.DataFrame`, :class:`numpy.ndarray` or \
-                    :obj:`str` or :obj:`list` of :class:`pandas.DataFrame`, \
-                    :class:`numpy.ndarray` or :obj:`str`, default=None
-            Each column in a DataFrame corresponds to a confound variable
-            to be included in the regression model of the respective run_img.
-            The number of rows must match the number of volumes in the
-            respective run_img.
+        %(confounds)s
+
             Ignored in case designs is not None.
-            If string, then a path to a csv file is expected.
 
             .. warning::
 
@@ -978,7 +1021,6 @@ class FirstLevelModel(BaseGLM):
             If an autoregressive model with order greater than one is specified
             then adaptive quantification is performed and the coefficients
             will be clustered via K-means with `bins` number of clusters.
-
         """
         check_params(self.__dict__)
         #  check attributes passed at construction
@@ -1034,7 +1076,7 @@ class FirstLevelModel(BaseGLM):
         # currently the values in reports_data is used in other places and
         # tests fail if only populated when reports is True.
 
-        self._reporting_data = {
+        self._reporting_data: dict[str, Any] = {
             "trial_types": [],
             "noise_model": self.noise_model,
             "hrf_model": "finite impulse response"
@@ -1117,7 +1159,6 @@ class FirstLevelModel(BaseGLM):
             If ``output_type == 'all'``,
             then the output is a dictionary of images,
             keyed by the type of image.
-
         """
         check_is_fitted(self)
 
@@ -1226,7 +1267,6 @@ class FirstLevelModel(BaseGLM):
         See Also
         --------
         nilearn.glm.first_level.FirstLevelModel.compute_contrast
-
         """
         del first_level_contrast
         return {
@@ -1268,7 +1308,6 @@ class FirstLevelModel(BaseGLM):
         -------
         output : :obj:`list`
             A list of Nifti1Image(s) or SurfaceImage(s).
-
         """
         # check if valid attribute is being accessed.
         check_is_fitted(self)
@@ -1318,10 +1357,9 @@ class FirstLevelModel(BaseGLM):
         """Set up the masker.
 
         If mask_img == False, include all voxels / vertices in GLM.
-        If mask_img is a masker we just check it has been fitted.
         If mask_img is not a masker,
         we compute an implicit mask based on all the runs.
-
+        If mask_img is a masker we just check it has been fitted.
 
         Parameters
         ----------
@@ -1334,16 +1372,14 @@ class FirstLevelModel(BaseGLM):
         """
         first_image = run_imgs[0]
 
+        # Computing an implicit mask based on all runs
+        # requires we use a multi masker
+        # to get a common mask for all runs.
         masker_type = "multi_nii"
         if not self._is_volume_glm() or isinstance(first_image, SurfaceImage):
             masker_type = "multi_surface"
 
-        # Learn the mask
         if self.mask_img is False:
-            # We create a dummy mask to preserve functionality of api
-            # TODO here we break the sklearn convention
-            # of not changing attributes passed at init
-            # This could probably be improved
             if masker_type == "multi_surface":
                 surf_data = {
                     part: np.ones(
@@ -1351,54 +1387,56 @@ class FirstLevelModel(BaseGLM):
                     )
                     for part in first_image.mesh.parts
                 }
-                self.mask_img = SurfaceImage(
-                    mesh=first_image.mesh, data=surf_data
-                )
+                mask_img = SurfaceImage(mesh=first_image.mesh, data=surf_data)
             else:
                 ref_img = check_niimg(first_image)
-                self.mask_img = Nifti1Image(
+                mask_img = Nifti1Image(
                     np.ones(ref_img.shape[:3]), ref_img.affine
                 )
 
-        check_compatibility_mask_and_images(self.mask_img, first_image)
-
-        if (  # deal with self.mask_img as image, str, path, none
-            (not isinstance(self.mask_img, (NiftiMasker, SurfaceMasker)))
-            or
-            # edge case:
-            # If fitted NiftiMasker with a None mask_img_ attribute
-            # the masker parameters are overridden
-            # by the FirstLevelModel parameters
-            (
-                getattr(self.mask_img, "mask_img_", "not_none") is None
-                and self.masker_ is None
-            )
-        ):
-            # compute implicit mask based on all runs
-            masker = check_embedded_masker(
-                self, ignore=["high_pass"], masker_type=masker_type
-            )
-            masker.memory_level = self.memory_level
-            if masker_type == "multi_nii":
-                masker.mask_strategy = "epi"
-            masker.fit(run_imgs)
-
-            # reuse mask_img to initialize a non-multi masker
-            self.masker_ = check_embedded_masker(
-                self,
-                ignore=["high_pass"],
-                masker_type=masker_type.replace("multi_", ""),
-            )
-            self.masker_.memory_level = self.memory_level
-            if masker_type == "multi_nii":
-                self.masker_.mask_strategy = "epi"
-            self.masker_.mask_img = masker.mask_img_
-            self.masker_.fit()
+            self._set_fitted_masker(masker_type, mask_img)
 
         else:
-            check_is_fitted(self.mask_img)
+            check_compatibility_mask_and_images(self.mask_img, first_image)
 
-            self.masker_ = self.mask_img
+            if (  # deal with self.mask_img as image, str, path, none
+                (not isinstance(self.mask_img, (NiftiMasker, SurfaceMasker)))
+                or
+                # edge case:
+                # If fitted NiftiMasker with a None mask_img_ attribute
+                # the masker parameters are overridden
+                # by the FirstLevelModel parameters
+                (
+                    getattr(self.mask_img, "mask_img_", "not_none") is None
+                    and self.masker_ is None
+                )
+            ):
+                masker = check_embedded_masker(
+                    self, ignore=["high_pass"], masker_type=masker_type
+                )
+                masker.memory_level = self.memory_level
+                if masker_type == "multi_nii":
+                    masker.mask_strategy = "epi"
+
+                # We ignore warning in case the masker
+                # was initialized in check_embedded_masker
+                # with a mask image (obtained from the FLM):
+                # the user has no control over this warning,
+                # so it would just add noise.
+                with catch_warnings():
+                    filterwarnings(
+                        "ignore",
+                        message=r".*Generation of a mask.*",
+                    )
+                    masker.fit(run_imgs)
+
+                # reuse mask_img to initialize a non-multi masker
+                self._set_fitted_masker(masker_type, masker.mask_img_)
+
+            else:
+                check_is_fitted(self.mask_img)
+
+                self.masker_ = self.mask_img
 
         # override value of the masker standardize
         # with standardize_ that takes into account
@@ -1407,10 +1445,21 @@ class FirstLevelModel(BaseGLM):
 
         self.n_elements_ = self.masker_.n_elements_
 
+    def _set_fitted_masker(self, masker_type, mask_img):
+        """Define a masker for the model with an implicit mask."""
+        self.masker_ = check_embedded_masker(
+            self,
+            ignore=["high_pass"],
+            masker_type=masker_type.replace("multi_", ""),
+        )
+        self.masker_.memory_level = self.memory_level
+        self.masker_.mask_img = mask_img
+        self.masker_.fit()
+
 
 def _check_events_file_uses_tab_separators(events_files):
     """Raise a ValueError if provided list of text based data files \
-    (.csv, .tsv, etc) do not enforce \
+    (CSV, TSV, etc) do not enforce \
     the :term:`BIDS` convention of using Tabs as separators.
 
     Only scans their first row.
@@ -1433,7 +1482,6 @@ def _check_events_file_uses_tab_separators(events_files):
     ------
     ValueError:
         If value separators are not Tabs (or commas)
-
     """
     valid_separators = [",", "\t"]
     if not isinstance(events_files, (list, tuple)):
@@ -1494,10 +1542,8 @@ def _check_repetition_time(t_r) -> None:
         raise ValueError(f"'t_r' must be positive. Got {t_r} instead.")
 
 
-def _check_slice_time_ref(slice_time_ref) -> None:
+def _check_slice_time_ref(slice_time_ref: Any) -> None:
     """Check that slice_time_ref is a number between 0 and 1."""
-    if slice_time_ref is None:
-        return
     check_is_of_allowed_type(
         slice_time_ref, (float, int, np.floating, np.integer), "slice_time_ref"
     )
@@ -1515,34 +1561,44 @@ def first_level_from_bids(
     sub_labels=None,
     exclude_subjects=None,
     img_filters=None,
-    t_r=None,
-    slice_time_ref=None,
+    t_r: Tr = None,
+    slice_time_ref: NonNullScalar | None = None,
     hrf_model: HrfModel = "glover",
-    drift_model="cosine",
-    high_pass=0.01,
-    drift_order=1,
+    drift_model: Literal["cosine", "polynomial", None] = "cosine",
+    high_pass: float = 0.01,
+    drift_order: int = 1,
     fir_delays=None,
-    min_onset=-24,
+    min_onset: float = -24.0,
     mask_img=None,
-    target_affine=None,
-    target_shape=None,
-    smoothing_fwhm=None,
-    memory=None,
-    memory_level=1,
-    standardize=None,
+    target_affine: TargetAffine = None,
+    target_shape: TargetShape = None,
+    smoothing_fwhm: SmoothingFwhm = None,
+    memory: MemoryLike = None,
+    memory_level: MemoryLevel = 1,
+    standardize: Standardize = None,
     signal_scaling=0,
-    noise_model="ar1",
-    verbose=0,
-    n_jobs=1,
+    noise_model: NoiseModel = "ar1",
+    verbose: Verbose = 0,
+    n_jobs: NJobs = 1,
     minimize_memory=True,
     derivatives_folder="derivatives",
+    return_sample_masks: bool = False,
     **kwargs,
-) -> tuple[
-    list[FirstLevelModel],
-    list[list[str] | list[SurfaceImage]],
-    list[list[pd.DataFrame]],
-    list[list[pd.DataFrame] | None],
-]:
+) -> (
+    tuple[
+        list[FirstLevelModel],
+        list[list[str] | list[SurfaceImage]],
+        list[list[pd.DataFrame]],
+        list[list[pd.DataFrame] | None],
+    ]
+    | tuple[
+        list[FirstLevelModel],
+        list[list[str] | list[SurfaceImage]],
+        list[list[pd.DataFrame]],
+        list[list[pd.DataFrame] | None],
+        list[list[np.ndarray | None] | None],
+    ]
+):
     """Create FirstLevelModel objects and fit arguments \
        from a :term:`BIDS` dataset.
 
@@ -1620,6 +1676,24 @@ def first_level_from_bids(
         derivatives and app folder path containing preprocessed files.
         Like ``"derivatives/FMRIPREP"``.
 
+    return_sample_masks : :obj:`bool`, default=False
+
+        .. nilearn_versionadded:: 0.15.0
+
+        If ``True``, also return the ``sample_mask`` computed by
+        :func:`~nilearn.interfaces.fmriprep.load_confounds` for each run,
+        as a fifth ``models_sample_masks`` return value. This is the only
+        way to apply scrubbing (motion censoring) requested through
+        ``confounds_strategy``: pass each one to the matching call of
+        :meth:`~nilearn.glm.first_level.FirstLevelModel.fit`.
+
+        .. warning::
+
+            The default value of ``return_sample_masks`` will change to
+            ``True`` in :bdg-danger:`Deprecated` Nilearn 0.16.0, and the
+            parameter will be removed in Nilearn 0.17.0 once sample masks
+            are always returned.
+
     kwargs : :obj:`dict`
 
         .. nilearn_versionadded:: 0.10.3
@@ -1685,6 +1759,14 @@ def first_level_from_bids(
             Any NaN values on the first row of the loaded confounds
             will be replaced by 0 to avoid later errors
             during design matrix creation.
+
+    models_sample_masks : :obj:`list` of :obj:`list` of :class:`numpy.ndarray`\
+        or ``None``, or ``None``
+        Only returned when ``return_sample_masks=True``.
+        ``models_sample_masks[i][j]`` corresponds to the ``sample_mask``
+        computed by :func:`~nilearn.interfaces.fmriprep.load_confounds`
+        for the j\\ :sup:`th` run of the i\\ :sup:`th` subject, or
+        ``None`` when no censoring was requested or no volume was flagged.
 
     Notes
     -----
@@ -1764,7 +1846,6 @@ def first_level_from_bids(
             confounds_fd_threshold=0.2,
             confounds_std_dvars_threshold=0,
         )
-
     """
     check_params(locals())
     if memory is None:
@@ -1803,8 +1884,7 @@ def first_level_from_bids(
         and kwargs_load_confounds is not None
         and "high_pass" in kwargs_load_confounds.get("strategy", [])
     ):
-        if drift_model == "cosine":
-            verb = "duplicate"
+        verb = "duplicate"
         if drift_model == "polynomial":
             verb = "conflict with"
 
@@ -1909,12 +1989,9 @@ def first_level_from_bids(
             )
         inferred_slice_time_ref = 0.0
 
-    if slice_time_ref is None and inferred_slice_time_ref is not None:
+    if slice_time_ref is None:
         slice_time_ref = inferred_slice_time_ref
-    if (
-        slice_time_ref is not None
-        and slice_time_ref != inferred_slice_time_ref
-    ):
+    elif slice_time_ref != inferred_slice_time_ref:
         warn(
             f"'slice_time_ref' provided ({slice_time_ref}) is different "
             f"from the value found in the BIDS dataset "
@@ -1931,6 +2008,7 @@ def first_level_from_bids(
     models_run_imgs = []
     models_events = []
     models_confounds = []
+    models_sample_masks = []
 
     sub_labels = _list_valid_subjects(derivatives_path, sub_labels)
     if len(sub_labels) == 0:
@@ -1988,7 +2066,7 @@ def first_level_from_bids(
         ]
         models_events.append(events)
 
-        confounds = _get_confounds(
+        confounds, sample_masks = _get_confounds(
             derivatives_path=derivatives_path,
             sub_label=sub_label_,
             task_label=task_label,
@@ -1996,8 +2074,10 @@ def first_level_from_bids(
             imgs=files_to_check,
             verbose=verbose,
             kwargs_load_confounds=kwargs_load_confounds,
+            return_sample_masks=return_sample_masks,
         )
         models_confounds.append(confounds)
+        models_sample_masks.append(sample_masks)
 
         if mask_img == "derivatives":
             masks = _get_masks_files(
@@ -2015,7 +2095,14 @@ def first_level_from_bids(
                 )
                 model.mask_img = mask_img
 
-    return models, models_run_imgs, models_events, models_confounds
+    return _format_first_level_from_bids_output(
+        models,
+        models_run_imgs,
+        models_events,
+        models_confounds,
+        models_sample_masks,
+        return_sample_masks=return_sample_masks,
+    )
 
 
 def _list_valid_subjects(derivatives_path, sub_labels) -> list[str]:
@@ -2068,7 +2155,7 @@ def _report_found_files(files, text, sub_label, filters, verbose) -> None:
     Parameters
     ----------
     files : :obj:`list` of :obj:`str`
-        List of fullpath of files.
+        List of full path of files.
 
     text :  :obj:`str`
         Text description of the file type.
@@ -2081,7 +2168,6 @@ def _report_found_files(files, text, sub_label, filters, verbose) -> None:
         Only one filter per field allowed.
 
     %(verbose)s
-
     """
     unordered_list_string = "\n\t- ".join(files)
     logger.log(
@@ -2117,19 +2203,19 @@ def _get_processed_imgs(
         Filters are of the form (field, label).
         Only one filter per field allowed.
 
-    verbose : :obj:`integer`
+    verbose : :obj:`int`
         Indicate the level of verbosity.
 
     Returns
     -------
     imgs : :obj:`list` of :obj:`str`, \
         or :obj:`list` of :obj:`~nilearn.surface.SurfaceImage`
-        List of fullpath to the imgs files
+        List of full path to the imgs files
         If fsaverage5 is passed then both hemisphere for each run
         will be loaded into a single SurfaceImage.
 
     files_to_check : : :obj:`list` of :obj:`str`
-        List of fullpath to imgs files.
+        List of full path to imgs files.
         Used for validation
         when finding events or confounds associated with images.
     """
@@ -2242,15 +2328,15 @@ def _get_events_files(
         Only one filter per field allowed.
 
     imgs : :obj:`list` of :obj:`str`
-        List of fullpath to the preprocessed images
+        List of full path to the preprocessed images
 
-    verbose : :obj:`integer`
+    verbose : :obj:`int`
         Indicate the level of verbosity.
 
     Returns
     -------
     events : :obj:`list` of :obj:`str`
-        List of fullpath to the events files
+        List of full path to the events files.
     """
     # pop the derivatives filter
     # it would otherwise trigger some meaningless warnings
@@ -2320,7 +2406,7 @@ def _get_masks_files(
     space_label: str,
     img_filters: list[tuple[str, str]],
     imgs: list[str],
-    verbose: int,
+    verbose: Verbose,
 ) -> list[str]:
     """Get mask images for a given subject, task, space and filters.
 
@@ -2343,15 +2429,15 @@ def _get_masks_files(
         Only one filter per field allowed.
 
     imgs : :obj:`list` of :obj:`str`
-        List of fullpath to the preprocessed images
+        List of full path to the preprocessed images
 
-    verbose : :obj:`integer`
+    verbose : :obj:`int`
         Indicate the level of verbosity.
 
     Returns
     -------
     events : :obj:`list` of :obj:`str`
-        List of full path to the masks files
+        List of full path to the masks files.
     """
     if space_label in (None, "", "fsaverage5"):
         # TODO for surface data?
@@ -2401,7 +2487,6 @@ def _check_masks_list(masks_files: list[str], imgs: list[str]) -> None:
 
     imgs : :obj:`list` of :obj:`str`
         List of full path to the preprocessed images
-
     """
     if len(masks_files) != len(imgs):
         warn(
@@ -2419,7 +2504,8 @@ def _get_confounds(
     imgs,
     verbose,
     kwargs_load_confounds,
-) -> list[pd.DataFrame] | None:
+    return_sample_masks=False,
+) -> tuple[list[pd.DataFrame] | None, list[np.ndarray | None] | None]:
     """Get confounds.tsv files for a given subject, task and filters.
 
     Also checks that the number of confounds.tsv files
@@ -2441,15 +2527,24 @@ def _get_confounds(
         Only one filter per field allowed.
 
     imgs : :obj:`list` of :obj:`str`
-        List of fullpath to the preprocessed images
+        List of full path to the preprocessed images
 
-    verbose : :obj:`integer`
+    verbose : :obj:`int`
         Indicate the level of verbosity.
+
+    return_sample_masks : :obj:`bool`, default=False
+        If False and some sample was flagged by the "scrub" strategy,
+        warn that first_level_from_bids() silently drops it unless this
+        is set to True.
 
     Returns
     -------
     confounds : :obj:`list` of :class:`pandas.DataFrame` or None
 
+    sample_masks : :obj:`list` of :class:`numpy.ndarray` or None, \
+        or None
+        Only computed when confounds were loaded through
+        :func:`~nilearn.interfaces.fmriprep.load_confounds`.
     """
     # pop the 'desc' filter
     # it would otherwise trigger some meaningless warnings
@@ -2477,10 +2572,11 @@ def _get_confounds(
         filters=filters,
         verbose=verbose,
     )
-    _check_confounds_list(confounds=confounds_files, imgs=imgs)
+    if confounds_files:
+        check_n_confounds_match_n_images(confounds_files, imgs)
 
     if not confounds_files or kwargs_load_confounds is None:
-        return None
+        return None, None
 
     if len(kwargs_load_confounds) == 0:
         confounds = [
@@ -2492,9 +2588,88 @@ def _get_confounds(
         # when building the design matrix later
         for c in confounds:
             c.iloc[0] = c.iloc[0].fillna(0.0)
-        return confounds
+        return confounds, None
 
-    return load_confounds(img_files=imgs, **kwargs_load_confounds)[0]
+    confounds, sample_masks = load_confounds(
+        img_files=imgs, **kwargs_load_confounds
+    )
+
+    # load_confounds unwraps its (confounds, sample_mask) output when a
+    # single image was passed in, instead of returning one-element lists.
+    confounds_list = confounds if isinstance(confounds, list) else [confounds]
+    sample_masks_list = (
+        sample_masks if isinstance(sample_masks, list) else [sample_masks]
+    )
+
+    # load_confounds does not drop the censored rows from the confounds
+    # it returns: the sample_mask is the only record of which volumes the
+    # "scrub" strategy flagged. Warn here, unless the caller already opted
+    # in to getting the sample_mask back via return_sample_masks, since
+    # they can then apply it to FirstLevelModel.fit() themselves.
+    if not return_sample_masks:
+        _warn_if_scrub_silently_discarded(
+            kwargs_load_confounds, confounds_list, sample_masks_list
+        )
+
+    return confounds, sample_masks_list
+
+
+def _warn_if_scrub_silently_discarded(
+    kwargs_load_confounds, confounds_list, sample_masks_list
+) -> None:
+    """Warn when scrubbing was requested but its sample_mask is discarded.
+
+    first_level_from_bids() does not apply or return load_confounds()'s
+    sample_mask unless return_sample_masks=True, so a caller requesting
+    scrubbing through confounds_strategy would otherwise never find out
+    that the flagged volumes were never excluded from the model.
+    """
+    # TODO (nilearn 0.16) update warning
+    # TODO (nilearn 0.17) remove the whole function
+    if "scrub" not in kwargs_load_confounds.get("strategy", ()):
+        return
+    some_flagged = any(
+        sample_mask is not None and len(sample_mask) < len(confound)
+        for sample_mask, confound in zip(
+            sample_masks_list, confounds_list, strict=True
+        )
+    )
+    if not some_flagged:
+        return
+    warn(
+        "Scrubbing (motion censoring) was requested via "
+        "'confounds_strategy' and some volumes were flagged for "
+        "removal, but first_level_from_bids() does not exclude them "
+        "from the model unless their sample_mask is applied. Pass "
+        "'return_sample_masks=True' to get it back as a fifth return "
+        "value and apply it to FirstLevelModel.fit() yourself. The "
+        "default of 'return_sample_masks' will change to True in "
+        "Nilearn 0.16.0, and the parameter will be removed in "
+        "Nilearn 0.17.0, once sample masks are always returned.",
+        FutureWarning,
+        stacklevel=find_stack_level(),
+    )
+
+
+def _format_first_level_from_bids_output(
+    models,
+    models_run_imgs,
+    models_events,
+    models_confounds,
+    models_sample_masks,
+    return_sample_masks,
+):
+    """Assemble first_level_from_bids()'s 4- or 5-item return tuple."""
+    if return_sample_masks:
+        # TODO (nilearn>=0.17.0) always return 5 values)
+        return (
+            models,
+            models_run_imgs,
+            models_events,
+            models_confounds,
+            models_sample_masks,
+        )
+    return models, models_run_imgs, models_events, models_confounds
 
 
 def _check_confounds_list(confounds, imgs) -> None:
@@ -2506,11 +2681,10 @@ def _check_confounds_list(confounds, imgs) -> None:
     Parameters
     ----------
     confounds : :obj:`list` of :obj:`str`
-        List of fullpath to the confounds.tsv files
+        List of full path to the confounds.tsv files
 
     imgs : :obj:`list` of :obj:`str`
-        List of fullpath to the preprocessed images
-
+        List of full path to the preprocessed images
     """
     if confounds and len(confounds) != len(imgs):
         raise ValueError(
@@ -2543,7 +2717,7 @@ def _check_args_first_level_from_bids(
     Parameters
     ----------
     dataset_path : :obj:`str`
-        Fullpath of the BIDS dataset root folder.
+        Full path of the BIDS dataset root folder.
 
     task_label : :obj:`str`
         Task_label as specified in the file names like _task-<task_label>_.
@@ -2563,8 +2737,7 @@ def _check_args_first_level_from_bids(
         Only one filter per field allowed.
 
     derivatives_folder : :obj:`str`
-        Fullpath of the BIDS dataset derivative folder.
-
+        Full path of the BIDS dataset derivative folder.
     """
     check_is_of_allowed_type(dataset_path, (str, Path), "dataset_path")
     dataset_path = Path(dataset_path)
@@ -2672,10 +2845,8 @@ def _make_bids_files_filter(
 
     Returns
     -------
-    Filter to be used by :func:`get_bids_files`: \
-        :obj:`list` of :obj:`tuple` (str, str)
-        filters
-
+    :obj:`list` of :obj:`tuple` (str, str)
+        Filters to be used by :func:`get_bids_files`.
     """
     filters = [("task", task_label)]
 
@@ -2710,7 +2881,7 @@ def _check_bids_image_list(imgs, sub_label, filters):
     Parameters
     ----------
     imgs : :obj:`list` of :obj:`str` or None
-        List of image fullpath filenames.
+        List of image full path filenames.
 
     sub_label : :obj:`str`
         Subject label as specified in the file names like _sub-<sub_label>_.
@@ -2718,7 +2889,6 @@ def _check_bids_image_list(imgs, sub_label, filters):
     filters : :obj:`list` of :obj:`tuple` (str, str)
         Filters of the form (field, label) used to select the files.
         See :func:`get_bids_files`.
-
     """
     if not imgs:
         raise ValueError(
@@ -2790,10 +2960,10 @@ def _check_bids_events_list(
     Parameters
     ----------
     events : :obj:`list` of :obj:`str` or None
-        List of events.tsv fullpath filenames.
+        List of events.tsv full path filenames.
 
     imgs : :obj:`list` of :obj:`str`
-        List of image fullpath filenames.
+        List of image full path filenames.
 
     sub_label : :obj:`str`
         Subject label as specified in the file names like sub-<sub_label>_.
@@ -2802,14 +2972,13 @@ def _check_bids_events_list(
         Task label as specified in the file names like _task-<task_label>_.
 
     dataset_path : :obj:`str`
-        Fullpath to the BIDS dataset.
+        Full path to the BIDS dataset.
 
     events_filters : :obj:`list` of :obj:`tuple` (str, str)
         Filters of the form (field, label) used to select the files.
         See :func:`get_bids_files`.
 
     %(verbose)s
-
     """
     if not events:
         raise ValueError(
