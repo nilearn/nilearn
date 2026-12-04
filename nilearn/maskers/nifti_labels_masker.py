@@ -396,7 +396,7 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
 
         voxel_volume = np.abs(np.linalg.det(labels_image_affine[:3, :3]))
 
-        new_columns = {
+        new_columns: dict[str, Any] = {
             "size (in mm^3)": [],
             "relative size (in %)": [],
         }
