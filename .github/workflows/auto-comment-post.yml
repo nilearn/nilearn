@@ -64,8 +64,9 @@ jobs:
                 body: |
                     👋 @${{ steps.pr.outputs.author }} Thanks for creating a PR!
 
-                    Until this PR is ready for review, you can include the [WIP] tag
-                    in its title, or leave it as a github draft.
+                    Until this PR is ready for review,
+                    you can include the [WIP] tag in its title,
+                    or leave it as a github draft.
 
                     Please make sure it is compliant
                     with our [contributing guidelines](https://nilearn.github.io/stable/development.html#contribution-guidelines).
@@ -91,8 +92,6 @@ jobs:
 
                     For bug fixes:
 
-                    - [ ] There is at least one test that would fail
-                    under the original bug conditions.
+                    - [ ] There is at least one test that would fail under the original bug conditions.
 
-                    We will review it as quick as possible, feel free to ping us with
-                    questions if needed.
+                    We will review it as quick as possible, feel free to ping us with questions if needed.
