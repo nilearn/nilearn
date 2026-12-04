@@ -197,7 +197,7 @@ class MultiSurfaceMasker(_MultiMixin, SurfaceMasker):
             Images to process.
             Mesh and data for both hemispheres/parts.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 

@@ -507,7 +507,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
 
         %(y_dummy)s
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -540,7 +540,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
             See :ref:`extracting_data`.
             Images to process.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 

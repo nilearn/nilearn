@@ -461,7 +461,7 @@ class BaseMasker(_BaseMasker):
             See :ref:`extracting_data`.
             Images to process.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -578,7 +578,7 @@ class BaseMasker(_BaseMasker):
             Images to process.
             If a 3D niimg is provided, a 1D array is returned.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -632,7 +632,7 @@ class BaseMasker(_BaseMasker):
 
         %(y_dummy)s
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -877,7 +877,7 @@ class _BaseSurfaceMasker(_BaseMasker):
               iterable of :obj:`~nilearn.surface.SurfaceImage`
             Images to process.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -987,7 +987,7 @@ class _BaseSurfaceMasker(_BaseMasker):
 
         %(y_dummy)s
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 

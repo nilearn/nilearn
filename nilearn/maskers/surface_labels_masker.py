@@ -411,7 +411,7 @@ class SurfaceLabelsMasker(_LabelMaskerMixin, _BaseSurfaceMasker):
             Images to process.
             Mesh and data for both hemispheres.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
