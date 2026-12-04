@@ -9,12 +9,6 @@
 name: compare doc images
 
 on:
-    # TODO drop the pull_request trigger once this workflow has been
-    # debugged; workflow_dispatch and schedule alone should be enough
-    # afterwards.
-    pull_request:
-        branches:
-        -   '*'
 
     schedule:
         # Uses the cron schedule for github actions
