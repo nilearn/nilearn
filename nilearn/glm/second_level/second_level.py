@@ -1240,10 +1240,6 @@ def non_parametric_inference(  # numpydoc ignore=RT05
     # Learn the mask. Assume the first level imgs have been masked.
     if isinstance(mask, (NiftiMasker, SurfaceMasker)):
         masker = clone(mask)
-        if masker.standardize is True:
-            masker.standardize = "zscore_sample"
-        elif masker.standardize is False:
-            masker.standardize = None
         if smoothing_fwhm is not None and masker.smoothing_fwhm is not None:
             warnings.warn(
                 "Parameter 'smoothing_fwhm' of the masker overridden.",
