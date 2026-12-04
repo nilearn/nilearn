@@ -77,6 +77,8 @@ Fixes
 Enhancements
 ------------
 
+- :bdg-success:`API` Add :func:`~decoding.cross_val_decoder_score` to evaluate image-based decoders with outer cross-validation using scikit-learn scoring and splitters (issue :gh:`6068`, PR :gh:`6552` by `Mohammad Sadeghi Hardengi`_).
+
 - :bdg-primary:`Doc` Visualize the cross-validation folds in the Haxby decoding and OASIS VBM examples, contrasting held-out runs with held-out participants (:gh:`6779` by `Amirali Moradniaei <https://github.com/AtomicGlance>`_).
 
 - :bdg-success:`API` The ``confounds`` parameter of :func:`~nilearn.signal.clean` and :func:`~nilearn.image.clean_img` now also accepts polars dataframes (alone or in a list or tuple) (:gh:`6730` by `Rémi Gau`_).
@@ -84,6 +86,8 @@ Enhancements
 - :bdg-success:`API` The ``index`` parameter of :func:`~nilearn.image.index_img` now also accepts polars dataframes and series, as well as pandas dataframes for surface images. Dataframes passed as ``index`` must have a single column: they used to be flattened, which gave an index longer than the image (:gh:`6730` by `Rémi Gau`_).
 
 - :bdg-primary:`Doc` Add privacy-friendly page view analytics with `GoatCounter <https://www.goatcounter.com/>`_ to the documentation website (:gh:`6393` by `Rémi Gau`_).
+
+- :bdg-success:`API` Add an ``exchangeability_blocks`` parameter to :func:`~nilearn.mass_univariate.permuted_ols` and :func:`~nilearn.glm.second_level.non_parametric_inference` to restrict permutations and sign flips to exchangeable samples (:gh:`6686` by `Mohammad Sadeghi Hardengi`_).
 
 - :bdg-dark:`Code` Use a `rich <https://github.com/Textualize/rich>`_ progress bar to report dataset download progress when it is installed (:gh:`6434` by `Rémi Gau`_).
 
