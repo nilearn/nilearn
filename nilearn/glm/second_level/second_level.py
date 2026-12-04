@@ -6,8 +6,7 @@ import operator
 import time
 import warnings
 from pathlib import Path
-from typing import Any, Literal
-from typing import Literal, Self, overload
+from typing import Any, Literal, Self, overload
 
 import numpy as np
 import pandas as pd
@@ -50,8 +49,6 @@ from nilearn.image.image import (
 from nilearn.maskers import NiftiMasker, SurfaceMasker
 from nilearn.maskers.masker_validation import check_embedded_masker
 from nilearn.mass_univariate import permuted_ols
-from nilearn.nilearn_typing import NiimgLike
-from nilearn.surface.surface import SurfaceImage
 from nilearn.nilearn_typing import (
     MemoryLevel,
     MemoryLike,
@@ -63,9 +60,7 @@ from nilearn.nilearn_typing import (
     TargetShape,
     Verbose,
 )
-from nilearn.surface.surface import (
-    SurfaceImage,
-)
+from nilearn.surface.surface import SurfaceImage
 from nilearn.surface.utils import check_polymesh_equal
 
 
@@ -1335,6 +1330,7 @@ def non_parametric_inference(  # numpydoc ignore=RT05
             masker,
             threshold,
             tfce,
+            exchangeability_blocks,
         )
 
     else:
@@ -1351,6 +1347,7 @@ def non_parametric_inference(  # numpydoc ignore=RT05
             masker,
             threshold,
             tfce,
+            exchangeability_blocks,
         )
 
 
@@ -1367,6 +1364,7 @@ def _non_parametric_inference_volume(
     masker: NiftiMasker,
     threshold,
     tfce: bool,
+    exchangeability_blocks,
 ):
     """Run non parametric inference on volume data.
 
@@ -1430,6 +1428,7 @@ def _non_parametric_inference_surface(
     masker: SurfaceMasker,
     threshold,
     tfce: bool,
+    exchangeability_blocks=None,
 ):
     """Run non parametric inference on surface data.
 

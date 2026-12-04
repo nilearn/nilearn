@@ -22,8 +22,7 @@ from nilearn._utils.param_validation import (
 )
 from nilearn.exceptions import NotImplementedWarning
 from nilearn.image import new_img_like
-from nilearn.maskers import NiftiMasker, SurfaceMasker
-from nilearn.maskers import MultiNiftiMasker, NiftiMasker
+from nilearn.maskers import MultiNiftiMasker, NiftiMasker, SurfaceMasker
 from nilearn.masking import apply_mask
 from nilearn.mass_univariate._utils import (
     calculate_cluster_measures,
@@ -1225,13 +1224,14 @@ def _prepare_output_permuted_ols(
                 if two_sided_test:
                     # TODO : Add negative cluster labels
                     ...
-        # int32 avoids nifti int64 warnings when building images from sizes
-        cluster_dict["size_regressor"] = cluster_dict["size_regressor"].astype(
-            np.int32
-        )
 
-        # Replace background's "cluster size" w zeros
-        cluster_dict["size_regressor"][0] = 0
+                # int32 avoids nifti int64 warnings when building images from sizes
+                cluster_dict["size_regressor"] = cluster_dict[
+                    "size_regressor"
+                ].astype(np.int32)
+
+                # Replace background's "cluster size" w zeros
+                cluster_dict["size_regressor"][0] = 0
 
                 tmp["size_regressor"][hemi] = clusters["size"].to_numpy()
 
