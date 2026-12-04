@@ -497,15 +497,11 @@ max-complexity = 23
 "nilearn/datasets/tests/conftest.py" = ["D102"]
 "nilearn/datasets/tests/test_atlas.py" = ["D103"]  # 24 errors to fix
 "nilearn/datasets/tests/test_func.py" = ["D103"]  # 37 errors to fix
-"nilearn/decoding/tests/test_decoder.py" = ["D103"]  # 26 errors to fix
 "nilearn/glm/tests/test_contrasts.py" = ["D103"]  # 17 errors to fix
 "nilearn/glm/tests/test_design_matrix.py" = ["D103"]  # 22 errors to fix
 "nilearn/glm/tests/test_second_level.py" = ["D103"]  # 17 errors to fix
 "nilearn/image/tests/test_image.py" = ["D103"]  # 37 errors to fix
 "nilearn/image/tests/test_resampling.py" = ["D103"]  # 29 errors to fix
-"nilearn/regions/tests/test_parcellations.py" = ["D103"]  # 15 errors to fix
-"nilearn/regions/tests/test_region_extractor.py" = ["D103"]  # 20 errors to fix
-"nilearn/regions/tests/test_signal_extraction.py" = ["D103"]  # 20 errors to fix
 "nilearn/surface/tests/test_surface.py" = ["D103"]  # 44 errors to fix
 
 [tool.ruff.lint.pydocstyle]
@@ -513,7 +509,7 @@ convention = "numpy"
 
 [tool.ruff.lint.pylint]
 # https://docs.astral.sh/ruff/settings/#lint_pylint_max-args
-max-args = 27
+max-args = 28
 # https://docs.astral.sh/ruff/settings/#lint_pylint_max-branches
 max-branches = 22
 # https://docs.astral.sh/ruff/settings/#lint_pylint_max-returns

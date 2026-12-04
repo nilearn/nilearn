@@ -23,6 +23,7 @@ from nilearn.regions.region_extractor import (
 
 @pytest.fixture
 def negative_regions() -> bool:
+    """Return whether maps should contain negative regions."""
     return False
 
 
@@ -37,6 +38,7 @@ def dummy_map(shape_3d_default, n_regions) -> Nifti1Image:
 
 @pytest.fixture
 def map_img_3d(rng, affine_eye, shape_3d_default) -> Nifti1Image:
+    """Return a 3D image of small random noise."""
     map_img = np.zeros(shape_3d_default) + 0.1 * rng.standard_normal(
         size=shape_3d_default
     )
@@ -48,6 +50,7 @@ N_REGIONS = 3
 
 @pytest.fixture
 def maps(negative_regions, n_regions, shape_3d_large) -> Nifti1Image:
+    """Return 4D maps image."""
     return generate_maps(
         shape=shape_3d_large,
         n_regions=n_regions,
@@ -60,6 +63,7 @@ def maps(negative_regions, n_regions, shape_3d_large) -> Nifti1Image:
 def maps_and_mask(
     n_regions, shape_3d_large
 ) -> tuple[Nifti1Image, Nifti1Image]:
+    """Return 4D maps image and its mask."""
     return generate_maps(
         shape=shape_3d_large, n_regions=n_regions, rand_gen=42
     )
@@ -70,6 +74,7 @@ def maps_and_mask(
 def test_invalid_thresholds_in_threshold_maps_ratio(
     dummy_map, invalid_threshold
 ):
+    """Check error for invalid threshold values."""
     with pytest.raises(
         ValueError,
         match="threshold given as ratio to the number of voxels must "
@@ -83,6 +88,7 @@ def test_invalid_thresholds_in_threshold_maps_ratio(
 
 @pytest.mark.thread_unsafe
 def test_nans_threshold_maps_ratio(maps, affine_eye):
+    """Smoke test _threshold_maps_ratio on maps with NaNs."""
     data = get_data(maps)
     data[:, :, 0] = np.nan
 
@@ -116,6 +122,7 @@ def test_threshold_maps_ratio_3d(map_img_3d):
 def test_invalids_extract_types_in_connected_regions(
     dummy_map, invalid_extract_type
 ):
+    """Check error for invalid extract_type."""
     with pytest.raises(ValueError, match="'extract_type' must be one of"):
         connected_regions(dummy_map, extract_type=invalid_extract_type)
 
@@ -149,6 +156,7 @@ def test_connected_regions_3d(map_img_3d, extract_type):
 def test_connected_regions_different_results_with_different_mask_images(
     maps_and_mask,
 ):
+    """Check mask_img restricts the extracted regions."""
     maps, mask_img = maps_and_mask
     # Test input mask_img
     mask = get_data(mask_img)
@@ -212,6 +220,7 @@ def test_connected_regions_no_regions(map_img_3d):
 
 
 def test_invalid_threshold_strategies(dummy_map):
+    """Check error for invalid thresholding_strategy."""
     extract_strategy_check = RegionExtractor(
         dummy_map, thresholding_strategy="n_"
     )
@@ -224,6 +233,7 @@ def test_invalid_threshold_strategies(dummy_map):
 
 @pytest.mark.parametrize("threshold", [None, "30%"])
 def test_threshold_as_none_and_string_cases(dummy_map, threshold):
+    """Check error for threshold as None or string."""
     to_check = RegionExtractor(dummy_map, threshold=threshold)
 
     with pytest.raises(
@@ -233,6 +243,7 @@ def test_threshold_as_none_and_string_cases(dummy_map, threshold):
 
 
 def test_fit_and_transform(maps_and_mask):
+    """Check extracted regions are zero outside the mask."""
     maps, mask_img = maps_and_mask
 
     # Test maps are zero in the mask
@@ -256,6 +267,7 @@ def test_fit_and_transform(maps_and_mask):
 
 
 def test_strategy_ratio_n_voxels(maps):
+    """Check the 'ratio_n_voxels' thresholding strategy."""
     extract_ratio = RegionExtractor(
         maps, threshold=0.2, thresholding_strategy="ratio_n_voxels"
     )
@@ -268,6 +280,7 @@ def test_strategy_ratio_n_voxels(maps):
 
 @pytest.mark.parametrize("negative_regions", [True])
 def test_two_sided(maps):
+    """Check two_sided thresholding changes the extracted regions."""
     threshold = 0.4
     thresholding_strategy = "img_value"
     min_region_size = 5
@@ -302,6 +315,7 @@ def test_two_sided(maps):
 
 
 def test_strategy_percentile(maps_and_mask):
+    """Check 'percentile' thresholding strategy and transform."""
     maps, mask_img = maps_and_mask
 
     extractor = RegionExtractor(
@@ -330,6 +344,7 @@ def test_strategy_percentile(maps_and_mask):
 
 
 def test_high_resolution_image(affine_eye, n_regions, shape_3d_large):
+    """Check region extraction on a high resolution image."""
     maps, _ = generate_maps(
         shape=shape_3d_large, n_regions=n_regions, affine=0.2 * affine_eye
     )
@@ -350,6 +365,7 @@ def test_high_resolution_image(affine_eye, n_regions, shape_3d_large):
 
 @pytest.mark.thread_unsafe
 def test_zeros_affine_diagonal(affine_eye, n_regions):
+    """Check region extraction with zeros on affine diagonal."""
     affine = affine_eye
     affine[[0, 1]] = affine[[1, 0]]  # permutes first and second lines
     maps, _ = generate_maps(
@@ -371,6 +387,7 @@ def test_zeros_affine_diagonal(affine_eye, n_regions):
 
 @pytest.mark.thread_unsafe
 def test_error_messages_connected_label_regions(img_labels):
+    """Check errors for invalid min_size and connect_diag."""
     with pytest.raises(
         ValueError, match=r"Expected 'min_size' to be specified as integer."
     ):
@@ -382,6 +399,7 @@ def test_error_messages_connected_label_regions(img_labels):
 
 
 def test_remove_small_regions(affine_eye):
+    """Check _remove_small_regions removes small regions."""
     data = np.array(
         [
             [[0.0, 1.0, 0.0], [0.0, 1.0, 1.0], [0.0, 0.0, 0.0]],
@@ -404,6 +422,7 @@ def test_remove_small_regions(affine_eye):
 
 @pytest.mark.thread_unsafe
 def test_connected_label_regions(img_labels):
+    """Check connected_label_regions with and without min_size."""
     labels_data = get_data(img_labels)
     n_labels_without_region_extraction = len(np.unique(labels_data))
 
@@ -426,6 +445,7 @@ def test_connected_label_regions(img_labels):
 
 @pytest.mark.thread_unsafe
 def test_connected_label_regions_connect_diag_false(img_labels):
+    """Check connected_label_regions with connect_diag=False."""
     labels_data = get_data(img_labels)
     n_labels_without_region_extraction = len(np.unique(labels_data))
 

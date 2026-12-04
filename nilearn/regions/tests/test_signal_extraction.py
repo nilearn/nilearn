@@ -76,16 +76,19 @@ def _create_mask_with_3_regions_from_labels_data(
 
 @pytest.fixture
 def labels_data() -> np.ndarray:
+    """Return 3D labels array with 8 regions."""
     return _make_label_data()
 
 
 @pytest.fixture
 def labels_img() -> Nifti1Image:
+    """Return 3D labels image with 8 regions."""
     return Nifti1Image(_make_label_data(_shape_3d_default()), _affine_eye())
 
 
 @pytest.fixture
 def mask_img() -> Nifti1Image:
+    """Return 3D mask image excluding the borders."""
     mask_data = np.zeros(_shape_3d_default())
     mask_data[1:-1, 1:-1, 1:-1] = 1
     return Nifti1Image(mask_data, _affine_eye())
@@ -93,11 +96,13 @@ def mask_img() -> Nifti1Image:
 
 @pytest.fixture
 def signals() -> np.ndarray:
+    """Return random timeseries, one per region."""
     return generate_timeseries(n_timepoints=N_TIMEPOINTS, n_features=N_REGIONS)
 
 
 @pytest.fixture
 def fmri_img() -> Nifti1Image:
+    """Return fake 4D fMRI image."""
     return generate_fake_fmri(shape=_shape_3d_default(), affine=_affine_eye())[
         0
     ]
@@ -105,6 +110,7 @@ def fmri_img() -> Nifti1Image:
 
 @pytest.fixture
 def labeled_regions() -> Nifti1Image:
+    """Return 3D labels image with 8 regions and a background."""
     labels = list(range(N_REGIONS + 1))  # 0 is background
     return generate_labeled_regions(
         shape=_shape_3d_default(), n_regions=N_REGIONS, labels=labels
@@ -159,6 +165,7 @@ def test_check_shape_and_affine_compatibility_with_dim(
 def test_check_shape_and_affine_compatibility_error(
     img_3d_zeros_eye, test_shape, test_affine, msg
 ):
+    """Check error for incompatible shape or affine."""
     img2 = Nifti1Image(np.zeros(test_shape), test_affine)
 
     with pytest.raises(ValueError, match=msg):
@@ -233,6 +240,7 @@ def test_errors_4d_masks(img_3d_zeros_eye, img_4d_zeros_eye):
 def test_img_to_signals_labels_bad_labels_input(
     img_4d_zeros_eye, shape, affine, error_msg
 ):
+    """Check error for labels image with wrong shape or affine."""
     bad_img = Nifti1Image(np.zeros(shape), affine)
 
     with pytest.raises(ValueError, match=error_msg):
@@ -250,6 +258,7 @@ def test_img_to_signals_labels_bad_labels_input(
 def test_img_to_signals_labels_bad_mask_input(
     img_4d_zeros_eye, img_3d_zeros_eye, shape, affine, error_msg
 ):
+    """Check error for mask image with wrong shape or affine."""
     bad_img = Nifti1Image(np.zeros(shape), affine)
 
     with pytest.raises(ValueError, match=error_msg):
@@ -264,6 +273,7 @@ def test_img_to_signals_labels_bad_mask_input(
 def test_img_to_signals_labels_error_strategy(
     img_4d_zeros_eye, img_3d_zeros_eye
 ):
+    """Check error for invalid strategy."""
     with pytest.raises(ValueError, match="'strategy' must be one of"):
         img_to_signals_labels(
             imgs=img_4d_zeros_eye, labels_img=img_3d_zeros_eye, strategy="foo"
@@ -280,6 +290,7 @@ def test_img_to_signals_labels_error_strategy(
 def test_signals_to_img_labels_bad_label_input(
     img_4d_zeros_eye, img_3d_zeros_eye, shape, affine, error_msg
 ):
+    """Check error for labels image with wrong shape or affine."""
     bad_img = Nifti1Image(np.zeros(shape), affine)
 
     with pytest.raises(ValueError, match=error_msg):
@@ -300,6 +311,7 @@ def test_signals_to_img_labels_bad_label_input(
 def test_signals_to_img_labels_bad_mask_input(
     img_4d_zeros_eye, img_3d_zeros_eye, shape, affine, error_msg
 ):
+    """Check error for mask image with wrong shape or affine."""
     bad_img = Nifti1Image(np.zeros(shape), affine)
 
     with pytest.raises(ValueError, match=error_msg):
@@ -321,6 +333,7 @@ def test_signals_to_img_labels_bad_mask_input(
 def test_img_to_signals_maps_bad_maps(
     img_4d_zeros_eye, shape, affine, error_msg
 ):
+    """Check error for maps image with wrong shape or affine."""
     bad_img = Nifti1Image(np.zeros(shape), affine)
 
     with pytest.raises(ValueError, match=error_msg):
@@ -341,6 +354,7 @@ def test_img_to_signals_maps_bad_maps(
 def test_img_to_signals_maps_bad_masks(
     img_4d_zeros_eye, shape, affine, error_msg
 ):
+    """Check error for mask image with wrong shape or affine."""
     bad_img = Nifti1Image(np.zeros(shape), affine)
 
     with pytest.raises(ValueError, match=error_msg):
@@ -475,6 +489,7 @@ def test_signals_extraction_with_labels_with_mask(
 
 
 def test_signal_extraction_with_maps(affine_eye, shape_3d_default, rng):
+    """Check round trip between signals and images with maps."""
     # Generate signal imgs
     maps_img, mask_img = generate_maps(shape_3d_default, N_REGIONS)
     maps_data = get_data(maps_img)
@@ -630,6 +645,7 @@ def test_img_to_signals_maps_warnings(
 
 @pytest.mark.thread_unsafe
 def test_signal_extraction_nans_in_regions_are_replaced_with_zeros():
+    """Check NaNs in a region yield a zero signal."""
     shape = (4, 5, 6)
     labels = list(range(N_REGIONS + 1))  # 0 is background
     labels_img = generate_labeled_regions(shape, N_REGIONS, labels=labels)
@@ -655,7 +671,7 @@ def test_signal_extraction_nans_in_regions_are_replaced_with_zeros():
 
 @pytest.mark.single_process
 def test_img_to_signals_labels_parallel_extraction(fmri_img, labeled_regions):
-
+    """Check results are the same with n_jobs > 1."""
     expected_labels_signals, expected_labels_labels, _ = img_to_signals_labels(
         imgs=fmri_img,
         labels_img=labeled_regions,
