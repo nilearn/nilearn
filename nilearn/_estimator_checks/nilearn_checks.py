@@ -143,7 +143,7 @@ from nilearn.maskers import (
     SurfaceMasker,
 )
 from nilearn.maskers._mixin import _MultiMixin
-from nilearn.maskers.tests.conftest import _nifti_maps_masker_context
+from nilearn.maskers.tests.conftest import _nifti_masker_context
 from nilearn.maskers.tests.test_html_report import (
     generate_and_check_masker_report,
 )
@@ -940,13 +940,6 @@ def check_img_estimator_dict_unchanged(estimator) -> None:
         run_method(estimator, method, input_img, y)
 
         dict_after = estimator.__dict__
-
-        # TODO NiftiLabelsMasker is modified at transform time
-        # see issue https://github.com/nilearn/nilearn/issues/2720
-        if isinstance(estimator, (NiftiLabelsMasker)):
-            with pytest.raises(AssertionError):
-                assert dict_after == dict_before
-            continue
 
         # The following try / except is mostly
         # to give more informative error messages when this check fails.
@@ -2170,7 +2163,7 @@ def check_masker_compatibility_mask_image(estimator_orig) -> None:
 
     estimator = clone(estimator_orig)
     estimator.mask_img = mask_img
-    with _nifti_maps_masker_context(estimator):
+    with _nifti_masker_context(estimator):
         estimator.fit()
 
     with pytest.raises(TypeError):
@@ -2192,7 +2185,7 @@ def check_masker_no_mask_no_img(estimator) -> None:
         ):
             estimator.fit()
     else:
-        with _nifti_maps_masker_context(estimator):
+        with _nifti_masker_context(estimator):
             estimator.fit()
 
         assert estimator.mask_img_ is None
@@ -2276,7 +2269,7 @@ def check_masker_mask_img(estimator_orig) -> None:
     estimator.mask_img = binary_mask_img
     assert not hasattr(estimator, "mask_img_")
 
-    with _nifti_maps_masker_context(estimator):
+    with _nifti_masker_context(estimator):
         estimator.fit()
 
     _check_mask_img_(estimator)
@@ -2286,7 +2279,7 @@ def check_masker_mask_img(estimator_orig) -> None:
     estimator.mask_img = non_binary_mask_img
     assert not hasattr(estimator, "mask_img_")
 
-    with _nifti_maps_masker_context(estimator):
+    with _nifti_masker_context(estimator):
         estimator.fit()
 
     _check_mask_img_(estimator)
@@ -2301,7 +2294,7 @@ def check_masker_mask_img(estimator_orig) -> None:
     buffer = io.StringIO()
     with (
         contextlib.redirect_stdout(buffer),
-        _nifti_maps_masker_context(estimator),
+        _nifti_masker_context(estimator),
     ):
         estimator.fit()
 
@@ -2601,12 +2594,12 @@ def check_masker_refit(estimator) -> None:
         mask_img_2 = SurfaceImage(mask_img_1.mesh, data)
 
     estimator.mask_img = mask_img_1
-    with _nifti_maps_masker_context(estimator):
+    with _nifti_masker_context(estimator):
         estimator.fit()
     fitted_mask_1 = estimator.mask_img_
 
     estimator.mask_img = mask_img_2
-    with _nifti_maps_masker_context(estimator):
+    with _nifti_masker_context(estimator):
         estimator.fit()
 
     fitted_mask_2 = estimator.mask_img_
@@ -2648,7 +2641,7 @@ def check_masker_empty_data_messages(estimator) -> None:
 
     estimator.mask_img = mask_img
 
-    with _nifti_maps_masker_context(estimator):
+    with _nifti_masker_context(estimator):
         estimator.fit()
 
     with pytest.raises(ValueError, match="The image is empty"):
@@ -2707,7 +2700,7 @@ def check_masker_fit_with_non_finite_in_mask(estimator) -> None:
     estimator.mask_img = mask_img
     with (
         pytest.warns(RuntimeWarning, match="Non-finite values detected."),
-        _nifti_maps_masker_context(estimator),
+        _nifti_masker_context(estimator),
     ):
         estimator.fit()
 
@@ -3922,10 +3915,10 @@ def check_nifti_masker_generate_report_after_fit_with_only_mask(
 
     assert not hasattr(estimator, "mask_img_")
 
-    with _nifti_maps_masker_context(estimator):
+    with _nifti_masker_context(estimator):
         estimator.fit()
 
-    assert estimator._report_warnings == []
+    assert estimator._report_wardings == []
 
     generate_and_check_masker_report(
         estimator, warnings_msg_to_check=["No image provided to fit"]
