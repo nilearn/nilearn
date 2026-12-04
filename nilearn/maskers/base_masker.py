@@ -50,6 +50,7 @@ from nilearn.maskers._mixin import MaskerReportMixin
 from nilearn.masking import load_mask_img, unmask
 from nilearn.nilearn_typing import (
     ColormapLike,
+    DataFrameLike,
     Detrend,
     DType,
     HighPass,
@@ -445,7 +446,10 @@ class BaseMasker(_BaseMasker):
     def transform_single_imgs(
         self,
         imgs,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
         copy=True,
     ):
@@ -457,7 +461,7 @@ class BaseMasker(_BaseMasker):
             See :ref:`extracting_data`.
             Images to process.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -574,7 +578,7 @@ class BaseMasker(_BaseMasker):
             Images to process.
             If a 3D niimg is provided, a 1D array is returned.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -612,7 +616,10 @@ class BaseMasker(_BaseMasker):
         self,
         imgs,
         y: None = None,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
         **fit_params,
     ) -> Signals:
@@ -625,7 +632,7 @@ class BaseMasker(_BaseMasker):
 
         %(y_dummy)s
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -870,7 +877,7 @@ class _BaseSurfaceMasker(_BaseMasker):
               iterable of :obj:`~nilearn.surface.SurfaceImage`
             Images to process.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -947,7 +954,10 @@ class _BaseSurfaceMasker(_BaseMasker):
     def transform_single_imgs(
         self,
         imgs,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
     ):
         """Extract signals from a single surface image."""
@@ -959,7 +969,10 @@ class _BaseSurfaceMasker(_BaseMasker):
         self,
         imgs,
         y: None = None,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
     ) -> Signals:
         """Prepare and perform signal extraction from regions.
@@ -974,7 +987,7 @@ class _BaseSurfaceMasker(_BaseMasker):
 
         %(y_dummy)s
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
