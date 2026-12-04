@@ -48,7 +48,6 @@ verbose = 0
 import pandas as pd
 
 from nilearn import datasets
-from nilearn.image import index_img
 
 # load data from a single subject
 haxby_dataset = datasets.fetch_haxby(verbose=verbose)
@@ -59,19 +58,33 @@ mask_img = haxby_dataset.mask
 print(f"Mask nifti image (3D) is located at: {mask_img}")
 print(f"Functional nifti image (4D) are located at: {fmri_img}")
 
-# Load the event structure
+# %%
+# Load the events structure
+# -------------------------
+
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+
 conditions = labels["labels"]
 
-# Keep only data corresponding to shoes or bottles
-condition_mask = conditions.isin(["shoe", "bottle"])
+run_labels = labels["chunks"]
 
-fmri_niimgs = index_img(fmri_img, condition_mask)
+# %%
+# Restrict to the conditions of interest
+# --------------------------------------
+# Keep only data corresponding to shoes or bottles.
+condition_mask = conditions.isin(["shoe", "bottle"])
 
 conditions = conditions[condition_mask]
 
-run_labels = labels["chunks"][condition_mask]  # 12 runs total
+run_labels = run_labels[condition_mask]
 
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
+from nilearn.image import index_img
+
+fmri_niimgs = index_img(fmri_img, condition_mask)
 
 # %%
 # Tuning the ``screening_percentile`` parameter

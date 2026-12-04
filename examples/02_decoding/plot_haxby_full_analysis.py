@@ -45,18 +45,29 @@ from nilearn.datasets import fetch_haxby
 haxby_dataset = fetch_haxby()
 func_filename = haxby_dataset.func[0]
 
+# %%
+# Load the events structure
+# -------------------------
+
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
 conditions = labels["labels"]
 
+run_labels = labels["chunks"]
+
+# %%
+# Restrict to the conditions of interest
+# --------------------------------------
 task_mask = conditions != "rest"
 
 categories = conditions[task_mask].unique()
 
-run_labels = labels["chunks"][task_mask]
+run_labels = run_labels[task_mask]
 
 # %%
-# We index the volumes that do NOT correspond to a rest condition.
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
 task_data = index_img(func_filename, task_mask)

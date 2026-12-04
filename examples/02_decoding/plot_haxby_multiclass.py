@@ -25,24 +25,41 @@ from nilearn.datasets import fetch_haxby
 haxby_dataset = fetch_haxby()
 
 func_filename = haxby_dataset.func[0]
-mask_filename = haxby_dataset.mask
-
-print(f"Mask nifti images are located at: {mask_filename}")
 print(f"Functional nifti images are located at: {func_filename}")
 
+mask_filename = haxby_dataset.mask
+print(f"Mask nifti images are located at: {mask_filename}")
 
 # %%
-# We load the behavioral data that we will predict and
-# remove the ``"rest"`` condition, as it is of no interest to us.
+# Load the events structure
+# -------------------------
+
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
-non_rest = labels["labels"] != "rest"
-
-y = labels["labels"][non_rest]
+conditions = labels["labels"]
 
 run_labels = labels["chunks"]
-n_runs = len(np.unique(run_labels))
 
+# %%
+# Restrict to the conditions of interest
+# --------------------------------------
+# We remove the ``"rest"`` condition, as it is of no interest to us.
+
+non_rest = conditions != "rest"
+
+y = conditions[non_rest]
+
+run = run_labels[non_rest]
+
+n_runs = len(np.unique(run))
+
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
+from nilearn.image import index_img
+
+func_filename = index_img(func_filename, non_rest)
 
 # %%
 # We extract the data with a NiftiMasker.
@@ -61,11 +78,6 @@ nifti_masker = NiftiMasker(
     verbose=1,
 )
 X = nifti_masker.fit_transform(func_filename)
-
-# %%
-# Remove the ``"rest"`` condition
-X = X[non_rest]
-run = run_labels[non_rest]
 
 # %%
 # Build the decoders, using scikit-learn

@@ -36,6 +36,12 @@ from nilearn.datasets import fetch_haxby
 haxby_dataset = fetch_haxby()
 
 func_filename = haxby_dataset.func[0]
+
+# %%
+# Load the events structure
+# -------------------------
+
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
 conditions = labels["labels"]
@@ -45,15 +51,18 @@ run_labels = labels["chunks"]
 # %%
 # Restrict to faces and houses
 # ----------------------------
-from nilearn.image import index_img
-
 condition_mask = conditions.isin(["face", "house"])
-
-fmri_img = index_img(func_filename, condition_mask)
 
 y = conditions[condition_mask]
 
 run = run_labels[condition_mask]
+
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
+from nilearn.image import index_img
+
+fmri_img = index_img(func_filename, condition_mask)
 
 # %%
 # Surface :term:`BOLD` response

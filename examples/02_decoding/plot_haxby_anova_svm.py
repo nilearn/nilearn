@@ -36,10 +36,13 @@ import pandas as pd
 print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
-# %%
-# We restrict the analysis to faces and places.
 conditions = labels["labels"]
 
+run_labels = labels["chunks"]
+
+# %%
+# Restrict to the conditions of interest
+# --------------------------------------
 condition_mask = labels["labels"].isin(["face", "house"])
 
 conditions = conditions[condition_mask]

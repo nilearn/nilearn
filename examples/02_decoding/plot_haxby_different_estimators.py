@@ -20,43 +20,44 @@ from nilearn.plotting import plot_stat_map, show
 
 haxby_dataset = fetch_haxby()
 
-print(
-    "First subject functional nifti image (4D) is located "
-    f"at: {haxby_dataset.func[0]}"
-)
-
-# load labels
-import numpy as np
-import pandas as pd
-
-labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-conditions = labels["labels"]
-
-# identify resting state (baseline) labels in order to be able to remove them
-resting_state = conditions == "rest"
-
-# extract the indices of the images corresponding to some condition or task
-task_mask = np.logical_not(resting_state)
-
-# find names of remaining active labels
-categories = conditions[task_mask].unique()
-
-# extract tags indicating to which acquisition run a tag belongs
-run_labels = labels["chunks"][task_mask]
-
-
-# Load the fMRI data
-# For decoding, standardizing is often very important
 mask_filename = haxby_dataset.mask_vt[0]
+
 func_filename = haxby_dataset.func[0]
 
+print(
+    f"First subject functional nifti image (4D) is located at: {func_filename}"
+)
 
+# %%
+# Load the events structure
+# -------------------------
+import pandas as pd
+
+print(haxby_dataset.description.content.session_target)
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+
+conditions = labels["labels"]
+
+run_labels = labels["chunks"]
+
+# %%
+# Restrict to the conditions of interest
+# --------------------------------------
+# We identify the task labels and restrict the labels to those.
+task_mask = conditions != "rest"
+
+classification_target = conditions[task_mask]
+
+categories = classification_target.unique()
+
+run_labels = run_labels[task_mask]
+
+# %%
 # Because the data is in one single large 4D image, we need to use
 # index_img to do the split easily.
 from nilearn.image import index_img
 
 fmri_niimgs = index_img(func_filename, task_mask)
-classification_target = conditions[task_mask]
 
 # %%
 # Training the decoder
@@ -75,6 +76,7 @@ classifiers = [
 # classifiers
 import time
 
+import numpy as np
 from sklearn.model_selection import LeaveOneGroupOut
 
 from nilearn.decoding import Decoder

@@ -31,19 +31,21 @@ from nilearn.datasets import fetch_haxby
 
 haxby_dataset = fetch_haxby()
 
-# %%
-# Load the event structure
-# ------------------------
-# Load target information as string and give a numerical identifier to each
-labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-conditions = labels["labels"].to_numpy()
-
-# Record these as an array of runs
-run_labels = labels["chunks"].to_numpy()
-unique_runs = labels["chunks"].unique()
-
 # fMRI data: a unique file for all runs
 func_filename = haxby_dataset.func[0]
+
+# %%
+# Load the events structure
+# -------------------------
+
+print(haxby_dataset.description.content.session_target)
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+
+conditions = labels["labels"].to_numpy()
+
+run_labels = labels["chunks"].to_numpy()
+
+unique_runs = labels["chunks"].unique()
 
 # %%
 # Build a proper event structure for each run

@@ -25,13 +25,25 @@ from nilearn.datasets import fetch_haxby
 
 haxby_dataset = fetch_haxby()
 
+func_filename = haxby_dataset.func[0]
+
+mask = haxby_dataset.mask
+
 # %%
 # Load the events structure
+# -------------------------
 import pandas as pd
 
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
+conditions = labels["labels"]
+
+run_labels = labels["chunks"]
+
 # %%
+# Restrict to the conditions of interest
+# --------------------------------------
 # Restrict to face, house, and chair conditions
 conditions = labels["labels"]
 condition_mask = conditions.isin(["face", "house", "chair"])
@@ -43,14 +55,16 @@ condition_mask_test = (condition_mask) & (labels["chunks"] > 6)
 
 # %%
 # Apply this sample mask to X (fMRI data) and y (behavioral labels)
-# Because the data is in one single large 4D image, we need to use
-# index_img to do the split easily
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
-func_filename = haxby_dataset.func[0]
 X_train = index_img(func_filename, condition_mask_train)
+
 X_test = index_img(func_filename, condition_mask_test)
+
 y_train = conditions[condition_mask_train].to_numpy()
+
 y_test = conditions[condition_mask_test].to_numpy()
 
 
@@ -67,8 +81,6 @@ from nilearn.decoding import FREMClassifier
 
 # %%
 # Restrict analysis to within the brain mask
-mask = haxby_dataset.mask
-
 decoder = FREMClassifier(mask=mask, cv=10, n_jobs=2, verbose=1)
 
 # %%
