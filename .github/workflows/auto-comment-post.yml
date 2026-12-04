@@ -1,0 +1,98 @@
+---
+# Automatically comments on a newly open pull request to provide some guidelines, useful links and a checklist.
+#
+# Runs after the "Auto Comment trigger" workflow (auto-comment.yml)
+# that saves the number of the pull request in an artifact.
+#
+# The content of that artifact comes from a pull request
+# and is treated as untrusted: it is validated before being used.
+#
+# The checklist is only editable by maintainers at the moment.
+#
+# .. seealso::
+#
+#   https://securitylab.github.com/research/github-actions-preventing-pwn-requests/
+#
+###
+name: Auto Comment
+on:  # zizmor: ignore[dangerous-triggers]
+    workflow_run:
+        workflows: [Auto Comment trigger]
+        types:
+        -   completed
+
+permissions: {}
+
+jobs:
+    comment:
+        permissions:
+            actions: read
+            pull-requests: write
+        runs-on: ubuntu-latest
+        if: >
+            github.event.workflow_run.conclusion == 'success' &&
+            github.event.workflow_run.event == 'pull_request' &&
+            github.repository == 'nilearn/nilearn'
+        steps:
+        -   name: Download pull request number
+            uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+            with:
+                name: pr-number
+                path: pr/
+                run-id: ${{ github.event.workflow_run.id }}
+                github-token: ${{ secrets.GITHUB_TOKEN }}
+
+        -   name: Get pull request number and author
+            id: pr
+            run: |
+                PR_NUMBER=$(head -c 20 pr/number | tr -d '[:space:]')
+                if ! [[ "${PR_NUMBER}" =~ ^[0-9]+$ ]]; then
+                    echo "Invalid pull request number: '${PR_NUMBER}'"
+                    exit 1
+                fi
+                # Get the author from the API rather than from the artifact.
+                AUTHOR=$(gh pr view "${PR_NUMBER}" --repo "${GITHUB_REPOSITORY}" --json author --jq .author.login)
+                echo "number=${PR_NUMBER}" >> "${GITHUB_OUTPUT}"
+                echo "author=${AUTHOR}" >> "${GITHUB_OUTPUT}"
+            env:
+                GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+        -   name: Auto comment pull request
+            uses: peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9 # v5.0.0
+            with:
+                issue-number: ${{ steps.pr.outputs.number }}
+                body: |
+                    👋 @${{ steps.pr.outputs.author }} Thanks for creating a PR!
+
+                    Until this PR is ready for review, you can include the [WIP] tag
+                    in its title, or leave it as a github draft.
+
+                    Please make sure it is compliant
+                    with our [contributing guidelines](https://nilearn.github.io/stable/development.html#contribution-guidelines).
+                    In particular, be sure it checks the boxes listed below.
+
+                    - [ ] PR has an interpretable title.
+
+                    - [ ] PR links to Github issue with mention `Closes #XXXX`
+                    (see our documentation on [PR structure](https://nilearn.github.io/stable/development.html#pr-structure))
+
+                    - [ ] Code is PEP8-compliant
+                    (see our documentation on [coding style](https://nilearn.github.io/stable/development.html#coding-style))
+
+                    - [ ] Changelog or what's new entry in `doc/changes/latest.rst`
+                    (see our documentation on [PR structure](https://nilearn.github.io/stable/development.html#pr-structure))
+
+                    For new features:
+
+                    - [ ] There is at least one unit test per new function / class
+                    (see our documentation on [testing](https://nilearn.github.io/stable/development.html#tests))
+
+                    - [ ] The new feature is demoed in at least one relevant example.
+
+                    For bug fixes:
+
+                    - [ ] There is at least one test that would fail
+                    under the original bug conditions.
+
+                    We will review it as quick as possible, feel free to ping us with
+                    questions if needed.
