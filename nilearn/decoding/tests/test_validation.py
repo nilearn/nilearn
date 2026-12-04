@@ -73,7 +73,7 @@ def _make_decoder(cls, mask):
 
 
 @pytest.mark.parametrize(
-    ("cls", "kwargs", "is_classification"),
+    ("cls", "kwargs"),
     [
         (
             Decoder,
@@ -83,10 +83,8 @@ def _make_decoder(cls, mask):
                 "param_grid": {"C": [1.0]},
                 "cv": 2,
                 "screening_percentile": None,
-                "standardize": "zscore_sample",
                 "estimator_args": {"random_state": 0},
             },
-            True,
         ),
         (
             DecoderRegressor,
@@ -96,9 +94,7 @@ def _make_decoder(cls, mask):
                 "param_grid": {"C": [1.0]},
                 "cv": 2,
                 "screening_percentile": None,
-                "standardize": "zscore_sample",
             },
-            False,
         ),
         (
             FREMClassifier,
@@ -108,11 +104,9 @@ def _make_decoder(cls, mask):
                 "param_grid": {"C": [1.0]},
                 "cv": 2,
                 "screening_percentile": None,
-                "standardize": "zscore_sample",
                 "estimator_args": {"random_state": 0},
                 "clustering_percentile": 100,
             },
-            True,
         ),
         (
             FREMRegressor,
@@ -122,19 +116,20 @@ def _make_decoder(cls, mask):
                 "param_grid": {"C": [1.0]},
                 "cv": 2,
                 "screening_percentile": None,
-                "standardize": "zscore_sample",
                 "clustering_percentile": 100,
             },
-            False,
         ),
     ],
 )
-def test_cross_val_decoder_score(
-    image_data, cls, kwargs, is_classification, rng
-):
+def test_cross_val_decoder_score(image_data, cls, kwargs, rng):
     """All decoder classes return held-out scores for real image inputs."""
     img, mask, y = image_data
     decoder = cls(mask=mask, **kwargs)
+
+    is_classification = (
+        decoder.__sklearn_tags__().estimator_type == "classifier"
+    )
+
     y = y if is_classification else rng.normal(size=y.shape)
 
     scores = cross_val_decoder_score(
