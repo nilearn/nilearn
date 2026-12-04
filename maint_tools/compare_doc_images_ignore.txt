@@ -19,10 +19,12 @@ sphx_glr_plot_ica_neurovault_*.png
 # REASON: image is output of an ICA, so results may look different between runs
 sphx_glr_plot_nifti_simple_002.png
 
-# --------------- Changes to ignore since last version ---------------
+# --------------- Changes to ignore since 0.14.1 ---------------
+# change order of figures
+sphx_glr_plot_multi_subject_connectome_*.png
+
 # REASON: stimuli are now displayed in alphabetical order
 sphx_glr_plot_haxby_stimuli_*.png
-
 
 # REASON: change (probably) due black background of figure
 sphx_glr_plot_3d_and_4d_niimg_011.png
@@ -33,7 +35,23 @@ sphx_glr_plot_compare_decomposition_037.png
 sphx_glr_plot_compare_decomposition_039.png
 sphx_glr_plot_compare_decomposition_040.png
 sphx_glr_plot_templateflow_002.png
-
+sphx_glr_plot_atlas_002.png
+sphx_glr_plot_atlas_004.png
+sphx_glr_plot_seed_to_voxel_correlation_003.png
 
 # REASON: change of figure layout
 sphx_glr_plot_sphere_based_connectome_001.png
+
+# REASON: new figures added
+sphx_glr_plot_first_level_details*.png
+
+# REASON: change CV
+sphx_glr_plot_haxby_multiclass_001.png
+sphx_glr_plot_haxby_multiclass_003.png
+
+# REASON: threshold change
+sphx_glr_plot_inverse_covariance_connectome_002.png
+
+# REASON: change cut coords
+sphx_glr_plot_data_driven_parcellations_004.png
+sphx_glr_plot_data_driven_parcellations_005.png
