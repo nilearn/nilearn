@@ -24,7 +24,10 @@ from nilearn.image import (
     resample_img,
 )
 from nilearn.image.image import check_same_fov
-from nilearn.maskers._mixin import _MaskerReportDefaults
+from nilearn.maskers._mixin import (
+    _MapsMaskerMixin,
+    _MaskerReportDefaults,
+)
 from nilearn.maskers._utils import compute_middle_image
 from nilearn.maskers.base_masker import (
     BaseMasker,
@@ -71,7 +74,9 @@ class _ExtractionFunctor:
 
 
 @fill_doc
-class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
+class NiftiMapsMasker(
+    _MapsMaskerMixin, ClassNamePrefixFeaturesOutMixin, BaseMasker
+):
     """Class for extracting data from Niimg-like objects \
        using maps of potentially overlapping brain regions.
 
@@ -380,25 +385,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         self.maps_img_ = deepcopy(maps_img)
         self.maps_img_ = check_niimg(self.maps_img_, atleast_4d=True)
 
-        if self.label_maps is not None:
-            if any(not isinstance(x, str) for x in self.label_maps):
-                types = {x.__class__.__name__ for x in self.label_maps}
-                raise TypeError(
-                    "'label_maps' must be an iterable of str. "
-                    f"Got an iterable of {types}"
-                )
-            if len(self.label_maps) != self.maps_img_.shape[3]:
-                raise ValueError(
-                    "'label_maps' must be of same length "
-                    "as the maps img. "
-                    "'maps_img' contains "
-                    f"{self.maps_img_.shape[3]} maps "
-                    "and 'label_maps' contains "
-                    f"{len(self.label_maps)} values."
-                )
-            self.label_maps_ = self.label_maps
-        else:
-            self.label_maps_ = [str(x) for x in range(self.maps_img_.shape[3])]
+        self._check_label_maps(self.maps_img_.shape[3])
 
         self.maps_img_ = clean_img(
             self.maps_img_,
@@ -512,17 +499,6 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
 
     def __sklearn_is_fitted__(self) -> bool:
         return hasattr(self, "maps_img_") and hasattr(self, "n_elements_")
-
-    def get_feature_names_out(self, input_features=None):
-        """Get output feature names for transformation.
-
-        Parameters
-        ----------
-        input_features : default=None
-            Only for sklearn API compatibility.
-        """
-        del input_features
-        return np.asarray(self.label_maps_, dtype=object)
 
     @fill_doc
     def fit_transform(
