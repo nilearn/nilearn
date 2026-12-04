@@ -561,49 +561,86 @@ def test_maps_emptied_by_resampling_are_dropped(affine_eye, with_mask):
     check_signal_and_inverse_transform(masker, signals, expected_length=10)
 
 
-@pytest.mark.parametrize("with_mask", [False, True])
-def test_masking_inverse_transform(n_regions, length, affine_eye, with_mask):
-    """Check for regression for https://github.com/nilearn/nilearn/issues/6658.
-
-    Checks consistency of behavior for inverse transform whether doing:
-    - using different 'methods'
-        - fit_transform
-        - fit then transform passing the same data to both
-        - only passing data at transform time
-    - with and without a mask that will drop some maps
-    """
+def _generate_img_maps_mask(affine, length, n_regions):
     # Generate data
     shape1 = (7, 8, 9, length)
-    fmri_img, _ = generate_random_img(shape1, affine=affine_eye * 2)
+    fmri_img, _ = generate_random_img(shape1, affine=affine * 2)
 
     # Generate mask that will mask some maps
     # at fit time and some more at transform time
     # when maps and mask are resampled to the data
     shape2 = (8, 9, 10, 1)
-    _, mask_img = generate_random_img(shape2, affine=affine_eye * 3)
+    _, mask_img = generate_random_img(shape2, affine=affine * 3)
 
     # Generate label image
     shape3 = (16, 18, 20)
-    maps_img, _ = generate_maps(shape3, n_regions, affine=affine_eye * 3)
+    maps_img, _ = generate_maps(shape3, n_regions, affine=affine * 3)
 
+    return maps_img, mask_img, fmri_img
+
+
+@pytest.mark.parametrize("with_mask", [False, True])
+def test_masking_inverse_transform(n_regions, length, affine_eye, with_mask):
+    """Check for regression for https://github.com/nilearn/nilearn/issues/6658.
+
+    Checks behavior for inverse transform when using different fit_transform
+    with and without a mask that will drop some maps.
+    """
+    maps_img, mask_img, fmri_img = _generate_img_maps_mask(
+        affine_eye, length, n_regions
+    )
     masker = NiftiMapsMasker(
         maps_img, mask_img=mask_img if with_mask else None
     )
 
-    # fit_transform
-    masker = clone(masker)
     with pytest.warns(UserWarning, match="After resampling the maps image"):
         signals = masker.fit_transform(fmri_img)
+
     check_signal_and_inverse_transform(masker, signals)
 
-    # same data at fit and transform time
-    masker = clone(masker)
+
+@pytest.mark.parametrize("with_mask", [False, True])
+def test_masking_inverse_fit_then_transform(
+    n_regions, length, affine_eye, with_mask
+):
+    """Check for regression for https://github.com/nilearn/nilearn/issues/6658.
+
+    Checks behavior for inverse transform after
+    fit then transform passing the same data to both
+    with and without a mask that will drop some maps.
+    """
+    maps_img, mask_img, fmri_img = _generate_img_maps_mask(
+        affine_eye, length, n_regions
+    )
+    masker = NiftiMapsMasker(
+        maps_img, mask_img=mask_img if with_mask else None
+    )
+
     with pytest.warns(UserWarning, match="After resampling the maps image"):
         masker = masker.fit(fmri_img)
+
     n_elements_post_fit = masker.n_elements_
     signals = masker.transform(fmri_img)
+
     assert masker.n_elements_ == n_elements_post_fit
     check_signal_and_inverse_transform(masker, signals)
+
+
+@pytest.mark.parametrize("with_mask", [False, True])
+def test_masking_inverse_data_only_at_transform(
+    n_regions, length, affine_eye, with_mask
+):
+    """Check for regression for https://github.com/nilearn/nilearn/issues/6658.
+
+    Checks for inverse transform when only passing data at transform time
+    with and without a mask that will drop some maps.
+    """
+    maps_img, mask_img, fmri_img = _generate_img_maps_mask(
+        affine_eye, length, n_regions
+    )
+    masker = NiftiMapsMasker(
+        maps_img, mask_img=mask_img if with_mask else None
+    )
 
     # resampling to data at transform time
     masker = clone(masker)

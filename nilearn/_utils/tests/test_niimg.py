@@ -477,16 +477,15 @@ def test_trim_maps_all_regions(shape_3d_default):
     mask_data = np.zeros(shape_3d_default, dtype=np.int8)
     mask_data[1:-1, 1:-1, 1:-1] = 1
 
+    maps_i_correct = maps_data.copy()
+    maps_i_correct[np.logical_not(mask_data), :] = 0
+
     maps_i, maps_i_mask, maps_i_indices = trim_maps(maps_data, mask_data)
 
     assert maps_i.flags["F_CONTIGUOUS"]
     assert len(maps_i_indices) == maps_i.shape[-1]
     assert maps_i.shape == maps_data.shape
-
-    maps_i_correct = maps_data.copy()
-    maps_i_correct[np.logical_not(mask_data), :] = 0
     assert_almost_equal(maps_i_correct, maps_i)
-
     assert_equal(mask_data, maps_i_mask)
     assert_equal(np.asarray(list(range(8))), maps_i_indices)
 
@@ -509,14 +508,14 @@ def test_trim_maps_half_regions(shape_3d_default):
     mask_data = np.zeros(shape_3d_default, dtype=np.int8)
     mask_data[1:2, 1:-1, 1:-1] = 1
 
+    maps_i_correct = maps_data[..., :4].copy()
+    maps_i_correct[np.logical_not(mask_data), :] = 0
+
     maps_i, maps_i_mask, maps_i_indices = trim_maps(maps_data, mask_data)
 
     assert maps_i.flags["F_CONTIGUOUS"]
     assert len(maps_i_indices) == maps_i.shape[-1]
     assert maps_i.shape == ((*maps_data.shape[:3], 4))
-
-    maps_i_correct = maps_data[..., :4].copy()
-    maps_i_correct[np.logical_not(mask_data), :] = 0
     assert_almost_equal(maps_i_correct, maps_i)
 
     mask_data[1, 1, 1] = 0  # for test to succeed
