@@ -1,6 +1,6 @@
 """
-Using non-human glass brains
-============================
+Using non-human or non-adult glass brains
+=========================================
 
 Show how to use non human glass brain.
 
@@ -10,6 +10,10 @@ Here we start from brain contours drawn as SVG files
 (for example with `Inkscape <https://inkscape.org/>`_),
 convert them to the JSON format,
 and use them to plot the Waxholm Space atlas of the Sprague Dawley rat brain.
+
+The same approach works for human templates
+whose shape differs from the adult MNI template:
+we then do the same with a pediatric template.
 """
 
 # %%
@@ -40,6 +44,7 @@ from fit_glass_brain_transform import fit_transforms, write_transforms
 from svg_to_json_converter import svg_to_json
 
 svg_folder = example_folder / "glass_brain_files"
+rat_svg_folder = svg_folder / "rat"
 
 # %%
 # The glass brain needs a view for each of the 3 directions
@@ -77,7 +82,7 @@ json_folder = tempfile.TemporaryDirectory()
 
 for view, svg_file in svg_files.items():
     svg_to_json(
-        svg_folder / svg_file,
+        rat_svg_folder / svg_file,
         Path(json_folder.name) / f"brain_schematics_{view}.json",
     )
 
@@ -110,6 +115,66 @@ plot_glass_brain(
     threshold=5000,
     black_bg=True,
     title="Waxholm Space atlas of the Sprague Dawley rat brain",
+    alpha=1,
+)
+
+ni.plotting.GLASS_BRAIN_ASSETS = default_glass_brain_assets
+json_folder.cleanup()
+
+# %%
+# Glass brain for a pediatric template
+# ------------------------------------
+# The brain of young children is smaller and rounder
+# than the adult brain of the MNI template.
+# Here we use the MNI pediatric template
+# for children from 4.5 to 8.5 years old (cohort 2 of ``MNIPediatricAsym``).
+template = "MNIPediatricAsym"
+
+pediatric_t1w = tflow.get(template, cohort=2, resolution=2, suffix="T1w")
+pediatric_mask = tflow.get(
+    template, cohort=2, resolution=2, desc="brain", suffix="mask"
+)
+
+pediatric_brain_img = math_img(
+    "img * mask",
+    img=str(pediatric_t1w),
+    mask=str(pediatric_mask),
+)
+
+# %%
+# The SVG files of the pediatric glass brain show
+# the outline of the brain (in black)
+# and of the ventricles (in grey)
+# seen from each direction.
+pediatric_svg_folder = svg_folder / "pediatric"
+
+json_folder = tempfile.TemporaryDirectory()
+
+for view, svg_file in svg_files.items():
+    svg_to_json(
+        pediatric_svg_folder / svg_file,
+        Path(json_folder.name) / f"brain_schematics_{view}.json",
+    )
+
+# %%
+# The human brain is much larger than the rat brain:
+# we compute the overlap on a coarser grid
+# (matching the 2 mm resolution of the brain mask)
+# to keep the fit fast.
+transforms = fit_transforms(
+    json_folder.name, pediatric_mask, verbose=True, step=2
+)
+write_transforms(json_folder.name, transforms)
+
+# %%
+# Plot the pediatric template on its glass brain.
+ni.plotting.GLASS_BRAIN_ASSETS = Path(json_folder.name)
+
+plot_glass_brain(
+    pediatric_brain_img,
+    threshold=50,
+    black_bg=True,
+    title="MNI pediatric template (4.5 to 8.5 years old)",
     alpha=1,
 )
 

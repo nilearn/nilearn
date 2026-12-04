@@ -37,6 +37,7 @@ if TEST_ON_RAT_TEMPLATE:
         / "examples"
         / "07_advanced"
         / "glass_brain_files"
+        / "rat"
     )
 
     ANAT_TO_DISPLAY = Path(fetched_files)

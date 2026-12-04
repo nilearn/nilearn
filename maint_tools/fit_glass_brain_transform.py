@@ -95,7 +95,7 @@ def _sample_outline(json_file: Path, n_samples: int = N_SAMPLES) -> np.ndarray:
     return np.vstack(points)
 
 
-def _fit_view(outline, mask_xyz, axes):
+def _fit_view(outline, mask_xyz, axes, step=STEP):
     """Fit scale and translation of an outline on a brain silhouette.
 
     Returns
@@ -104,9 +104,9 @@ def _fit_view(outline, mask_xyz, axes):
     matplotlib.transforms.Affine2D.from_values, and the best overlap.
     """
     silhouette_pts = np.unique(
-        np.round(mask_xyz[:, axes] / STEP).astype(int), axis=0
+        np.round(mask_xyz[:, axes] / step).astype(int), axis=0
     )
-    pad = int(4 / STEP)
+    pad = int(4 / step)
     origin = silhouette_pts.min(0) - pad
     shape = silhouette_pts.max(0) - origin + pad + 1
     silhouette = np.zeros(shape, dtype=bool)
@@ -114,8 +114,8 @@ def _fit_view(outline, mask_xyz, axes):
     silhouette = silhouette.ravel()
 
     grid_h, grid_v = np.meshgrid(
-        (np.arange(shape[0]) + origin[0]) * STEP,
-        (np.arange(shape[1]) + origin[1]) * STEP,
+        (np.arange(shape[0]) + origin[0]) * step,
+        (np.arange(shape[1]) + origin[1]) * step,
         indexing="ij",
     )
     grid = np.c_[grid_h.ravel(), grid_v.ravel()]
@@ -128,7 +128,7 @@ def _fit_view(outline, mask_xyz, axes):
         )
 
     # initialize by matching the bounding boxes
-    lower, upper = silhouette_pts.min(0) * STEP, silhouette_pts.max(0) * STEP
+    lower, upper = silhouette_pts.min(0) * step, silhouette_pts.max(0) * step
     scale = (upper - lower) / (outline.max(0) - outline.min(0))
     translation = lower - outline.min(0) * scale
     result = minimize(
@@ -142,7 +142,12 @@ def _fit_view(outline, mask_xyz, axes):
     return transform, -float(result.fun)
 
 
-def fit_transforms(json_folder: str | Path, brain_mask, verbose: bool = False):
+def fit_transforms(
+    json_folder: str | Path,
+    brain_mask,
+    verbose: bool = False,
+    step: float = STEP,
+):
     """Fit the transform of each view of a set of glass brain schematics.
 
     Parameters
@@ -157,6 +162,12 @@ def fit_transforms(json_folder: str | Path, brain_mask, verbose: bool = False):
     verbose : :obj:`bool`, default=False
         If ``True``, report the overlap obtained for each view.
 
+    step : :obj:`float`, default=0.1
+        Resolution (in template units) of the grid
+        used to compute the overlap.
+        Use larger values for larger brains (for example 1 for human brains)
+        to keep the fit fast.
+
     Returns
     -------
     transforms : :obj:`dict` of :obj:`list`
@@ -170,7 +181,9 @@ def fit_transforms(json_folder: str | Path, brain_mask, verbose: bool = False):
         outline = _sample_outline(
             Path(json_folder) / f"brain_schematics_{view}.json"
         )
-        transforms[view], overlap = _fit_view(outline, mask_xyz, list(axes))
+        transforms[view], overlap = _fit_view(
+            outline, mask_xyz, list(axes), step=step
+        )
         if verbose:
             print(f"{view}: {transforms[view]} (overlap: {overlap:.3f})")
 
@@ -219,6 +232,12 @@ def main():
         "--resolution", type=int, default=2, help="TemplateFlow resolution."
     )
     parser.add_argument(
+        "--step",
+        type=float,
+        default=STEP,
+        help="Resolution of the grid used to compute the overlap.",
+    )
+    parser.add_argument(
         "--write",
         action="store_true",
         help="Store the transforms in the metadata of the JSON files.",
@@ -232,7 +251,9 @@ def main():
         suffix="mask",
         atlas=None,
     )
-    transforms = fit_transforms(args.assets, brain_mask, verbose=True)
+    transforms = fit_transforms(
+        args.assets, brain_mask, verbose=True, step=args.step
+    )
 
     if args.write:
         write_transforms(args.assets, transforms)
