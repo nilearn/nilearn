@@ -4,9 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from nibabel import Nifti1Image, load
-from numpy.testing import (
-    assert_array_equal,
-)
+from numpy.testing import assert_array_equal
 from scipy import stats
 
 from nilearn._utils.data_gen import (
@@ -186,6 +184,35 @@ def test_permutation_computation(n_subjects):
     assert get_data(neg_log_pvals_img).shape == SHAPE[:3]
 
 
+def test_permutation_computation_with_exchangeability_blocks():
+    """Second-level inference forwards blocks for repeated observations."""
+    func_img, mask = fake_fmri_data()
+    n_subjects = 3
+    n_conditions = 2
+    blocks = np.repeat(np.arange(n_subjects), n_conditions)
+    design_matrix = pd.DataFrame(
+        {
+            "condition": np.tile([0, 1], n_subjects),
+            "subject_1": np.repeat([1, 0, 0], n_conditions),
+            "subject_2": np.repeat([0, 1, 0], n_conditions),
+            "subject_3": np.repeat([0, 0, 1], n_conditions),
+        }
+    )
+
+    out = non_parametric_inference(
+        [func_img] * blocks.size,
+        design_matrix=design_matrix,
+        second_level_contrast="condition",
+        model_intercept=False,
+        mask=mask,
+        n_perm=N_PERM,
+        random_state=0,
+        exchangeability_blocks=blocks,
+    )
+
+    assert get_data(out).shape == SHAPE[:3]
+
+
 def test_tfce(n_subjects):
     """Test non-parametric inference with TFCE inference."""
     shapes = [SHAPE] * n_subjects
@@ -234,6 +261,7 @@ def test_cluster_level(n_subjects):
     assert get_data(out["logp_max_t"]).shape == SHAPE[:3]
 
 
+@pytest.mark.ai_generated
 def test_cluster_level_with_covariates(shape_3d_default, rng):
     """Test non-parametric inference with cluster-level inference in \
     the context of covariates.
@@ -264,6 +292,10 @@ def test_cluster_level_with_covariates(shape_3d_default, rng):
         second_level_contrast="intercept",
         n_perm=int(1 / unc_pval),
         threshold=unc_pval,
+        # with so few permutations, whether single voxel clusters
+        # survive correction depends on the permutations:
+        # fix the random state to avoid flaky tests
+        random_state=0,
     )
 
     # Calculate uncorrected cluster sizes
