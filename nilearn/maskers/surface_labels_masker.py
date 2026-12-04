@@ -27,6 +27,7 @@ from nilearn.maskers._mixin import (
 from nilearn.maskers.base_masker import _BaseSurfaceMasker, mask_logger
 from nilearn.nilearn_typing import (
     ColormapLike,
+    DataFrameLike,
     Detrend,
     DType,
     HighPass,
@@ -395,7 +396,10 @@ class SurfaceLabelsMasker(_LabelMaskerMixin, _BaseSurfaceMasker):
     def transform_single_imgs(
         self,
         imgs,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
     ):
         """Extract signals from surface object.

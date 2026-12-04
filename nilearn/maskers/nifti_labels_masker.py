@@ -39,6 +39,7 @@ from nilearn.maskers.base_masker import (
 from nilearn.masking import load_mask_img
 from nilearn.nilearn_typing import (
     ColormapLike,
+    DataFrameLike,
     Detrend,
     DType,
     HighPass,
@@ -624,7 +625,10 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
         self,
         imgs,
         y: None = None,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
     ) -> Signals:
         """Prepare and perform signal extraction from regions.
@@ -660,7 +664,10 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
     def transform_single_imgs(
         self,
         imgs,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
     ):
         """Extract signals from a single 4D niimg.

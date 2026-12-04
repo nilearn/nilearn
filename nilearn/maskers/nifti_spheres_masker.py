@@ -40,6 +40,7 @@ from nilearn.maskers.base_masker import (
 )
 from nilearn.masking import apply_mask_fmri, load_mask_img, unmask
 from nilearn.nilearn_typing import (
+    DataFrameLike,
     Detrend,
     DType,
     HighPass,
@@ -611,7 +612,10 @@ class NiftiSpheresMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         self,
         imgs,
         y: None = None,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
     ) -> Signals:
         """Prepare and perform signal extraction.
@@ -646,7 +650,10 @@ class NiftiSpheresMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
     def transform_single_imgs(
         self,
         imgs,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
     ):
         """Extract signals from a single 4D niimg.
