@@ -501,41 +501,39 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
     def _check_subjects(self, X, reset=True):
         """Check the subjects and return them as a list of 2D arrays.
 
-        The subjects are checked one by one in a single pass.
-        Sklearn data validation runs only after the shape checks pass,
-        so a failed check leaves no fitted state behind.
+        The subjects are checked as a group: types, dimensions,
+        then feature counts. Sklearn data validation runs only
+        after the shape checks pass, so a failed check leaves no
+        fitted state behind.
         """
-        if isinstance(X, np.ndarray) and X.ndim == 2:
-            X = [X]
         if not hasattr(X, "__iter__"):
             raise TypeError(
                 "Input must be an iterable of numpy arrays. "
                 f"Got {X.__class__.__name__}"
             )
+        if isinstance(X, np.ndarray) and X.ndim == 2:
+            X = [X]
         subjects = list(X)
-        if not subjects:
+        subjects_types = [type(s) for s in subjects]
+        if set(subjects_types) != {np.ndarray}:
             raise ValueError(
-                "Each subject must be 2D numpy.ndarray.\n You provided []"
+                "Each subject must be 2D numpy.ndarray.\n "
+                f"You provided {subjects_types}"
             )
-        n_features = None
-        for x in subjects:
-            if not isinstance(x, np.ndarray) or x.ndim != 2:
-                dim_info = (
-                    f" of dimension {x.ndim}."
-                    if isinstance(x, np.ndarray)
-                    else "."
-                )
-                raise ValueError(
-                    "Each subject must be 2D numpy.ndarray.\n "
-                    f"You provided {type(x)}{dim_info}"
-                )
-            if n_features is None:
-                n_features = x.shape[1]
-            elif x.shape[1] != n_features:
-                raise ValueError(
-                    "All subjects must have the same number of features.\n"
-                    f"You provided {n_features} and {x.shape[1]} features."
-                )
+
+        subjects_dims = [s.ndim for s in subjects]
+        if set(subjects_dims) != {2}:
+            raise ValueError(
+                "Each subject must be 2D numpy.ndarray.\n "
+                f"You provided arrays of dimensions {subjects_dims}"
+            )
+
+        features_dims = [s.shape[1] for s in subjects]
+        if len(set(features_dims)) > 1:
+            raise ValueError(
+                "All subjects must have the same number of features.\n"
+                f"You provided: {features_dims}"
+            )
 
         for x in subjects:
             validate_data(self, x, reset=reset, accept_sparse=False)
