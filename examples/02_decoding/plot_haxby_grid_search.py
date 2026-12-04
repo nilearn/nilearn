@@ -24,6 +24,10 @@ using the nested cross-validation method, where the inner CV loop is used to
 tune hyperparameters and the outer CV loop is used to evaluate model
 performance. See :sklearn:`modules/cross_validation.html`
 for an excellent explanation of how cross-validation works.
+
+.. admonition:: dataset
+
+   This example uses the :ref:`Haxby dataset <haxby_dataset>`.
 """
 
 import warnings
@@ -94,13 +98,7 @@ def fit_decoder(X, y, screening_percentile, verbose=0):
         screening_percentile=screening_percentile,
         verbose=verbose,
     )
-    with warnings.catch_warnings():
-        warnings.filterwarnings(
-            action="ignore",
-            category=UserWarning,
-            message=r"\[NiftiMasker\.fit\] Generation of a mask has been requested",  # noqa: E501
-        )
-        decoder.fit(X, y)
+    decoder.fit(X, y)
     return decoder
 
 

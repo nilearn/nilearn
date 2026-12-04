@@ -7,28 +7,80 @@ in the neighborhood of each location of a domain.
 import time
 import warnings
 from copy import deepcopy
-from typing import Any
+from typing import Any, Self
 
 import numpy as np
 from joblib import Parallel, cpu_count, delayed
-from sklearn.base import TransformerMixin
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.model_selection import KFold, cross_val_score
-from sklearn.utils import check_array
+from sklearn.utils import ClassifierTags, RegressorTags, check_array
 from sklearn.utils.estimator_checks import check_is_fitted
+from sklearn.utils.validation import has_fit_parameter
 
 from nilearn._base import NilearnBaseEstimator
 from nilearn._utils import logger
 from nilearn._utils.docs import fill_doc
 from nilearn._utils.logger import readable_time
 from nilearn._utils.param_validation import check_params
-from nilearn._utils.versions import SKLEARN_LT_1_6
 from nilearn.decoding._utils import SUPPORTED_ESTIMATORS, validate_estimator
 from nilearn.image import check_niimg_3d, check_niimg_4d, new_img_like
 from nilearn.image.resampling import coord_transform
 from nilearn.maskers.nifti_spheres_masker import apply_mask_and_get_affinity
 from nilearn.masking import load_mask_img
-from nilearn.typing import SupportedClassifiers, SupportedRegressors
+from nilearn.nilearn_typing import SupportedClassifiers, SupportedRegressors
+from nilearn.utils.tags import InputTags
+
+
+def _check_searchlight_estimator(estimator, *, scoring, y):
+    """Validate estimator for nilearn.decoding.SearchLight."""
+    uses_cv = getattr(estimator, "nilearn_searchlight_uses_cv", True)
+
+    # Must be an instance, not a class
+    if isinstance(estimator, type):
+        raise TypeError(
+            "SearchLight estimator must be an *instance*, "
+            f"got class {estimator.__name__}."
+        )
+
+    # Must look like a sklearn estimator
+    if not isinstance(estimator, BaseEstimator):
+        raise TypeError(
+            "estimator must derive from sklearn.base.BaseEstimator."
+        )
+
+    # If y is None, current implementation uses decision_function
+    if y is None and not hasattr(estimator, "decision_function"):
+        raise TypeError(
+            "When y=None, SearchLight expects the estimator to implement "
+            "'decision_function(X)'."
+        )
+
+    # If scoring is None, sklearn falls back to estimator.score
+    if scoring is None and not hasattr(estimator, "score"):
+        raise TypeError(
+            "SearchLight with scoring=None requires the estimator to "
+            "implement 'score(X, y)'."
+        )
+
+    # If not uses_cv, we call score(X, y) directly in the searchlight loop,
+    # so it must be implemented
+    if not uses_cv and not hasattr(estimator, "score"):
+        raise TypeError(
+            "SearchLight estimator must implement 'score(X, y)' method when "
+            "nilearn_searchlight_uses_cv is False."
+        )
+
+    # If not uses_cv, we call fit(X, y, groups=groups) in the searchlight loop,
+    # so it must accept a groups parameter, even if unused
+    if not uses_cv and not has_fit_parameter(estimator, "groups"):
+        raise TypeError(
+            "SearchLight estimator with nilearn_searchlight_uses_cv=False "
+            "must accept a 'groups' parameter in fit, because SearchLight "
+            "calls fit(X, y, groups=groups) in this case. Even if the "
+            "estimator does not use it, it must be accepted for "
+            "compatibility."
+        )
 
 
 @fill_doc
@@ -79,7 +131,7 @@ def search_light(
     Returns
     -------
     scores : array-like of shape (number of rows in A)
-        search_light scores
+        Searchlight scores.
     """
     check_params(locals())
 
@@ -114,7 +166,6 @@ class GroupIterator:
     n_features : :obj:`int`
         Total number of features
     %(n_jobs)s
-
     """
 
     def __init__(self, n_features, n_jobs=1):
@@ -159,7 +210,7 @@ def _group_iter_search_light(
         Target variable to predict. If `y` is provided, it must be
          an array-like object
         with the same length as the number of samples in `X`.
-        When `y` is `None`, a dummy
+        When `y` is ``None``, a dummy
         target is generated internally with half the samples
         labeled as `0` and the other
         half labeled as `1`. This is useful during transformations
@@ -168,7 +219,7 @@ def _group_iter_search_light(
     groups : array-like
         group label for each sample for cross validation.
 
-    scoring : string or callable
+    scoring : :obj:`str` or callable
         Scoring strategy to use. See the scikit-learn documentation.
         If callable, takes as arguments the fitted estimator, the
         test data (X_test) and the test target (y_test) if y is
@@ -187,7 +238,7 @@ def _group_iter_search_light(
     Returns
     -------
     par_scores : numpy.ndarray
-        score for each voxel. dtype: float64.
+        Score for each voxel. dtype: float64.
     """
     par_scores = np.zeros(len(list_rows))
     t0 = time.time()
@@ -207,11 +258,22 @@ def _group_iter_search_light(
                 )  # Ensure the size matches X
                 par_scores[i] = np.mean(estimator.decision_function(X[:, row]))
             else:
-                par_scores[i] = np.mean(
-                    cross_val_score(
-                        estimator, X[:, row], y, cv=cv, n_jobs=1, **kwargs
-                    )
+                use_cv = getattr(
+                    estimator, "nilearn_searchlight_uses_cv", True
                 )
+
+                if not use_cv:
+                    estimator.fit(X[:, row], y, groups=groups)
+                    # either estimator.score(...) OR estimator.score_ attribute
+                    par_scores[i] = estimator.score(
+                        X[:, row], y, groups=groups
+                    )
+                else:
+                    par_scores[i] = np.mean(
+                        cross_val_score(
+                            estimator, X[:, row], y, cv=cv, n_jobs=1, **kwargs
+                        )
+                    )
 
         if verbose > 0:
             # One can't print less than each 10 iterations
@@ -306,15 +368,15 @@ class SearchLight(TransformerMixin, NilearnBaseEstimator):
 
     process_mask_ : numpy.ndarray
         Boolean mask array representing the voxels included in the
-         searchlight computation.
+        searchlight computation.
 
-         .. nilearn_versionadded:: 0.11.0
+        .. nilearn_versionadded:: 0.11.0
 
     scores_ : numpy.ndarray
         3D array containing searchlight scores for each voxel, aligned
-         with the mask.
+        with the mask.
 
-         .. nilearn_versionadded:: 0.11.0
+        .. nilearn_versionadded:: 0.11.0
 
     Notes
     -----
@@ -365,30 +427,14 @@ class SearchLight(TransformerMixin, NilearnBaseEstimator):
         See the sklearn documentation for more details on tags
         https://scikit-learn.org/1.6/developers/develop.html#estimator-tags
         """
-        # TODO (sklearn  >= 1.6.0) remove if block
-
-        if SKLEARN_LT_1_6:
-            from nilearn._utils.tags import tags
-
-            return tags()
-
-        from sklearn.utils import ClassifierTags, RegressorTags
-
-        from nilearn._utils.tags import InputTags
-
         tags = super().__sklearn_tags__()
         tags.input_tags = InputTags(surf_img=False)
 
         if self._estimator_type == "regressor":
-            if SKLEARN_LT_1_6:
-                tags["multioutput"] = True
-                return tags
             tags.estimator_type = "regressor"
             tags.regressor_tags = RegressorTags()
 
         elif self._estimator_type == "classifier":
-            if SKLEARN_LT_1_6:
-                return tags
             tags.estimator_type = "classifier"
             tags.classifier_tags = ClassifierTags()
 
@@ -411,7 +457,7 @@ class SearchLight(TransformerMixin, NilearnBaseEstimator):
                 return self.estimator._estimator_type
         return ""
 
-    def fit(self, imgs, y, groups=None):
+    def fit(self, imgs, y, groups=None) -> Self:
         """Fit the searchlight.
 
         Parameters
@@ -444,6 +490,11 @@ class SearchLight(TransformerMixin, NilearnBaseEstimator):
             check_niimg_3d(self.process_mask_img)
 
         process_mask_img = self.process_mask_img or self.mask_img_
+        if process_mask_img is None:
+            raise TypeError(
+                "At least one of 'mask_img' or 'process_mask_img' "
+                "must be provided."
+            )
 
         # Compute world coordinates of the seeds
         process_mask, process_mask_affine = load_mask_img(process_mask_img)
@@ -459,7 +510,9 @@ class SearchLight(TransformerMixin, NilearnBaseEstimator):
             process_mask_coords[2],
             process_mask_affine,
         )
-        process_mask_coords = np.asarray(process_mask_coords).T
+        process_mask_coords = np.asarray(  # type: ignore[assignment]
+            process_mask_coords
+        ).T
 
         X, A = apply_mask_and_get_affinity(
             process_mask_coords,
@@ -472,7 +525,6 @@ class SearchLight(TransformerMixin, NilearnBaseEstimator):
         # TODO (sklearn >= 1.8) _estimator_type will be removed
         owning_class_type = getattr(self, "_estimator_type", None)
 
-        # TODO test with sklearn sklearn_version == 1.5.0
         if owning_class_type is None:
             owning_class_type = self.__sklearn_tags__().estimator_type
 
@@ -482,6 +534,8 @@ class SearchLight(TransformerMixin, NilearnBaseEstimator):
             estimator_args=self.estimator_args,
             verbose=self.verbose,
         )
+
+        _check_searchlight_estimator(estimator, scoring=self.scoring, y=y)
 
         scores = search_light(
             X,
@@ -504,7 +558,6 @@ class SearchLight(TransformerMixin, NilearnBaseEstimator):
             hasattr(self, "scores_")
             and hasattr(self, "process_mask_")
             and hasattr(self, "mask_img_")
-            and self.scores_ is not None
             and self.process_mask_ is not None
         )
 
@@ -542,7 +595,6 @@ class SearchLight(TransformerMixin, NilearnBaseEstimator):
         # TODO (sklearn >= 1.8) _estimator_type will be removed
         owning_class_type = getattr(self, "_estimator_type", None)
 
-        # TODO test with sklearn sklearn_version == 1.5.0
         if owning_class_type is None:
             owning_class_type = self.__sklearn_tags__().estimator_type
 

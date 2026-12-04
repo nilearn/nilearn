@@ -8,6 +8,8 @@ https://nilearn.github.io/dev/maintenance.html#generating-new-baseline-figures-f
 import numpy as np
 import pytest
 
+pytest.importorskip("matplotlib")
+
 from nilearn.datasets import (
     load_fsaverage_data,
     load_mni152_gm_mask,
@@ -27,7 +29,17 @@ from nilearn.maskers import (
     SurfaceMapsMasker,
     SurfaceMasker,
 )
-from nilearn.surface.surface import at_least_2d, find_surface_clusters
+from nilearn.surface.surface import (
+    SurfaceImage,
+    at_least_2d,
+    find_surface_clusters,
+)
+
+# tests return figures for pytest-mpl,
+# which pytest warns about when run without --mpl
+pytestmark = pytest.mark.filterwarnings(
+    "ignore::pytest.PytestReturnNotNoneWarning"
+)
 
 
 def loaded_motor_activation_image():
@@ -93,7 +105,13 @@ def test_nifti_labels_masker_create_figure_for_report(
     labels_img = math_img("img1 + img2", img1=positive_img, img2=negative_img)
 
     masker = src_masker(labels_img, mask_img=mask_img, cmap="RdBu_r")
-    masker.fit(img)
+    if img is None:
+        with pytest.warns(
+            FutureWarning, match="resampling_target='data' was requested"
+        ):
+            masker.fit(img)
+    else:
+        masker.fit(img)
 
     labels_image = masker._reporting_data["labels_image"]
 
@@ -144,12 +162,12 @@ def test_nifti_spheres_masker_create_summary_figure_for_report():
     return masker._create_figure_for_report()[0]
 
 
-def _fs_inflated_sulcal():
+def _fs_inflated_sulcal() -> SurfaceImage:
     """Load fs average sulcal data on inflated surface."""
     return load_fsaverage_data(mesh_type="inflated")
 
 
-def _surface_mask_img():
+def _surface_mask_img() -> SurfaceImage:
     """Generate surface mask including only high curvature regions."""
     return threshold_img(
         _fs_inflated_sulcal(), 0.5, cluster_threshold=50, two_sided=False

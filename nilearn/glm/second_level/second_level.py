@@ -4,8 +4,9 @@ first level contrasts or directly on fitted first level models.
 
 import operator
 import time
+import warnings
 from pathlib import Path
-from warnings import warn
+from typing import Literal, Self, overload
 
 import numpy as np
 import pandas as pd
@@ -23,6 +24,7 @@ from nilearn._utils.masker_validation import (
     check_compatibility_mask_and_images,
 )
 from nilearn._utils.param_validation import (
+    check_is_of_allowed_type,
     check_parameter_in_allowed,
     check_params,
 )
@@ -37,15 +39,31 @@ from nilearn.glm.first_level.design_matrix import (
     make_second_level_design_matrix,
 )
 from nilearn.glm.regression import RegressionResults, SimpleRegressionResults
-from nilearn.image import check_niimg, concat_imgs, iter_img, mean_img
+from nilearn.image.image import (
+    check_niimg,
+    check_same_fov,
+    concat_imgs,
+    iter_img,
+    mean_img,
+)
 from nilearn.maskers import NiftiMasker, SurfaceMasker
 from nilearn.maskers.masker_validation import check_embedded_masker
 from nilearn.mass_univariate import permuted_ols
+from nilearn.nilearn_typing import (
+    MemoryLevel,
+    MemoryLike,
+    NiimgLike,
+    NJobs,
+    SmoothingFwhm,
+    TableLike,
+    TargetAffine,
+    TargetShape,
+    Verbose,
+)
 from nilearn.surface.surface import (
     SurfaceImage,
 )
 from nilearn.surface.utils import check_polymesh_equal
-from nilearn.typing import NiimgLike
 
 
 def _input_type_error_message(second_level_input):
@@ -64,16 +82,24 @@ def _input_type_error_message(second_level_input):
 
 def _check_second_level_input(
     second_level_input, design_matrix, design_only=False, confounds=None
-) -> None:
+) -> (
+    Literal[
+        "df_object", "pd_series", "nii_object", "surf_img_object", "flm_object"
+    ]
+    | None
+):
     """Check second_level_input type."""
-    _check_design_matrix(design_matrix)
+    if design_matrix is not None:
+        check_is_of_allowed_type(
+            design_matrix, (str, Path, pd.DataFrame), "design_matrix"
+        )
     if design_only:
         if design_matrix is None:
             raise TypeError(
                 "'design_matrix' cannot be None when design_only is True."
             )
-        return
-    elif second_level_input is None:
+        return None
+    if second_level_input is None:
         raise TypeError(
             "'second_level_input' cannot be None when design_only is False."
         )
@@ -86,8 +112,14 @@ def _check_second_level_input(
         design_matrix is None,
     )
 
+    return input_type
 
-def _check_input_type(second_level_input):
+
+def _check_input_type(
+    second_level_input,
+) -> Literal[
+    "df_object", "pd_series", "nii_object", "surf_img_object", "flm_object"
+]:
     """Determine the type of input provided."""
     if isinstance(second_level_input, pd.DataFrame):
         return "df_object"
@@ -109,7 +141,9 @@ def _return_type(second_level_input):
         return type(second_level_input)
 
 
-def _check_input_type_when_list(second_level_input):
+def _check_input_type_when_list(
+    second_level_input,
+) -> Literal["flm_object", "nii_object", "surf_img_object"]:
     """Determine the type of input provided when it is a list."""
     if len(second_level_input) < 2:
         raise TypeError(
@@ -133,7 +167,7 @@ def _check_all_elements_of_same_type(data) -> None:
     for idx, input in enumerate(data):
         if not isinstance(input, type(data[0])):
             raise TypeError(
-                f"Elements of second_level_input must be of the same type."
+                f"Elements of 'second_level_input' must be of the same type."
                 f" Got object type {type(input)} at idx {idx}."
             )
 
@@ -141,8 +175,8 @@ def _check_all_elements_of_same_type(data) -> None:
 def _check_input_as_type(
     second_level_input,
     input_type,
-    none_confounds,
-    none_design_matrix,
+    none_confounds: bool,
+    none_design_matrix: bool,
 ) -> None:
     if input_type == "flm_object":
         _check_input_as_first_level_model(second_level_input, none_confounds)
@@ -161,7 +195,7 @@ INF = 1000 * np.finfo(np.float32).eps
 
 
 def _check_input_as_first_level_model(
-    second_level_input, none_confounds
+    second_level_input, none_confounds: bool
 ) -> None:
     """Check that all all first level models are valid.
 
@@ -170,7 +204,6 @@ def _check_input_as_first_level_model(
     - for volumetric analysis
         - must all have the same affine / shape
           (checking all against those of the first model)
-
     """
     ref_affine = None
     ref_shape = None
@@ -192,13 +225,9 @@ def _check_input_as_first_level_model(
 
         affine = None
         shape = None
-        if first_level.mask_img is not None:
-            if isinstance(first_level.mask_img, NiftiMasker):
-                affine = first_level.mask_img.affine_
-                shape = first_level.mask_img.mask_img_.shape
-            elif isinstance(first_level.mask_img, Nifti1Image):
-                affine = first_level.mask_img.affine
-                shape = first_level.mask_img.shape
+        if isinstance(first_level.mask_img_, Nifti1Image):
+            affine = first_level.mask_img_.affine
+            shape = first_level.mask_img_.shape
 
         # take as reference the first values we found
         if ref_affine is None:
@@ -239,37 +268,53 @@ def _check_input_as_dataframe(second_level_input) -> None:
 
 
 def _check_input_as_nifti_images(
-    second_level_input, none_design_matrix
+    second_level_input, none_design_matrix: bool
 ) -> None:
     if isinstance(second_level_input, NiimgLike):
         second_level_input = [second_level_input]
-    for niimg in second_level_input:
-        check_niimg(niimg=niimg, atleast_4d=True)
+    for i, niimg in enumerate(second_level_input):
+        niimg = check_niimg(niimg=niimg, atleast_4d=True)
+        if len(second_level_input) > 1 and niimg.shape[3] != 1:
+            raise ValueError(
+                "When passing a list of Nifti image, "
+                "each image must be 3D, or 4D with single volume. "
+                f"Got 'second_level_input[{i}].shape={niimg.shape}'."
+            )
+    if len(second_level_input) > 1:
+        check_same_fov(*second_level_input, raise_error=True)
     if none_design_matrix:
         raise ValueError(
-            "List of niimgs as second_level_input"
+            "List of niimgs as 'second_level_input'"
             " require a design matrix to be provided."
         )
 
 
 def _check_input_as_surface_images(
-    second_level_input, none_design_matrix
+    second_level_input: SurfaceImage | list[SurfaceImage],
+    none_design_matrix: bool,
 ) -> None:
     if isinstance(second_level_input, SurfaceImage) and (
         len(second_level_input.shape) == 1 or second_level_input.shape[1] == 1
     ):
         raise TypeError(
             "If a single SurfaceImage object is passed "
-            "as second_level_input,"
+            "as 'second_level_input',"
             "it must be a 3D SurfaceImage."
         )
 
     if isinstance(second_level_input, list):
+        for img in second_level_input:
+            if len(img.shape) > 1 and img.shape[1] != 1:
+                raise TypeError(
+                    "List of SurfaceImage objects as 'second_level_input'"
+                    " require all images to be 3D SurfaceImage."
+                )
+
         for img in second_level_input[1:]:
             check_polymesh_equal(second_level_input[0].mesh, img.mesh)
         if none_design_matrix:
             raise ValueError(
-                "List of SurfaceImage objects as second_level_input"
+                "List of SurfaceImage objects as 'second_level_input'"
                 " require a design matrix to be provided."
             )
 
@@ -305,22 +350,10 @@ def _check_first_level_contrast(
         and first_level_contrast is None
     ):
         raise ValueError(
-            "If second_level_input was a list of FirstLevelModel,"
+            "If 'second_level_input' was a list of FirstLevelModel,"
             " then first_level_contrast is mandatory. "
             "It corresponds to the second_level_contrast argument "
             "of the compute_contrast method of FirstLevelModel."
-        )
-
-
-def _check_design_matrix(design_matrix) -> None:
-    """Check design_matrix type."""
-    if design_matrix is not None and not isinstance(
-        design_matrix, (str, Path, pd.DataFrame)
-    ):
-        raise TypeError(
-            "'design_matrix' must be a "
-            "str, pathlib.Path or a pandas.DataFrame.\n"
-            f"Got {design_matrix.__class__.__name__}"
         )
 
 
@@ -328,7 +361,7 @@ def _check_n_rows_desmat_vs_n_effect_maps(effect_maps, design_matrix) -> None:
     """Check design matrix and effect maps agree on number of rows."""
     if len(effect_maps) != design_matrix.shape[0]:
         raise ValueError(
-            "design_matrix does not match the number of maps considered. "
+            "'design_matrix' does not match the number of maps considered. "
             f"{design_matrix.shape[0]} rows in design matrix do not match "
             f"with {len(effect_maps)} maps."
         )
@@ -514,10 +547,15 @@ class SecondLevelModel(BaseGLM):
         further inspection of model details. This has an important impact
         on memory consumption.
 
+    reports : :obj:`bool`, default=True
+        If set to True, data is saved in order to produce a report.
+
+        .. nilearn_versionadded:: 0.14.0
+
     design_only : :obj:`bool`, default=False
         If True the model is specified but not estimated.
 
-        .. versionadded:: 0.14.0dev
+        .. nilearn_versionadded:: 0.14.0dev
 
     Attributes
     ----------
@@ -564,21 +602,31 @@ class SecondLevelModel(BaseGLM):
         Input used to fit the GLM.
     """
 
+    memory: MemoryLike
+    memory_level: MemoryLevel
+    minimize_memory: bool
+    n_jobs: NJobs
+    smoothing_fwhm: SmoothingFwhm
+    target_affine: TargetAffine
+    target_shape: TargetShape
+    verbose: Verbose
+
     def __str__(self):
         return "Second Level Model"
 
     def __init__(
         self,
         mask_img=None,
-        target_affine=None,
-        target_shape=None,
-        smoothing_fwhm=None,
-        memory=None,
-        memory_level=1,
-        verbose=0,
-        n_jobs=1,
-        minimize_memory=True,
-        design_only=False,
+        target_affine: TargetAffine = None,
+        target_shape: TargetShape = None,
+        smoothing_fwhm: SmoothingFwhm = None,
+        memory: MemoryLike = None,
+        memory_level: MemoryLevel = 1,
+        verbose: Verbose = 0,
+        n_jobs: NJobs = 1,
+        minimize_memory: bool = True,
+        reports: bool = True,
+        design_only: bool = False,
     ):
         self.mask_img = mask_img
         self.target_affine = target_affine
@@ -591,8 +639,23 @@ class SecondLevelModel(BaseGLM):
         self.minimize_memory = minimize_memory
         self.design_only = design_only
 
+        self.reports = reports
+        self._reset_report()
+
     @fill_doc
-    def fit(self, second_level_input=None, confounds=None, design_matrix=None):
+    def fit(
+        self,
+        second_level_input: list[FirstLevelModel]
+        | pd.DataFrame
+        | pd.Series
+        | NiimgLike
+        | list[NiimgLike]
+        | SurfaceImage
+        | list[SurfaceImage]
+        | None = None,
+        confounds: pd.DataFrame | None = None,
+        design_matrix: TableLike | None = None,
+    ) -> Self:
         """Fit the second-level :term:`GLM`.
 
         1. create design matrix
@@ -606,13 +669,12 @@ class SecondLevelModel(BaseGLM):
         %(second_level_confounds)s
 
         %(second_level_design_matrix)s
-
         """
         check_params(self.__dict__)
         self.second_level_input_ = None
         self.confounds_ = None
-        self.labels_ = None
-        self.results_ = None
+        self.labels_: np.ndarray | None = None
+        self.results_: dict | None = None
 
         self._fit_cache()
 
@@ -626,6 +688,8 @@ class SecondLevelModel(BaseGLM):
 
         _check_confounds(confounds)
 
+        self._reset_report()
+
         if isinstance(second_level_input, pd.DataFrame):
             second_level_input = _sort_input_dataframe(second_level_input)
         if isinstance(second_level_input, Nifti1Image):
@@ -635,6 +699,7 @@ class SecondLevelModel(BaseGLM):
 
         self.confounds_ = confounds
 
+        sample_map, subjects_label = None, None
         if not self.design_only:
             sample_map, subjects_label = _process_second_level_input(
                 second_level_input
@@ -651,11 +716,12 @@ class SecondLevelModel(BaseGLM):
             )[0]
         self.design_matrix_ = design_matrix
 
-        self.masker_ = None
-        self.n_elements_ = 0
-        self._reporting_data = {}
-
         if self.design_only:
+            self.masker_ = None
+            self.n_elements_ = 0
+            self._report_content["reports_at_fit_time"] = self.reports
+            if self.reports:
+                self._reporting_data = {}
             return self
 
         # Report progress
@@ -665,6 +731,17 @@ class SecondLevelModel(BaseGLM):
             verbose=self.verbose,
         )
 
+        if isinstance(self.second_level_input_, list):
+            # for some input we can make an early check
+            # between number of inputs
+            # and number of rows in the design matrix
+            # for other type of inputs this check
+            # will be done when computing contrasts
+            _check_n_rows_desmat_vs_n_effect_maps(
+                self.second_level_input_, self.design_matrix_
+            )
+
+        masker_type: Literal["nii", "surface", "multi_nii", "multi_surface"]
         masker_type = "nii"
         if not self._is_volume_glm() or isinstance(sample_map, SurfaceImage):
             masker_type = "surface"
@@ -673,7 +750,13 @@ class SecondLevelModel(BaseGLM):
         self.masker_ = check_embedded_masker(self, masker_type)
         self.masker_.memory_level = self.memory_level
 
-        if sample_map is not None:
+        with warnings.catch_warnings():
+            # ignore warning in case the masker
+            # was initialized with a mask image
+            warnings.filterwarnings(
+                "ignore",
+                message=r".*Generation of a mask.*",
+            )
             self.masker_.fit(sample_map)
 
         self.n_elements_ = self.masker_.n_elements_
@@ -684,6 +767,10 @@ class SecondLevelModel(BaseGLM):
             f"{readable_time(time.time() - t0)}.\n",
             verbose=self.verbose,
         )
+
+        self._report_content["reports_at_fit_time"] = self.reports
+        if self.reports:
+            self._reporting_data = {}
 
         return self
 
@@ -729,7 +816,6 @@ class SecondLevelModel(BaseGLM):
 
             If the model has ``design_only=True``,
             this will return None or a :obj:`dict` whose values are None.
-
         """
         check_is_fitted(self)
 
@@ -763,7 +849,7 @@ class SecondLevelModel(BaseGLM):
             outputs[output_type_] = None
 
         if self.design_only:
-            warn(
+            warnings.warn(
                 "Cannot compute contrasts on 'design_only' models.",
                 category=UserWarning,
                 stacklevel=find_stack_level(),
@@ -820,6 +906,7 @@ class SecondLevelModel(BaseGLM):
 
         return outputs if output_type == "all" else output
 
+    @fill_doc
     def _make_stat_maps(
         self, contrasts, output_type="z_score", first_level_contrast=None
     ):
@@ -851,7 +938,6 @@ class SecondLevelModel(BaseGLM):
         See Also
         --------
         nilearn.glm.second_level.SecondLevelModel.compute_contrast
-
         """
         return {
             contrast_name: self.compute_contrast(
@@ -863,7 +949,16 @@ class SecondLevelModel(BaseGLM):
         }
 
     def _get_element_wise_model_attribute(
-        self, attribute, result_as_time_series
+        self,
+        attribute: Literal[
+            "residuals",
+            "normalized_residuals",
+            "predicted",
+            "SSE",
+            "r_square",
+            "MSE",
+        ],
+        result_as_time_series: bool,
     ):
         """Transform RegressionResults instances within a dictionary \
         (whose keys represent the autoregressive coefficient under the 'ar1' \
@@ -872,10 +967,9 @@ class SecondLevelModel(BaseGLM):
 
         Parameters
         ----------
-        attribute : :obj:`str`
+        attribute : {"residuals", "normalized_residuals", "predicted", \
+                    "SSE", "r_square", "MSE"}
             an attribute of a RegressionResults instance.
-            possible values include: 'residuals', 'normalized_residuals',
-            'predicted', SSE, r_square, MSE.
 
         result_as_time_series : :obj:`bool`
             whether the RegressionResult attribute has a value
@@ -885,7 +979,6 @@ class SecondLevelModel(BaseGLM):
         -------
         output : :obj:`list`
             A list of Nifti1Image(s).
-
         """
         check_is_fitted(self)
         if self.design_only:
@@ -898,12 +991,10 @@ class SecondLevelModel(BaseGLM):
         possible_attributes = [
             prop for prop in all_attributes if "__" not in prop
         ]
-        if attribute not in possible_attributes:
-            msg = f"attribute must be one of: {possible_attributes}"
-            raise ValueError(msg)
+        check_parameter_in_allowed(attribute, possible_attributes, "attribute")
 
         if self.minimize_memory:
-            raise ValueError(
+            raise AttributeError(
                 "To access voxelwise attributes like "
                 "R-squared, residuals, and predictions, "
                 "the `SecondLevelModel`-object needs to store "
@@ -934,14 +1025,75 @@ class SecondLevelModel(BaseGLM):
             voxelwise_attribute[:, label_mask] = getattr(
                 self.results_[label_], attribute
             )
+        assert self.masker_ is not None
         return self.masker_.inverse_transform(voxelwise_attribute)
 
 
-@fill_doc
+@overload
 def non_parametric_inference(
-    second_level_input,
-    confounds=None,
-    design_matrix=None,
+    second_level_input: list[FirstLevelModel]
+    | pd.DataFrame
+    | pd.Series
+    | NiimgLike
+    | list[NiimgLike]
+    | SurfaceImage
+    | list[SurfaceImage],
+    confounds: pd.DataFrame | None = ...,
+    design_matrix: TableLike | None = ...,
+    second_level_contrast=...,
+    first_level_contrast=...,
+    mask=...,
+    smoothing_fwhm=...,
+    model_intercept=...,
+    n_perm=...,
+    two_sided_test=...,
+    random_state=...,
+    n_jobs=...,
+    verbose=...,
+    threshold: None = ...,
+    tfce: Literal[False] = ...,
+    exchangeability_blocks=...,
+) -> Nifti1Image | SurfaceImage: ...
+
+
+@overload
+def non_parametric_inference(
+    second_level_input: list[FirstLevelModel]
+    | pd.DataFrame
+    | pd.Series
+    | NiimgLike
+    | list[NiimgLike]
+    | SurfaceImage
+    | list[SurfaceImage],
+    confounds: pd.DataFrame | None = ...,
+    design_matrix: TableLike | None = ...,
+    second_level_contrast=...,
+    first_level_contrast=...,
+    mask=...,
+    smoothing_fwhm=...,
+    model_intercept=...,
+    n_perm=...,
+    two_sided_test=...,
+    random_state=...,
+    n_jobs=...,
+    verbose=...,
+    threshold=...,
+    tfce: bool = ...,
+    exchangeability_blocks=...,
+) -> dict[str, Nifti1Image | SurfaceImage]: ...
+
+
+@fill_doc
+def non_parametric_inference(  # numpydoc ignore=RT05
+    second_level_input: list[FirstLevelModel]
+    | pd.DataFrame
+    | pd.Series
+    | NiimgLike
+    | list[NiimgLike]
+    | SurfaceImage
+    | list[SurfaceImage],
+    confounds: pd.DataFrame | None = None,
+    design_matrix: TableLike | None = None,
     second_level_contrast=None,
     first_level_contrast=None,
     mask=None,
@@ -954,7 +1106,8 @@ def non_parametric_inference(
     verbose=0,
     threshold=None,
     tfce=False,
-):
+    exchangeability_blocks=None,
+) -> Nifti1Image | SurfaceImage | dict[str, Nifti1Image | SurfaceImage]:
     """Generate p-values corresponding to the contrasts provided \
     based on permutation testing.
 
@@ -1023,6 +1176,16 @@ def non_parametric_inference(
         .. warning::
 
             TFCE analysis are not implemented for surface data.
+
+    exchangeability_blocks : array-like, shape=(n_samples,), default=None
+        Labels identifying groups of rows in ``second_level_input`` that may
+        be exchanged. Permutations are restricted to rows within the same
+        block. For sign-flipping tests, one sign is drawn per block and
+        applied to all rows in that block. The labels must follow the row
+        order of the inputs and design matrix. If None, samples are
+        unrestricted.
+
+        .. nilearn_versionadded:: 0.15.0
 
     Returns
     -------
@@ -1105,16 +1268,26 @@ def non_parametric_inference(
     check_params(locals())
     _check_second_level_input(second_level_input, design_matrix)
     _check_confounds(confounds)
-    design_matrix = check_and_load_tables(design_matrix, "design_matrix")[0]
 
     if isinstance(second_level_input, pd.DataFrame):
         second_level_input = _sort_input_dataframe(second_level_input)
-    sample_map, _ = _process_second_level_input(second_level_input)
+    sample_map, subjects_label = _process_second_level_input(
+        second_level_input
+    )
+
+    if design_matrix is None:
+        design_matrix = make_second_level_design_matrix(
+            subjects_label, confounds
+        )
+    else:
+        design_matrix = check_and_load_tables(design_matrix, "design_matrix")[
+            0
+        ]
 
     if (isinstance(sample_map, SurfaceImage)) and (tfce or threshold):
         tfce = False
         threshold = None
-        warn(
+        warnings.warn(
             (
                 "Cluster level inference not yet implemented "
                 "for surface data.\n"
@@ -1132,7 +1305,7 @@ def non_parametric_inference(
     if isinstance(mask, (NiftiMasker, SurfaceMasker)):
         masker = clone(mask)
         if smoothing_fwhm is not None and masker.smoothing_fwhm is not None:
-            warn(
+            warnings.warn(
                 "Parameter 'smoothing_fwhm' of the masker overridden.",
                 stacklevel=find_stack_level(),
             )
@@ -1159,7 +1332,14 @@ def non_parametric_inference(
             standardize=None,
         )
 
-    masker.fit(sample_map)
+    with warnings.catch_warnings():
+        # ignore warning in case the masker
+        # was initialized with a mask image
+        warnings.filterwarnings(
+            "ignore",
+            message=r".*Generation of a mask.*",
+        )
+        masker.fit(sample_map)
 
     # Report progress
     logger.log(
@@ -1213,6 +1393,7 @@ def non_parametric_inference(
         masker=masker,
         threshold=threshold,
         tfce=tfce,
+        exchangeability_blocks=exchangeability_blocks,
     )
     neg_log10_vfwe_pvals_img = masker.inverse_transform(
         np.ravel(outputs["logp_max_t"])

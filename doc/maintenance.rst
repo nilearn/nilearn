@@ -157,7 +157,7 @@ Javascript
 
 HTML outputs (for report or some interactive figures) are tested using Javascript.
 
-This requires to have `node and npm <https://nodejs.org>`_ installed
+This requires to have `node and npm <https://nodejs.org/en>`_ installed
 (see ``package.json`` to know the minimum required version).
 
 Those tests can be run with tox.
@@ -174,9 +174,32 @@ You can set a new 'baseline' (set of reference images) by running the following:
     pip install tox
     tox run -e test_html_generate
 
+Dependency version policy
+=========================
+
+Currently we do not strictly follow the `SPEC0 <https://scientific-python.org/specs/spec-0000/>`_
+regarding our python dependencies
+to allow for a broader range of supported python and packages versions.
+
+Python
+------
+
+We usually try to keep up with the python release cycle.
+In practice this means that we aim to do a release of Nilearn
+at the end of the year that supports the latest released pythons
+and drops support for the python version that has reached end of life
+in the last quarter of the year.
+
+Python packages
+---------------
+
+We usually increase the minimum supported version of our dependencies
+when the maintenance burden becomes too big for us,
+or when we need to make use of some more recent features of our dependencies.
+
 
 Updating vendored dependencies
-==============================
+------------------------------
 
 Some javascript dependencies are vendored with Nilearn
 and need to be updated manually
@@ -188,7 +211,92 @@ tox run -e update_js
 
 .. note::
 
-    This requires to have `node and npm <https://nodejs.org>`_ installed.
+    This requires to have `node and npm <https://nodejs.org/en>`_ installed.
+
+Datasets
+========
+
+Open Science Framework
+----------------------
+
+Several datasets are on `OSF <https://osf.io>`_
+and some of those are 'maintained' by the Nilearn developers.
+
+Here is a quick description of the different OSF projects
+that the developers have access to:
+
+-   `nilearn_data <https://osf.io/hxctv>`_
+
+    Old project hosting the data for ``fetch_atlas_allen_2011``
+    now moved to Zenodo: https://doi.org/10.5281/zenodo.24503288
+
+-   `Nilearn_datasets <https://osf.io/mk53n>`_
+
+    Old project (now moved to Zenodo) hosting data for:
+
+    - ``fetch_surf_fsaverage``:
+
+        - ``fsaverage3``: https://doi.org/10.5281/zenodo.23242165
+        - ``fsaverage4``: https://doi.org/10.5281/zenodo.23696246
+        - ``fsaverage6``: https://doi.org/10.5281/zenodo.24502511
+        - ``fsaverage7``: https://doi.org/10.5281/zenodo.24502702
+
+    - ``fetch_atlas_aal``: https://doi.org/10.5281/zenodo.24626575
+
+        Contains back up data in case the primary URL fails.
+
+    - ``fetch_atlas_talairach``: https://doi.org/10.5281/zenodo.24628196
+
+        Contains back up data in case the primary URL fails.
+
+-   `nistats <https://osf.io/v7hsw>`_
+
+    Old project hosting the data for ``fetch_localizer_first_level``.
+    now moved to Zenodo: https://doi.org/10.5281/zenodo.24504516
+
+-   `NiLearn's Quick Files <https://osf.io/hr36b>`_
+
+    Old project hosting data now moved to zenodo:
+
+    - ``fetch_ds000030_urls``: https://doi.org/10.5281/zenodo.24504834
+
+    - ``fetch_icbm152_2009``: https://doi.org/10.5281/zenodo.24508386
+
+-   `temporary space to store dataset for nilearn example gallery <https://osf.io/5dr8p>`_
+
+    Old project hosting the data for ``fetch_language_localizer_demo_dataset``
+    acts as fall-back URL in case https://osf.io/k4jp8 fails.
+    The data was moved to Zenodo: https://doi.org/10.5281/zenodo.24525273
+
+-   `nilearn_data_backup_archive <https://osf.io/59wxs>`_
+
+    This is an old project used for back up Nilearn's data.
+
+.. TODO
+   `Allen and MIALAB ICA atlas 2011 <https://osf.io/vp4dk>`_
+   Unrelated project under the Nilearn OSF user account
+
+Zenodo
+------
+
+Several datasets are accessed from Zenodo.
+They are published under `nilearn_devs community <https://zenodo.org/communities/nilearn_devs/>`_.
+If you are a Nilearn developer, request to be added this community.
+
+Some datasets were moved to Zenodo,
+because their original server was unreliable:
+
+- ``fetch_atlas_yeo_2011``: https://doi.org/10.5281/zenodo.24531233
+
+  Originally downloaded from the FreeSurfer FTP server:
+  ``ftp://surfer.nmr.mgh.harvard.edu/pub/data/Yeo_JNeurophysiol11_MNI152.zip``
+
+.. admonition:: Important
+
+    If you need to update certain files,
+    do NOT remove any old files as this may break some older versions of Nilearn
+    that still use that URL.
+    Add new files and mention the version in their filename.
 
 How to make a release?
 ======================
@@ -347,16 +455,14 @@ For example::
     - :bdg-info:`Plotting` ...
 
 We also need to write a "Highlights" section promoting the most important additions that come with this new release.
-Finally, we need to change the title from ``X.Y.Z.dev`` to ``X.Y.Z``:
+Finally, we need to change the title from ``Version X.Y.Z.dev`` to ``Version X.Y.Z``:
 
 .. code-block:: RST
 
    .. currentmodule:: nilearn
 
-   .. include:: names.rst
-
-   X.Y.Z
-   =====
+   Version X.Y.Z
+   =============
 
    **Released MONTH YEAR**
 
@@ -569,10 +675,8 @@ sections for the version currently under development:
 
    .. currentmodule:: nilearn
 
-   .. include:: names.rst
-
-   X.Y.Z+1.dev
-   =========
+   Version X.Y.Z+1.dev
+   ====================
 
    ..
     Each changelog entry should begin with one of the following badges:

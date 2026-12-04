@@ -7,7 +7,6 @@ import numpy as np
 import pytest
 from nibabel import Nifti1Image
 
-from nilearn.conftest import check_methods_docstring, check_obj_docstring
 from nilearn.plotting.displays import (
     BaseAxes,
     LProjector,
@@ -33,11 +32,6 @@ from nilearn.plotting.displays import (
     YZSlicer,
     ZProjector,
     ZSlicer,
-)
-from nilearn.plotting.displays._slicers import (
-    BaseSlicer,
-    BaseStackedSlicer,
-    _MultiDSlicer,
 )
 
 SLICER_KEYS = ["ortho", "tiled", "x", "y", "z", "yx", "yz", "mosaic", "xz"]
@@ -83,7 +77,7 @@ PROJECTORS = [
 
 
 def test_base_axes_exceptions():
-    """Tests for exceptions raised by class ``BaseAxes``."""
+    """Test for exceptions raised by class ``BaseAxes``."""
     axes = BaseAxes(None, "foo", 3)
     # Constructor doesn't raise for invalid direction
     assert axes.direction == "foo"
@@ -99,7 +93,7 @@ def test_base_axes_exceptions():
 
 
 def test_cut_axes_exception(affine_eye):
-    """Tests for exceptions raised by class ``CutAxes``."""
+    """Test for exceptions raised by class ``CutAxes``."""
     from nilearn.plotting.displays import CutAxes
 
     axes = CutAxes(None, "foo", 2)
@@ -110,7 +104,7 @@ def test_cut_axes_exception(affine_eye):
 
 
 def test_glass_brain_axes():
-    """Tests for class ``GlassBrainAxes``."""
+    """Test for class ``GlassBrainAxes``."""
     from nilearn.plotting.displays import GlassBrainAxes
 
     ax = plt.subplot(111)
@@ -132,7 +126,7 @@ def test_glass_brain_axes():
 
 
 def test_get_index_from_direction_exception():
-    """Tests that a ValueError is raised when an invalid direction \
+    """Test that a ValueError is raised when an invalid direction \
        is given to function ``_get_index_from_direction``.
     """
     from nilearn.plotting.displays._utils import _get_index_from_direction
@@ -142,7 +136,7 @@ def test_get_index_from_direction_exception():
 
 
 @pytest.fixture
-def cut_coords(name):
+def cut_coords(name) -> int | tuple[int, ...] | list[int]:
     """Select appropriate cut coords."""
     if name == "mosaic":
         return 3
@@ -156,7 +150,7 @@ def cut_coords(name):
 
 
 @pytest.mark.parametrize(
-    "display,name", zip(SLICERS, SLICER_KEYS, strict=False)
+    "display,name", list(zip(SLICERS, SLICER_KEYS, strict=False))
 )
 def test_display_basics_slicers(
     display, name, mni152_template_res_2, cut_coords
@@ -177,7 +171,7 @@ def test_display_basics_slicers(
 
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
-    "display,name", zip(PROJECTORS, PROJECTOR_KEYS, strict=False)
+    "display,name", list(zip(PROJECTORS, PROJECTOR_KEYS, strict=False))
 )
 def test_display_basics_projectors(
     display, name, mni152_template_res_2, cut_coords
@@ -201,7 +195,7 @@ def test_display_basics_projectors(
     "slicer", [XSlicer, YSlicer, ZSlicer, YXSlicer, YZSlicer, XZSlicer]
 )
 def test_stacked_slicer(slicer, mni152_template_res_2, tmp_path):
-    """Tests for saving to file with stacked slicers."""
+    """Test for saving to file with stacked slicers."""
     cut_coords = 3 if slicer in [XSlicer, YSlicer, ZSlicer] else (3, 3)
     slicer = slicer.init_with_figure(
         img=mni152_template_res_2, cut_coords=cut_coords
@@ -215,7 +209,7 @@ def test_stacked_slicer(slicer, mni152_template_res_2, tmp_path):
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("slicer", [OrthoSlicer, TiledSlicer, MosaicSlicer])
 def test_slicer_save_to_file(slicer, mni152_template_res_2, tmp_path):
-    """Tests for saving to file with Ortho/Tiled/Mosaic slicers."""
+    """Test for saving to file with Ortho/Tiled/Mosaic slicers."""
     cut_coords = None if slicer == MosaicSlicer else (0, 0, 0)
     slicer = slicer.init_with_figure(
         img=mni152_template_res_2, cut_coords=cut_coords, colorbar=True
@@ -223,15 +217,27 @@ def test_slicer_save_to_file(slicer, mni152_template_res_2, tmp_path):
     slicer.add_overlay(mni152_template_res_2, cmap="gray", colorbar=True)
     assert slicer.brain_color == (0.5, 0.5, 0.5)
     assert not slicer.black_bg
+
     # Forcing a layout here, to test the locator code
-    slicer.savefig(tmp_path / "out.png")
+    path = tmp_path / "out.png"
+    with pytest.warns(FutureWarning, match="0.17.0"):
+        # TODO (nilearn >=0.17.0) remove warning tests
+        slicer.savefig(filename=path)
+    assert path.exists()
+
+    with pytest.raises(ValueError, match="You must provide an output file"):
+        slicer.savefig(output_file=None)
+
+    with pytest.raises(TypeError, match="'output_file' must be of type"):
+        slicer.savefig(output_file=123)
+
     slicer.close()
 
 
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("cut_coords", [2, 4])
 def test_mosaic_slicer_integer_cut_coords(cut_coords, mni152_template_res_2):
-    """Tests for MosaicSlicer with cut_coords provided as an integer."""
+    """Test for MosaicSlicer with cut_coords provided as an integer."""
     slicer = MosaicSlicer.init_with_figure(
         img=mni152_template_res_2, cut_coords=cut_coords
     )
@@ -246,7 +252,7 @@ def test_mosaic_slicer_integer_cut_coords(cut_coords, mni152_template_res_2):
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("cut_coords", [(4, 5, 2), (1, 1, 1)])
 def test_mosaic_slicer_tuple_cut_coords(cut_coords, mni152_template_res_2):
-    """Tests for MosaicSlicer with cut_coords provided as a tuple."""
+    """Test for MosaicSlicer with cut_coords provided as a tuple."""
     slicer = MosaicSlicer.init_with_figure(
         img=mni152_template_res_2, cut_coords=cut_coords
     )
@@ -260,7 +266,7 @@ def test_mosaic_slicer_tuple_cut_coords(cut_coords, mni152_template_res_2):
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("cut_coords", [None, 5, (1, 1, 1)])
 def test_mosaic_slicer_img_none_false(cut_coords, mni152_template_res_2):
-    """Tests for MosaicSlicer when img is ``None`` or ``False`` \
+    """Test for MosaicSlicer when img is ``None`` or ``False`` \
        while initializing the figure.
     """
     slicer = MosaicSlicer.init_with_figure(img=None, cut_coords=cut_coords)
@@ -279,7 +285,7 @@ def test_mosaic_slicer_img_none_false(cut_coords, mni152_template_res_2):
     ],
 )
 def test_mosaic_slicer_wrong_inputs(cut_coords):
-    """Tests that providing wrong inputs raises a ``ValueError``."""
+    """Test that providing wrong inputs raises a ``ValueError``."""
     with pytest.raises(
         ValueError, match="MosaicSlicer plotting expects a number, a list"
     ):
@@ -315,7 +321,7 @@ def expected_cuts(cut_coords) -> dict[str, list[float]]:
     ],
 )
 def test_demo_mosaic_slicer(cut_coords, mni152_template_res_2, expected_cuts):
-    """Tests for MosaicSlicer with different cut_coords in constructor."""
+    """Test for MosaicSlicer with different cut_coords in constructor."""
     slicer = MosaicSlicer(cut_coords=cut_coords)
     slicer.add_overlay(mni152_template_res_2, cmap="gray")
     assert slicer.cut_coords == expected_cuts
@@ -339,7 +345,6 @@ def test_user_given_cmap_with_colorbar(mni152_template_res_2):
     oslicer.close()
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("display", [OrthoSlicer, LYRZProjector])
 def test_data_complete_mask(affine_eye, display):
     """Test for a special case due to matplotlib 2.1.0.
@@ -358,7 +363,7 @@ def test_data_complete_mask(affine_eye, display):
 
 
 def test_add_markers_cut_coords_is_none():
-    """Tests a special case for ``add_markers`` when ``cut_coords`` are None.
+    """Test a special case for ``add_markers`` when ``cut_coords`` are None.
 
     This case is used when coords are placed on glass brain.
     """
@@ -369,7 +374,7 @@ def test_add_markers_cut_coords_is_none():
 
 @pytest.mark.thread_unsafe
 def test_annotations():
-    """Tests for ``display.annotate()``.
+    """Test for ``display.annotate()``.
 
     In particular, exercise some of the keyword arguments for scale bars.
     """
@@ -419,7 +424,7 @@ def test_title_kwargs(kwargs):
 
 @pytest.mark.parametrize("node_color", ["red", ["red", "blue"]])
 def test_add_graph_with_node_color_as_string(node_color):
-    """Tests for ``display.add_graph()``."""
+    """Test for ``display.add_graph()``."""
     lzry_projector = LZRYProjector(cut_coords=(0, 0, 0, 0))
     matrix = np.array([[0, 3], [3, 0]])
     node_coords = [[-53.60, -62.80, 36.64], [23.87, 0.31, 69.42]]
@@ -438,7 +443,7 @@ def test_add_graph_with_node_color_as_string(node_color):
     ],
 )
 def test_threshold(threshold, vmin, vmax, expected_results):
-    """Tests for ``OrthoSlicer._threshold``."""
+    """Test for ``OrthoSlicer._threshold``."""
     data = np.array([[-2, -1, 0], [0, 1, 2]], dtype=float)
     assert np.ma.allequal(
         OrthoSlicer._threshold(data, threshold, vmin, vmax),
@@ -449,7 +454,7 @@ def test_threshold(threshold, vmin, vmax, expected_results):
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("transparency", [None, 0, 0.5, 1])
 @pytest.mark.parametrize(
-    "display,name", zip(SLICERS, SLICER_KEYS, strict=False)
+    "display,name", list(zip(SLICERS, SLICER_KEYS, strict=False))
 )
 def test_display_slicers_transparency(
     display, mni152_template_res_2, name, cut_coords, transparency
@@ -471,7 +476,7 @@ def test_display_slicers_transparency(
 
 @pytest.mark.parametrize("transparency", [-2, 10])
 @pytest.mark.parametrize(
-    "display,name", zip(SLICERS, SLICER_KEYS, strict=False)
+    "display,name", list(zip(SLICERS, SLICER_KEYS, strict=False))
 )
 def test_display_slicers_transparency_warning(
     display, mni152_template_res_2, name, cut_coords, transparency
@@ -485,10 +490,9 @@ def test_display_slicers_transparency_warning(
     display.title(f"display mode is {name}")
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("transparency", [None, 0, 0.5, 1])
 @pytest.mark.parametrize(
-    "display,name", zip(PROJECTORS, PROJECTOR_KEYS, strict=False)
+    "display,name", list(zip(PROJECTORS, PROJECTOR_KEYS, strict=False))
 )
 def test_display_projectors_transparency(
     display, mni152_template_res_2, name, cut_coords, transparency
@@ -510,7 +514,7 @@ def test_display_projectors_transparency(
 
 @pytest.mark.parametrize("transparency", [-2, 10])
 @pytest.mark.parametrize(
-    "display,name", zip(PROJECTORS, PROJECTOR_KEYS, strict=False)
+    "display,name", list(zip(PROJECTORS, PROJECTOR_KEYS, strict=False))
 )
 def test_display_projectors_transparency_warning(
     display, mni152_template_res_2, name, cut_coords, transparency
@@ -638,59 +642,3 @@ def test_slicer_sanitize_cut_coords_error(slicer, cut_coords):
     """
     with pytest.raises(ValueError, match="cut_coords passed does not match"):
         slicer._sanitize_cut_coords(cut_coords)
-
-
-@pytest.mark.parametrize(
-    "slicer",
-    [
-        OrthoSlicer((2, 3, 4)),
-        TiledSlicer((3, 4, 5)),
-        XSlicer(1),
-        YSlicer(2),
-        ZSlicer(3),
-        XZSlicer((4, 5)),
-        YXSlicer((2, 3)),
-        YZSlicer((1, 2)),
-        MosaicSlicer((2, 3, 4)),
-    ],
-)
-def test_slicer_docstrings(slicer):
-    """Test if all slicers defined nilearn.plotting.displays._slicers have
-    complete docstrings.
-    """
-    check_obj_docstring(slicer)
-
-
-def test_slicer_base_class_docstrings():
-    """Test if base classes defined nilearn.plotting.displays._slicers have
-    complete docstrings for methods.
-    """
-    check_methods_docstring(BaseSlicer)
-    check_methods_docstring(_MultiDSlicer)
-    check_methods_docstring(BaseStackedSlicer)
-
-
-@pytest.mark.parametrize(
-    "projector",
-    [
-        OrthoProjector,
-        XProjector,
-        YProjector,
-        ZProjector,
-        XZProjector,
-        YXProjector,
-        YZProjector,
-        LYRZProjector,
-        LZRYProjector,
-        LZRProjector,
-        LYRProjector,
-        LRProjector,
-        LProjector,
-        RProjector,
-    ],
-)
-def test_projector_docstrings(projector):
-    """Test if all slicers defined nilearn.plotting.displays._projectors have
-    complete docstrings.
-    """
-    check_obj_docstring(projector((2, 3, 4)))

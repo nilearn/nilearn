@@ -14,6 +14,7 @@ from nilearn._utils.param_validation import (
     check_params,
 )
 from nilearn.image import check_niimg_3d
+from nilearn.nilearn_typing import ColorBar, Title, Vmax, Vmin
 from nilearn.plotting._engine_utils import colorscale
 from nilearn.plotting.js_plotting_utils import mesh_to_plotly
 from nilearn.plotting.surface._utils import (
@@ -71,7 +72,6 @@ def _full_brain_info(
     This computes the dictionary that gets inserted in the web page,
     which contains encoded meshes, colors, min and max values, and
     background color.
-
     """
     if vol_to_surf_kwargs is None:
         vol_to_surf_kwargs = {}
@@ -177,17 +177,17 @@ def view_img_on_surf(
     surf_mesh="fsaverage5",
     threshold=None,
     cmap=DEFAULT_DIVERGING_CMAP,
-    black_bg=False,
-    vmax=None,
-    vmin=None,
-    symmetric_cmap=True,
-    bg_on_data=False,
-    colorbar=True,
+    black_bg: bool = False,
+    vmax: Vmax = None,
+    vmin: Vmin = None,
+    symmetric_cmap: bool = True,
+    bg_on_data: bool = False,
+    colorbar: ColorBar = True,
     colorbar_height=0.5,
     colorbar_fontsize=25,
-    title=None,
+    title: Title = None,
     title_fontsize=25,
-    view="left",
+    view: Literal["left", "right", "front", "back", "top", "bottom"] = "left",
     vol_to_surf_kwargs=None,
 ) -> SurfaceView:
     """Insert a surface plot of a statistical map into an HTML page.
@@ -277,7 +277,6 @@ def view_img_on_surf(
     See Also
     --------
     nilearn.plotting.view_surf: plot from a surface map on a cortical mesh.
-
     """
     check_params(locals())
 
@@ -316,18 +315,18 @@ def view_surf(
     hemi=DEFAULT_HEMI,
     threshold=None,
     cmap=DEFAULT_DIVERGING_CMAP,
-    black_bg=False,
-    vmax=None,
-    vmin=None,
-    bg_on_data=False,
-    symmetric_cmap=True,
-    colorbar=True,
+    black_bg: bool = False,
+    vmax: Vmax = None,
+    vmin: Vmin = None,
+    bg_on_data: bool = False,
+    symmetric_cmap: bool = True,
+    colorbar: ColorBar = True,
     colorbar_height=0.5,
     colorbar_fontsize=25,
-    title=None,
+    title: Title = None,
     title_fontsize=25,
-    engine="plotly",
-    view="left",
+    engine: Literal["plotly", "niivue"] = "plotly",
+    view: Literal["left", "right", "front", "back", "top", "bottom"] = "left",
 ) -> SurfaceView:
     """Insert a surface plot of a surface map into an HTML page.
 

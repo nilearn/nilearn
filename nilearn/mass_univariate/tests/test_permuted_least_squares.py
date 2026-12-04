@@ -1,4 +1,4 @@
-"""Tests for the permuted_ols function."""
+"""Test for the permuted_ols function."""
 
 import warnings
 
@@ -6,16 +6,23 @@ import numpy as np
 import pytest
 from nibabel import Nifti1Image
 from numpy.testing import (
+    assert_allclose,
     assert_array_almost_equal,
+    assert_array_equal,
     assert_array_less,
     assert_equal,
 )
 from scipy import stats
+from sklearn import clone
 
 from nilearn.conftest import _rng
 from nilearn.maskers import NiftiMasker
 from nilearn.mass_univariate import permuted_ols
 from nilearn.mass_univariate.permuted_least_squares import (
+    _get_block_indices,
+    _get_permutation_indices,
+    _get_signs,
+    _sanitize_exchangeability_blocks,
     _sanitize_inputs_permuted_ols,
 )
 
@@ -39,7 +46,7 @@ def _tfce_design():
 
     mask_img = Nifti1Image(np.ones((3, 3, 3)), np.eye(4))
     masker = NiftiMasker(mask_img)
-    masker.fit(mask_img)
+    masker.fit()
 
     n_descriptors = np.prod(mask_img.shape)
     n_regressors = 1  # tested_var is 1D
@@ -97,7 +104,7 @@ def masker(affine_eye) -> NiftiMasker:
     """Return a default masker."""
     mask_img = Nifti1Image(np.ones((5, 5, 5)), affine_eye)
     masker = NiftiMasker(mask_img)
-    masker.fit(mask_img)
+    masker.fit()
     return masker
 
 
@@ -222,7 +229,6 @@ def check_ktest_p_values_distribution_and_mse(all_kstest_pvals, all_mse):
     assert_array_less(np.diff(all_mse.mean(1)), 0)
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("model_intercept", [True, False])
 def test_permuted_ols_check_h0_noeffect_labelswap_centered(model_intercept):
     """Check distributions of permutations when tested vars are centered."""
@@ -240,7 +246,6 @@ def test_permuted_ols_check_h0_noeffect_labelswap_centered(model_intercept):
     check_ktest_p_values_distribution_and_mse(all_kstest_pvals, all_mse)
 
 
-@pytest.mark.slow
 def test_permuted_ols_check_h0_noeffect_labelswap_uncentered():
     """Check distributions of permutations when tested vars are uncentered."""
     # create dummy design with no effect
@@ -256,7 +261,6 @@ def test_permuted_ols_check_h0_noeffect_labelswap_uncentered():
     check_ktest_p_values_distribution_and_mse(all_kstest_pvals, all_mse)
 
 
-@pytest.mark.slow
 def test_permuted_ols_check_h0_noeffect_signswap():
     """Check that h0 is close to the theoretical distribution \
     for permuted OLS with sign swap.
@@ -466,7 +470,6 @@ def test_permuted_ols_nocovar_multivariate(rng):
 # Tests for sign swapping permutation scheme
 
 
-@pytest.mark.thread_unsafe
 def test_permuted_ols_intercept_nocovar(rng):
     """Check output when no covariate is passed."""
     n_descriptors = 10
@@ -634,7 +637,6 @@ def test_two_sided_recover_positive_and_negative_effects():
     )
 
 
-@pytest.mark.slow
 def test_tfce_smoke_legacy_smoke():
     """Check tfce output of dict with or without permutations."""
     (
@@ -645,8 +647,7 @@ def test_tfce_smoke_legacy_smoke():
         n_regressors,
     ) = _tfce_design()
 
-    # no permutations and output_type is "dict", so check for "t" and
-    # "tfce" maps
+    # check for "t" and "tfce" maps
     out = permuted_ols(
         tested_var,
         target_var,
@@ -693,12 +694,11 @@ def test_tfce_smoke_legacy_smoke():
     assert out["h0_max_tfce"].size == n_perm
 
 
-@pytest.mark.slow
 def test_cluster_level_parameters_smoke(cluster_level_design, masker):
     """Test combinations of parameters related to cluster-level inference."""
     target_var, tested_var = cluster_level_design
 
-    # no permutations and output_type is "dict", so check for "t" map
+    # no permutations so check for "t" map
     out = permuted_ols(
         tested_var,
         target_var,
@@ -738,14 +738,64 @@ def test_cluster_level_parameters_smoke(cluster_level_design, masker):
     assert out["h0_max_mass"].size == n_perm
 
 
+@pytest.mark.ai_generated
+def test_permuted_ols_no_masker_no_tfce_no_threshold(design):
+    """Check default call with no masker, tfce, or threshold does not error.
+
+    Regression test: masker was unconditionally fitted before running
+    permutations even when not required (masker=None, tfce=False,
+    threshold=None), raising an AttributeError.
+    """
+    target_var, tested_var, *_ = design
+
+    out = permuted_ols(
+        tested_var,
+        target_var,
+        model_intercept=False,
+        n_perm=N_PERM,
+        random_state=0,
+    )
+
+    assert isinstance(out, dict)
+    assert "t" in out
+
+
+def test_unfitted_masker(cluster_level_design, masker):
+    """Pass unfitted masker does not raise an error."""
+    target_var, tested_var = cluster_level_design
+
+    # cloning to pass an unfitted masker
+    masker = clone(masker)
+
+    permuted_ols(
+        tested_var,
+        target_var,
+        model_intercept=False,
+        n_perm=N_PERM,
+        random_state=0,
+        threshold=0.001,
+        masker=masker,
+    )
+
+
+def test_invalid_masker(cluster_level_design):
+    """Test invalid masker."""
+    target_var, tested_var = cluster_level_design
+
+    with pytest.raises(TypeError, match="'masker' must be of type"):
+        permuted_ols(
+            tested_var,
+            target_var,
+            tfce=True,
+            masker="foo",
+        )
+
+
 def test_sanitize_inputs_permuted_ols(design):
     """Smoke test for input sanitization."""
     target_vars, tested_vars, *_ = design
     _sanitize_inputs_permuted_ols(
         n_jobs=-1,
-        output_type="dict",
-        tfce=False,
-        threshold=None,
         target_vars=target_vars,
         tested_vars=tested_vars,
     )
@@ -778,65 +828,10 @@ def test_permuted_ols_warnings_n_perm_n_job(cluster_level_design, masker):
         permuted_ols(tested_var, target_var, n_perm=1, masker=masker, n_jobs=2)
 
 
-def test_cluster_level_parameters_warnings(cluster_level_design, masker):
-    """Test combinations of parameters related to cluster-level inference."""
-    target_var, tested_var = cluster_level_design
-
-    # masker is defined, but threshold is not.
-    # no cluster-level inference is performed, but there's a warning.
-    with pytest.warns(
-        FutureWarning,
-        match="'output_type'.*is deprecated",
-    ):
-        out = permuted_ols(
-            tested_var,
-            target_var,
-            model_intercept=False,
-            two_sided_test=False,
-            n_perm=N_PERM,
-            random_state=0,
-            masker=masker,
-            output_type="legacy",
-        )
-
-    assert isinstance(out, tuple)
-
-    # threshold is defined, but output_type is "legacy".
-    # raise a warning, and get a dictionary.
-    with pytest.warns(
-        Warning,
-        match="If 'threshold' is not None",
-    ):
-        out = permuted_ols(
-            tested_var,
-            target_var,
-            model_intercept=False,
-            two_sided_test=False,
-            n_perm=0,
-            random_state=0,
-            threshold=0.001,
-            masker=masker,
-            output_type="legacy",
-        )
-
-    assert isinstance(out, dict)
-
-    # output_type is "legacy".
-    # raise a deprecation warning, but get the standard output.
-    with pytest.warns(FutureWarning, match="will be removed in version"):
-        out = permuted_ols(
-            tested_var,
-            target_var,
-            model_intercept=False,
-            two_sided_test=False,
-            n_perm=N_PERM,
-            random_state=0,
-            output_type="legacy",
-        )
-
-    assert isinstance(out, tuple)
-
-
+# normalizing the all-zeros voxel divides 0 by 0
+@pytest.mark.filterwarnings(
+    "ignore:invalid value encountered in divide:RuntimeWarning"
+)
 def test_permuted_ols_no_covar_warning(rng):
     """Ensure that a warning is raised when a given voxel has all zeros."""
     target_var, tested_var, *_ = _create_design(
@@ -894,43 +889,6 @@ def test_permuted_ols_with_multiple_constants_and_covars_warnings(design):
         )
 
 
-def test_tfce_smoke_legacy_warnings():
-    """Check that requesting a legacy output throws a warning."""
-    target_var, tested_var, masker, *_ = _tfce_design()
-
-    # tfce is True, but output_type is "legacy".
-    # raise a warning, and get a dictionary.
-    with pytest.warns(UserWarning, match="Overriding."):
-        out = permuted_ols(
-            tested_var,
-            target_var,
-            model_intercept=False,
-            two_sided_test=False,
-            n_perm=0,
-            random_state=0,
-            masker=masker,
-            tfce=True,
-            output_type="legacy",
-        )
-
-    assert isinstance(out, dict)
-
-    # output_type is "legacy".
-    # raise a deprecation warning, but get the standard output.
-    with pytest.warns(FutureWarning, match="will be removed in version"):
-        out = permuted_ols(
-            tested_var,
-            target_var,
-            model_intercept=False,
-            two_sided_test=False,
-            n_perm=N_PERM,
-            random_state=0,
-            output_type="legacy",
-        )
-
-    assert isinstance(out, tuple)
-
-
 def test_permuted_ols_no_covar_n_job_error(dummy_design):
     """Check that an invalid n_jobs value will raise a ValueError."""
     target_var, tested_var, *_ = dummy_design
@@ -946,7 +904,7 @@ def test_permuted_ols_no_covar_n_job_error(dummy_design):
 
 
 def test_permuted_ols_target_vars_error(dummy_design):
-    """Checks dimension of target_var."""
+    """Check dimension of target_var."""
     target_var, tested_var, *_ = dummy_design
 
     with pytest.raises(
@@ -958,8 +916,189 @@ def test_permuted_ols_target_vars_error(dummy_design):
         )
 
 
+def test_permuted_ols_non_numerical_tested_vars_error(dummy_design):
+    """Check that tested variables contain numerical values."""
+    target_var, *_ = dummy_design
+    tested_var = np.resize(["face", "house"], target_var.shape[0])
+
+    with pytest.raises(
+        TypeError,
+        match="'tested_vars' must contain numerical or boolean values",
+    ):
+        permuted_ols(tested_var, target_var, n_perm=0)
+
+
+def test_permuted_ols_boolean_tested_vars(dummy_design):
+    """Check that boolean tested variables are supported."""
+    target_var, *_ = dummy_design
+    tested_var = np.resize([True, False], target_var.shape[0])
+
+    output = permuted_ols(tested_var, target_var, n_perm=0)
+
+    assert output["t"].shape == (1, target_var.shape[1])
+
+
+def test_permutation_indices_are_restricted_to_blocks():
+    """Restrict row permutations to exchangeability blocks."""
+    block_ids = _sanitize_exchangeability_blocks(
+        ["subject-1", "subject-1", "subject-2", "subject-2", "subject-2"],
+        n_samples=5,
+    )
+    block_indices = _get_block_indices(block_ids)
+    rng = np.random.RandomState(0)
+    identity = np.arange(block_ids.size)
+
+    permutations = [
+        _get_permutation_indices(rng, block_ids.size, block_indices)
+        for _ in range(20)
+    ]
+
+    for permutation in permutations:
+        assert_array_equal(np.sort(permutation), identity)
+        assert_array_equal(block_ids[permutation], block_ids)
+    assert any(not np.array_equal(p, identity) for p in permutations)
+
+
+def test_permutation_indices_are_identity_for_singleton_blocks():
+    """Singleton blocks have no valid non-identity permutation."""
+    block_ids = _sanitize_exchangeability_blocks([1, 2, 3], n_samples=3)
+    block_indices = _get_block_indices(block_ids)
+
+    permutation = _get_permutation_indices(
+        np.random.RandomState(0), block_ids.size, block_indices
+    )
+
+    assert_array_equal(permutation, np.arange(block_ids.size))
+
+
+def test_sign_flips_are_shared_within_blocks():
+    """All samples in a block receive the same random sign."""
+    block_ids = _sanitize_exchangeability_blocks([1, 1, 2, 2, 3], n_samples=5)
+    signs = _get_signs(np.random.RandomState(0), 5, block_ids)
+
+    for block_id in np.unique(block_ids):
+        block_signs = np.unique(signs[block_ids == block_id])
+        assert block_signs.size == 1
+    assert set(signs) == {-1, 1}
+
+
+@pytest.mark.parametrize(
+    "blocks, message",
+    [
+        ([[1, 1], [2, 2]], "one-dimensional"),
+        ([1, 2], "one value per sample"),
+        ([1, np.nan, 2, 2, 1, 1, 1, 1, 1, 1], "NaNs"),
+    ],
+)
+def test_permuted_ols_exchangeability_blocks_validation(
+    blocks, message, dummy_design
+):
+    """Invalid exchangeability block labels produce clear errors."""
+    target_var, tested_var, *_ = dummy_design
+
+    with pytest.raises(ValueError, match=message):
+        permuted_ols(
+            tested_var,
+            target_var,
+            n_perm=0,
+            exchangeability_blocks=blocks,
+        )
+
+
+@pytest.mark.parametrize(
+    "blocks, message",
+    [
+        ([np.datetime64("NaT"), np.datetime64("2020-01-01")], "NaTs"),
+        (np.array([None, "subject"], dtype=object), "missing values"),
+        (np.array([np.nan, "subject"], dtype=object), "missing values"),
+        (np.array([1, "subject"], dtype=object), "comparable scalar labels"),
+    ],
+)
+def test_sanitize_exchangeability_blocks_invalid_labels(blocks, message):
+    """Missing or incomparable labels produce clear errors."""
+    with pytest.raises((ValueError, TypeError), match=message):
+        _sanitize_exchangeability_blocks(blocks, n_samples=2)
+
+
+def test_block_permutation_matches_within_subject_contrast_reference():
+    """Block-restricted inference matches a direct paired-contrast test."""
+    rng = np.random.default_rng(0)
+    n_subjects = 8
+    n_voxels = 8
+    subject_offsets = rng.normal(size=(n_subjects, 1, n_voxels)) * 3
+    samples = subject_offsets + rng.normal(size=(n_subjects, 2, n_voxels))
+    samples[:, 1, :] += 0.3
+
+    blocks = np.repeat(np.arange(n_subjects), 2)
+    tested_vars = np.tile([0.0, 1.0], n_subjects)[:, np.newaxis]
+    subject_design = np.eye(n_subjects)[blocks]
+    common_kwargs = {
+        "model_intercept": False,
+        "n_perm": 63,
+        "random_state": 13,
+        "two_sided_test": True,
+    }
+
+    repeated_measure_data = samples.reshape(n_subjects * 2, n_voxels)
+    blocked = permuted_ols(
+        tested_vars,
+        repeated_measure_data,
+        confounding_vars=subject_design,
+        exchangeability_blocks=blocks,
+        **common_kwargs,
+    )
+    unrestricted = permuted_ols(
+        tested_vars,
+        repeated_measure_data,
+        confounding_vars=subject_design,
+        **common_kwargs,
+    )
+    reference = permuted_ols(
+        np.ones((n_subjects, 1)),
+        samples[:, 1, :] - samples[:, 0, :],
+        **common_kwargs,
+    )
+
+    blocked_p_values = 10 ** (-blocked["logp_max_t"])
+    unrestricted_p_values = 10 ** (-unrestricted["logp_max_t"])
+    reference_p_values = 10 ** (-reference["logp_max_t"])
+    assert_allclose(blocked_p_values, reference_p_values, atol=0.05)
+    assert np.mean(np.abs(blocked_p_values - reference_p_values)) < np.mean(
+        np.abs(unrestricted_p_values - reference_p_values)
+    )
+
+
+def test_permuted_ols_with_exchangeability_blocks(dummy_design):
+    """The public function accepts block-restricted permutations."""
+    target_var, tested_var, *_ = dummy_design
+    blocks = np.arange(tested_var.shape[0]) // 2
+
+    output = permuted_ols(
+        tested_var,
+        target_var,
+        model_intercept=False,
+        n_perm=N_PERM,
+        random_state=0,
+        exchangeability_blocks=blocks,
+    )
+
+    assert output["h0_max_t"].shape == (tested_var.shape[1], N_PERM)
+
+    intercept_output = permuted_ols(
+        np.ones_like(tested_var),
+        target_var,
+        model_intercept=False,
+        n_perm=N_PERM,
+        random_state=0,
+        exchangeability_blocks=blocks,
+    )
+
+    assert intercept_output["h0_max_t"].shape == (1, N_PERM)
+
+
+@pytest.mark.ai_generated
 def test_permuted_ols_type_n_perm(dummy_design):
-    """Checks type n_perm."""
+    """Check type n_perm."""
     target_var, tested_var, *_ = dummy_design
 
     with pytest.raises(TypeError, match="'n_perm' must be of type"):
@@ -989,7 +1128,9 @@ def test_cluster_level_parameters_error_no_masker(cluster_level_design):
     # but masker is not defined.
     with pytest.raises(
         ValueError,
-        match=r"If 'threshold' is not None, masker must be defined as well.",
+        match=(
+            "masker must be provided if tfce is True or threshold is not None"
+        ),
     ):
         permuted_ols(
             tested_var,

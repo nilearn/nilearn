@@ -21,7 +21,17 @@ More specifically:
 
 Notice that in this case the preprocessed :term:`bold<BOLD>` images
 were already normalized to the same :term:`MNI` space.
+
+.. admonition:: dataset
+
+   This example uses:
+
+   - the :ref:`language localizer demo dataset <language_localizer_demo>`
+   - the :ref:`fsaverage template <fsaverage>`
 """
+# %%
+#
+# .. include:: ../../../examples/mni_to_fsaverage.rst
 
 # %%
 # Fetch example :term:`BIDS` dataset
@@ -33,13 +43,17 @@ were already normalized to the same :term:`MNI` space.
 # The raw data subject folders only contain bold.json and events.tsv files,
 # while the derivatives folder includes the preprocessed files preproc.nii
 # and the confounds.tsv files.
+#
+# For more information
+# see the :ref:`dataset description <language_localizer_demo>`.
+#
 from nilearn.datasets import fetch_language_localizer_demo_dataset
 
 data = fetch_language_localizer_demo_dataset()
 
 # %%
-# Here is the location of the dataset on disk.
-data.data_dir
+# The dataset is organized in BIDS-like fashion on disk at this location.
+print(data.data_dir)
 
 # %%
 # Subject level models
@@ -187,3 +201,9 @@ report_slm = second_level_glm.generate_report(
 # .. include:: ../../../examples/report_note.rst
 #
 report_slm
+
+# %%
+# References
+# ----------
+#
+# .. footbibliography::

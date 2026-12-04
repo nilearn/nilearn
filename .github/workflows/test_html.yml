@@ -19,9 +19,19 @@ on:
     push:
         branches:
         -   main
+        paths:
+        -   nilearn/**/*
+        -   tox.ini
+        -   pyproject.toml
+        -   .github/workflows/test_html.yml
     pull_request:
         branches:
         -   '*'
+        paths:
+        -   nilearn/**/*
+        -   tox.ini
+        -   pyproject.toml
+        -   .github/workflows/test_html.yml
     workflow_dispatch:
 
 concurrency:
@@ -31,6 +41,15 @@ concurrency:
 # Force to use color
 env:
     FORCE_COLOR: true
+      # Must match the path used to restore the "Get cache from a previous
+      # doc build" step below, otherwise the restored data is never found by
+      # nilearn's fetchers (which default to ~/nilearn_data) and everything
+      # gets re-downloaded from the network on every run regardless of
+      # whether the cache was actually restored.
+    NILEARN_DATA: /home/runner/work/nilearn/nilearn/nilearn_data
+
+permissions:
+    contents: read
 
 jobs:
 
@@ -41,35 +60,37 @@ jobs:
         runs-on: ubuntu-latest
 
         steps:
-        -   uses: actions/checkout@v6
-
-        -   uses: actions/setup-node@v6
+        -   uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
             with:
-                node-version: 18
+                persist-credentials: false
+
+        -   uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+            with:
+                node-version: 24
 
         -   name: Install the latest version of uv
-            uses: astral-sh/setup-uv@v7
+            uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
             with:
-                python-version: '3.10'
+                python-version: '3.11'
 
         -   name: Key for cache based on month number
             run: date +%m > month_num;
 
         -   name: Get cache from a previous doc build
-            uses: actions/cache/restore@v5
+            uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
             with:
                 path: nilearn_data
                 key: data_cache-DocumentationBuilder_month-${{ hashFiles('month_num') }}
 
         -   name: Install tox
-            run: uv tool install tox --with=tox-uv --with=tox-gh-actions
+            run: uv tool install tox --with=tox-uv
 
         -   name: Run test on html output
             run: tox run -e test_html
 
         -   name: Upload reference, current and diff images from test
             if: success() || failure()
-            uses: actions/upload-artifact@v6
+            uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
             with:
                 name: image
                 path: tests/js/**/*.png

@@ -2,14 +2,13 @@
 
 import warnings
 from copy import deepcopy
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal
 
 import numpy as np
 import pandas as pd
 from nibabel import Nifti1Image
 from sklearn.utils.estimator_checks import check_is_fitted
 
-from nilearn._utils.bids import sanitize_look_up_table
 from nilearn._utils.docs import fill_doc
 from nilearn._utils.helpers import is_matplotlib_installed
 from nilearn._utils.logger import find_stack_level
@@ -26,7 +25,10 @@ from nilearn.image import (
     resample_img,
 )
 from nilearn.image.image import check_same_fov
-from nilearn.maskers._mixin import _LabelMaskerMixin
+from nilearn.maskers._mixin import (
+    _LabelMaskerMixin,
+    _MaskerReportDefaults,
+)
 from nilearn.maskers._utils import compute_middle_image
 from nilearn.maskers.base_masker import (
     BaseMasker,
@@ -34,6 +36,26 @@ from nilearn.maskers.base_masker import (
     mask_logger,
 )
 from nilearn.masking import load_mask_img
+from nilearn.nilearn_typing import (
+    ColormapLike,
+    Detrend,
+    DType,
+    HighPass,
+    LowPass,
+    MemoryLevel,
+    MemoryLike,
+    NiimgLike,
+    ReductionStrategy,
+    Signals,
+    SingleConfound,
+    SmoothingFwhm,
+    Standardize,
+    StandardizeConfounds,
+    TableLike,
+    Tr,
+    Verbose,
+)
+from nilearn.reporting.mixin import DEFAULT_ENGINE
 
 
 class _ExtractionFunctor:
@@ -44,13 +66,11 @@ class _ExtractionFunctor:
         labels_img,
         background_label,
         strategy,
-        keep_masked_labels,
         mask_img,
     ):
         self.labels_img = labels_img
         self.background_label = background_label
         self.strategy = strategy
-        self.keep_masked_labels = keep_masked_labels
         self.mask_img = mask_img
 
     def __call__(self, imgs):
@@ -61,7 +81,6 @@ class _ExtractionFunctor:
             self.labels_img,
             background_label=self.background_label,
             strategy=self.strategy,
-            keep_masked_labels=self.keep_masked_labels,
             mask_img=self.mask_img,
         )
         return signals, (labels, masked_labels_img)
@@ -107,7 +126,6 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
 
     %(masker_lut)s
 
-
     background_label : :obj:`int` or :obj:`float`, default=0
         Label used in labels_img to represent background.
 
@@ -121,7 +139,7 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
 
     %(smoothing_fwhm)s
 
-    %(standardize_false)s
+    %(standardize_none)s
 
     %(standardize_confounds)s
 
@@ -146,7 +164,7 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
           to the shape of the data if needed.
         - ``"labels"`` means that the ``mask_img`` and images provided
           to ``fit()`` are resampled to the shape and affine of ``labels_img``.
-        - ``"None"`` means no resampling:
+        - ``None`` means no resampling:
           if shapes and affines do not match, a :obj:`ValueError` is raised.
 
     %(memory)s
@@ -156,8 +174,6 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
     %(verbose0)s
 
     %(strategy)s
-
-    %(keep_masked_labels)s
 
     reports : :obj:`bool`, default=True
         If set to True, data is saved in order to produce a report.
@@ -194,14 +210,21 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
 
     memory_ : joblib memory cache
 
+    region_atlas_ : :obj:`nibabel.nifti1.Nifti1Image`
+        Regions definition as labels after applying the mask (if any).
+        The labels correspond to the indices in ``region_ids_``.
+        The region in ``region_atlas_``
+        that takes the value ``region_ids_[i]``
+        is used to compute the signal in ``region_signal[:, i]``.
+
+        .. nilearn_versionadded:: 0.15.0
 
     See Also
     --------
     nilearn.maskers.NiftiMasker
-
     """
 
-    _REPORT_DEFAULTS: ClassVar[dict[str, Any]] = {
+    _REPORT_DEFAULTS: ClassVar[_MaskerReportDefaults] = {
         "description": (
             "This report shows the regions defined by the labels of the mask."
         ),
@@ -209,33 +232,32 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
     }
     _template_name = "body_nifti_labels_masker.jinja"
 
-    # memory and memory_level are used by _utils.CacheMixin.
+    _allowed_engines = (DEFAULT_ENGINE, "brainsprite")
 
     def __init__(
         self,
-        labels_img=None,
-        labels=None,
-        lut=None,
-        background_label=0,
-        mask_img=None,
-        smoothing_fwhm=None,
-        standardize=False,
-        standardize_confounds=True,
-        high_variance_confounds=False,
-        detrend=False,
-        low_pass=None,
-        high_pass=None,
-        t_r=None,
-        dtype=None,
-        resampling_target="data",
-        memory=None,
-        memory_level=1,
-        verbose=0,
-        strategy="mean",
-        keep_masked_labels=False,
-        reports=True,
-        cmap=None,
-        clean_args=None,
+        labels_img: NiimgLike | None = None,
+        labels: list[str] | None = None,
+        lut: TableLike | None = None,
+        background_label: int | float = 0,
+        mask_img: NiimgLike | None = None,
+        smoothing_fwhm: SmoothingFwhm = None,
+        standardize: Standardize = None,
+        standardize_confounds: StandardizeConfounds = True,
+        high_variance_confounds: bool = False,
+        detrend: Detrend = False,
+        low_pass: LowPass = None,
+        high_pass: HighPass = None,
+        t_r: Tr = None,
+        dtype: DType = None,
+        resampling_target: Literal["data", "labels"] | None = "data",
+        memory: MemoryLike = None,
+        memory_level: MemoryLevel = 1,
+        verbose: Verbose = 0,
+        strategy: ReductionStrategy = "mean",
+        reports: bool = True,
+        cmap: ColormapLike = None,
+        clean_args: dict[str, Any] | None = None,
     ):
         self.labels_img = labels_img
         self.background_label = background_label
@@ -244,7 +266,6 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
         self.lut = lut
 
         self.mask_img = mask_img
-        self.keep_masked_labels = keep_masked_labels
 
         # Parameters for smooth_array
         self.smoothing_fwhm = smoothing_fwhm
@@ -305,7 +326,7 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
         labels_data[np.logical_not(mask_data)] = self.background_label
         region_ids_after_masking = np.unique(labels_data).tolist()
         masked_atlas = Nifti1Image(
-            labels_data.astype(np.int8), self.labels_img_.affine
+            labels_data.astype(np.int32), self.labels_img_.affine
         )
         removed_region_ids = [
             region_id
@@ -326,6 +347,7 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
         return masked_atlas, removed_region_ids, removed_region_names, display
 
     def _run_report_checks(self, **kwargs):
+
         super()._run_report_checks(**kwargs)
 
         if self._has_report_data():
@@ -359,8 +381,6 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
         labels_image = self._reporting_data["labels_image"]
 
         table = self.lut_.copy()
-        if hasattr(self, "_lut_"):
-            table = self._lut_.copy()
 
         table = table[["index", "name"]]
 
@@ -480,7 +500,7 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
 
         return display
 
-    def _fit(self, imgs):
+    def _fit(self, imgs=None):
         check_reduction_strategy(self.strategy)
         check_parameter_in_allowed(
             self.resampling_target,
@@ -505,75 +525,153 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
                 idx = self.labels.index("background")
                 self.labels[idx] = "Background"
 
-        self.lut_ = self._generate_lut()
+        if np.all(get_data(self.labels_img_) == self.background_label):
+            raise ValueError("Image has no label.")
 
+        self.lut_ = self._generate_lut()
         self._original_region_ids = self.lut_["index"].to_list()
 
-        if imgs is not None:
-            imgs_ = check_niimg(imgs, atleast_4d=True)
+        imgs_ = (
+            check_niimg(imgs, atleast_4d=True) if imgs is not None else None
+        )
+        ref_img = self._resample_at_fit(imgs_)
+        self._apply_mask_to_labels(ref_img)
+        self._filter_lut_to_surviving_labels()
+        self._set_report_data_at_fit(imgs)
 
-        # Check shapes and affines for resample.
+        mask_logger("fit_done", verbose=self.verbose)
+
+        return self
+
+    def _resample_at_fit(self, imgs_):
+        """Handle resampling of labels and mask at fit time."""
         if self.resampling_target is None:
             images = {"labels": self.labels_img_}
             if self.mask_img_ is not None:
                 images["mask"] = self.mask_img_
-            if imgs is not None:
+            if imgs_ is not None:
                 images["data"] = imgs_
             check_same_fov(raise_error=True, **images)
+            return self.labels_img_
 
-        # resample labels
-        if (
-            self.resampling_target == "data"
-            and imgs is not None
-            and not check_same_fov(
-                imgs_,
-                self.labels_img_,
-            )
-        ):
-            self.labels_img_ = self._resample_labels(imgs_)
-
-        # resample mask
         ref_img = None
-        if self.resampling_target == "data" and imgs is not None:
-            ref_img = imgs_
+        if self.resampling_target == "data":
+            if imgs_ is not None:
+                ref_img = imgs_
+            else:
+                warnings.warn(
+                    (
+                        "resampling_target='data' was requested "
+                        "but no image was passed at fit time. "
+                        "To avoid this warning, "
+                        "either change the resampling target "
+                        "or pass image to the fit method. "
+                        "This warning will become an exception "
+                        "in version 0.17.0."
+                    ),
+                    stacklevel=find_stack_level(),
+                    category=FutureWarning,
+                )
         elif self.resampling_target == "labels":
             ref_img = self.labels_img_
+
+        if (
+            self.resampling_target == "data"
+            and imgs_ is not None
+            and not check_same_fov(imgs_, self.labels_img_)
+        ):
+            mask_logger("resample_regions", verbose=self.verbose)
+            self.labels_img_ = self._resample_labels(imgs_)
+
         if (
             self.mask_img_ is not None
             and ref_img is not None
-            and not check_same_fov(
-                ref_img,
-                self.mask_img_,
-            )
+            and not check_same_fov(ref_img, self.mask_img_)
         ):
             mask_logger("resample_mask", verbose=self.verbose)
-
             self.mask_img_ = self._cache(resample_img, func_memory_level=2)(
                 self.mask_img_,
                 interpolation="nearest",
                 target_shape=ref_img.shape[:3],
                 target_affine=ref_img.affine,
             )
-
-            # Just check that the mask is valid
             load_mask_img(self.mask_img_)
 
+        return ref_img
+
+    def _apply_mask_to_labels(self, ref_img):
+        """Apply mask_img_ to labels_img_ if present on reference grid."""
+        if self.mask_img_ is None or ref_img is None:
+            self.region_atlas_ = self.labels_img_
+            return
+
+        labels_data = safe_get_data(
+            self.labels_img_, ensure_finite=True
+        ).copy()
+        mask_data = safe_get_data(self.mask_img_, ensure_finite=True).astype(
+            bool
+        )
+        labels_before_mask = {int(label) for label in np.unique(labels_data)}
+        labels_data[~mask_data] = self.background_label
+        labels_after_mask = {int(label) for label in np.unique(labels_data)}
+        labels_diff = labels_before_mask.difference(labels_after_mask)
+
+        if labels_diff:
+            if len(labels_after_mask) <= 1:
+                raise ValueError(
+                    "No label left after applying mask to the labels image."
+                )
+            warnings.warn(
+                "After applying mask to the labels image, "
+                "the following labels were removed: "
+                f"{labels_diff}. "
+                f"Out of {len(labels_before_mask)} labels, the "
+                "masked labels image only contains "
+                f"{len(labels_after_mask)} labels "
+                "(including background).",
+                stacklevel=find_stack_level(),
+            )
+        self.region_atlas_ = Nifti1Image(
+            labels_data.astype(np.int32), self.labels_img_.affine
+        )
+
+    def _filter_lut_to_surviving_labels(self):
+        """Filter self.lut_ to only contain
+        surviving labels in region_atlas_.
+        """
+        labels_surviving = set(np.unique(safe_get_data(self.region_atlas_)))
+        surviving_non_bg = [
+            x
+            for x in self._original_region_ids
+            if x in labels_surviving and x != self.background_label
+        ]
+        if self.background_label in labels_surviving:
+            desired_order = [self.background_label, *surviving_non_bg]
+        else:
+            desired_order = surviving_non_bg
+
+        mask = self.lut_["index"].isin(desired_order)
+        filtered_lut = self.lut_[mask]
+        self.lut_ = (
+            filtered_lut.set_index("index").loc[desired_order].reset_index()
+        )
+
+    def _set_report_data_at_fit(self, imgs):
+        """Initialize reporting data at fit time."""
         self._report_content["reports_at_fit_time"] = self.reports
-        if self.reports:
-            self._reporting_data = {
-                "labels_image": self.labels_img_,
-                "mask": self.mask_img_,
-                "dim": None,
-                "images": imgs,
-            }
-            if imgs is not None:
-                imgs, dims = compute_middle_image(imgs)
-                self._reporting_data["images"] = imgs
-                self._reporting_data["dim"] = dims
+        if not self.reports:
+            return
 
-        mask_logger("fit_done", verbose=self.verbose)
-
-        return self
+        self._reporting_data = {
+            "labels_image": self.region_atlas_,
+            "mask": self.mask_img_,
+            "dim": None,
+            "images": imgs,
+        }
+        if imgs is not None:
+            mid_imgs, dims = compute_middle_image(imgs)
+            self._reporting_data["images"] = mid_imgs
+            self._reporting_data["dim"] = dims
 
     def _check_labels(self):
         """Check labels.
@@ -593,7 +691,13 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
             )
 
     @fill_doc
-    def fit_transform(self, imgs, y=None, confounds=None, sample_mask=None):
+    def fit_transform(
+        self,
+        imgs,
+        y: None = None,
+        confounds: SingleConfound | list[SingleConfound] | None = None,
+        sample_mask=None,
+    ) -> Signals:
         """Prepare and perform signal extraction from regions.
 
         Parameters
@@ -614,7 +718,6 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
         Returns
         -------
         %(signals_transform_nifti)s
-
         """
         del y
         return self.fit(imgs).transform(
@@ -622,10 +725,19 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
         )
 
     def __sklearn_is_fitted__(self) -> bool:
-        return hasattr(self, "labels_img_") and hasattr(self, "lut_")
+        return (
+            hasattr(self, "labels_img_")
+            and hasattr(self, "lut_")
+            and hasattr(self, "region_atlas_")
+        )
 
     @fill_doc
-    def transform_single_imgs(self, imgs, confounds=None, sample_mask=None):
+    def transform_single_imgs(
+        self,
+        imgs,
+        confounds: SingleConfound | list[SingleConfound] | None = None,
+        sample_mask=None,
+    ):
         """Extract signals from a single 4D niimg.
 
         Parameters
@@ -640,21 +752,9 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
 
             .. nilearn_versionadded:: 0.8.0
 
-        Attributes
-        ----------
-        region_atlas_ : Niimg-like object
-            Regions definition as labels.
-            The labels correspond to the indices in ``region_ids_``.
-            The region in ``region_atlas_``
-            that takes the value ``region_ids_[i]``
-            is used to compute the signal in ``region_signal[:, i]``.
-
-            .. nilearn_versionadded:: 0.10.3
-
         Returns
         -------
         %(signals_transform_nifti)s
-
         """
         check_is_fitted(self)
 
@@ -714,6 +814,14 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
                     target_shape=imgs_.shape[:3],
                     target_affine=imgs_.affine,
                 )
+                labels_data = get_data(labels_img_)
+                mask_data = get_data(mask_img_).astype(bool)
+                masked_labels_data = labels_data[mask_data, ...]
+                if np.all(masked_labels_data == 0):
+                    raise ValueError(
+                        "No label left after applying mask "
+                        "to the labels image."
+                    )
 
             # Remove imgs_ from memory before loading the same image
             # in filter_and_extract.
@@ -722,6 +830,19 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
         target_shape = None
         target_affine = None
         if self.resampling_target == "labels":
+            imgs_ = check_niimg(imgs, atleast_4d=True)
+            if not check_same_fov(labels_img_, imgs_):
+                warnings.warn(
+                    (
+                        "Resampling images at transform time...\n"
+                        "To avoid this warning, make sure to resample the "
+                        "images you want to transform to the shape of the "
+                        "maps or set resampling_target to 'data'."
+                    ),
+                    stacklevel=find_stack_level(),
+                )
+            del imgs_
+
             target_shape = labels_img_.shape[:3]
             target_affine = labels_img_.affine
 
@@ -732,7 +853,7 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
 
         sklearn_output_config = getattr(self, "_sklearn_output_config", None)
 
-        region_signals, (ids, masked_atlas) = self._cache(
+        region_signals, (ids, _) = self._cache(
             filter_and_extract,
             ignore=["verbose", "memory", "memory_level"],
         )(
@@ -742,14 +863,12 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
                 labels_img_,
                 self.background_label,
                 self.strategy,
-                self.keep_masked_labels,
                 mask_img_,
             ),
             # Pre-processing
             params,
             confounds=confounds,
             sample_mask=sample_mask,
-            dtype=self.dtype,
             # Caching
             memory=self.memory_,
             memory_level=self.memory_level,
@@ -757,32 +876,33 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
             sklearn_output_config=sklearn_output_config,
         )
 
-        # Create a lut that may be different from the fitted lut_
-        # and whose rows are sorted according
-        # to the columns in the region_signals array.
-        self._lut_ = self.lut_.copy()
+        if len(ids) != self.n_elements_:
+            warnings.warn(
+                (
+                    "Due to masking/resampling done at transform time, "
+                    "more labels were dropped. "
+                    "The extracted data will not have the shape "
+                    "expected by 'inverse_transform()'. "
+                    "To avoid this issue use 'fit_transform()'."
+                ),
+                stacklevel=find_stack_level(),
+            )
 
-        labels = set(np.unique(safe_get_data(self.labels_img_)))
-        desired_order = [*ids]
-        if self.background_label in labels:
-            desired_order = [self.background_label, *ids]
+        imgs = load_img(imgs)
 
-        mask = self.lut_["index"].isin(desired_order)
-        self._lut_ = self._lut_[mask]
-        self._lut_ = sanitize_look_up_table(
-            self._lut_, atlas=np.array(desired_order)
+        target_dtype = self._get_target_dtype(imgs)
+
+        # target_dtype is None: no explicit dtype was requested,
+        # so keep the dtype produced by the extraction/cleaning pipeline
+        # (e.g. float after standardize)
+        # instead of forcing it back to the source image's dtype.
+        return (
+            region_signals
+            if target_dtype is None
+            else region_signals.astype(target_dtype)
         )
-        self._lut_ = (
-            self._lut_.set_index("index").loc[desired_order].reset_index()
-        )
-
-        self.region_atlas_ = masked_atlas
-
-        return region_signals
 
     def _resample_labels(self, imgs_):
-        mask_logger("resample_regions", verbose=self.verbose)
-
         labels_before_resampling = set(
             np.unique(safe_get_data(self.labels_img_))
         )
@@ -792,7 +912,16 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
             target_shape=imgs_.shape[:3],
             target_affine=imgs_.affine,
         )
+
+        # labels_after_resampling also include the background value,
+        # so its minimum value should be 1
         labels_after_resampling = set(np.unique(safe_get_data(labels_img_)))
+        # (using <= for some weird edge cases
+        # where we would not even get some background voxels)
+        if len(labels_after_resampling) <= 1:
+            raise ValueError(
+                "No label left after resampling the labels image."
+            )
         if labels_diff := labels_before_resampling.difference(
             labels_after_resampling
         ):
@@ -808,7 +937,7 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
         return labels_img_
 
     @fill_doc
-    def inverse_transform(self, signals):
+    def inverse_transform(self, signals: Signals) -> Nifti1Image:
         """Compute :term:`voxel` signals from region signals.
 
         Any mask given at initialization is taken into account.
@@ -824,9 +953,8 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
         Returns
         -------
         %(img_inv_transform_nifti)s
-
         """
-        from ..regions import signal_extraction
+        from nilearn.regions import signal_extraction
 
         check_is_fitted(self)
 
@@ -834,9 +962,13 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
 
         mask_logger("inverse_transform", verbose=self.verbose)
 
-        return signal_extraction.signals_to_img_labels(
+        img = signal_extraction.signals_to_img_labels(
             signals,
-            self.labels_img_,
-            self.mask_img_,
+            self.region_atlas_,
+            mask_img=None,
             background_label=self.background_label,
         )
+
+        img = self._post_process_inverse_transform(signals, img)
+
+        return img

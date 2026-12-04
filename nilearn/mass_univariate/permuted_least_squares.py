@@ -16,7 +16,11 @@ from nilearn import image
 from nilearn._utils import logger
 from nilearn._utils.docs import fill_doc
 from nilearn._utils.logger import find_stack_level, readable_time
-from nilearn._utils.param_validation import check_params
+from nilearn._utils.param_validation import (
+    check_is_of_allowed_type,
+    check_params,
+)
+from nilearn.maskers import MultiNiftiMasker, NiftiMasker
 from nilearn.masking import apply_mask
 from nilearn.mass_univariate._utils import (
     calculate_cluster_measures,
@@ -28,13 +32,97 @@ from nilearn.mass_univariate._utils import (
 )
 
 
-def _permuted_ols_on_chunk(
+def _sanitize_exchangeability_blocks(exchangeability_blocks, n_samples):
+    """Validate and encode exchangeability block labels."""
+    if exchangeability_blocks is None:
+        return None
+
+    try:
+        blocks = np.asarray(exchangeability_blocks)
+    except (TypeError, ValueError) as exc:
+        raise TypeError(
+            "'exchangeability_blocks' must be a one-dimensional array."
+        ) from exc
+
+    if blocks.ndim != 1:
+        raise ValueError(
+            "'exchangeability_blocks' must be a one-dimensional array."
+        )
+    if blocks.size != n_samples:
+        raise ValueError(
+            "'exchangeability_blocks' must contain one value per sample. "
+            f"You provided {blocks.size} values for {n_samples} samples."
+        )
+
+    if blocks.dtype.kind in "fc" and np.isnan(blocks).any():
+        raise ValueError("'exchangeability_blocks' must not contain NaNs.")
+    if blocks.dtype.kind in "mM" and np.isnat(blocks).any():
+        raise ValueError("'exchangeability_blocks' must not contain NaTs.")
+    if blocks.dtype.kind == "O" and any(
+        value is None
+        or (isinstance(value, float | np.floating) and np.isnan(value))
+        for value in blocks
+    ):
+        raise ValueError(
+            "'exchangeability_blocks' must not contain missing values."
+        )
+
+    try:
+        _, block_ids = np.unique(blocks, return_inverse=True)
+    except (TypeError, ValueError) as exc:
+        raise TypeError(
+            "'exchangeability_blocks' must contain comparable scalar labels."
+        ) from exc
+
+    return block_ids
+
+
+def _get_block_indices(exchangeability_blocks):
+    """Return sample indices for blocks that contain multiple samples."""
+    if exchangeability_blocks is None:
+        return None
+
+    n_blocks = int(exchangeability_blocks.max()) + 1
+    block_indices = []
+    for block_id in range(n_blocks):
+        indices = np.flatnonzero(exchangeability_blocks == block_id)
+        if indices.size > 1:
+            block_indices.append(indices)
+    return block_indices
+
+
+def _get_permutation_indices(rng, n_samples, block_indices):
+    """Get sample indices permuted within their exchangeability blocks."""
+    if block_indices is None:
+        return rng.permutation(n_samples)
+
+    indices = np.arange(n_samples)
+    permutation = indices.copy()
+    for indices_in_block in block_indices:
+        permutation[indices_in_block] = rng.permutation(indices_in_block)
+
+    return permutation
+
+
+def _get_signs(rng, n_samples, exchangeability_blocks):
+    """Draw sign flips independently per sample or per block."""
+    if exchangeability_blocks is None:
+        return rng.randint(2, size=n_samples) * 2 - 1
+
+    n_blocks = int(exchangeability_blocks.max()) + 1
+    block_signs = rng.randint(2, size=n_blocks) * 2 - 1
+    return block_signs[exchangeability_blocks]
+
+
+@fill_doc
+def _permuted_ols_on_chunk(  # numpydoc ignore=RT05
     scores_original_data,
     tested_vars,
     target_vars,
     thread_id,
     threshold=None,
     confounding_vars=None,
+    exchangeability_blocks=None,
     masker=None,
     n_perm=10000,
     n_perm_chunk=10000,
@@ -75,6 +163,11 @@ def _permuted_ols_on_chunk(
              or None, default=None
         Clinical data (covariates).
 
+    exchangeability_blocks : array-like of shape=(n_samples,) or None
+        Encoded labels specifying which samples may be permuted together.
+        Samples are only permuted within the same block. For intercept tests,
+        sign flips are shared by all samples in a block.
+
     masker : None or :class:`~nilearn.maskers.NiftiMasker` or \
             :class:`~nilearn.maskers.MultiNiftiMasker` or None, default=None
         A mask to be used on the data.
@@ -92,11 +185,11 @@ def _permuted_ols_on_chunk(
     n_perm_chunk : int, default=10000
         Number of permutations to be performed.
 
-    intercept_test : boolean, default=True
+    intercept_test : :obj:`bool`, default=True
         Change the permutation scheme (swap signs for intercept,
         switch labels otherwise). See :footcite:t:`Fisher1935`.
 
-    two_sided_test : boolean, default=True
+    two_sided_test : :obj:`bool`, default=True
         If True, performs an unsigned t-test. Both positive and negative
         effects are considered; the null hypothesis is that the effect is zero.
         If False, only positive effects are considered as relevant. The null
@@ -161,7 +254,6 @@ def _permuted_ols_on_chunk(
     References
     ----------
     .. footbibliography::
-
     """
     # initialize the seed of the random generator
     rng = check_random_state(random_state)
@@ -186,27 +278,32 @@ def _permuted_ols_on_chunk(
         h0_csfwe_part = np.empty((n_regressors, n_perm_chunk))
         h0_cmfwe_part = np.empty((n_regressors, n_perm_chunk))
 
+    block_indices = _get_block_indices(exchangeability_blocks)
+
     for i_perm in range(n_perm_chunk):
+        permuted_tested_vars = tested_vars
+        permuted_target_vars = target_vars
+        permuted_confounding_vars = confounding_vars
+
         if intercept_test:
-            # sign swap (random multiplication by 1 or -1)
-            target_vars = target_vars * (
-                rng.randint(2, size=(n_samples, 1)) * 2 - 1
-            )
+            signs = _get_signs(rng, n_samples, exchangeability_blocks)
+            permuted_target_vars = target_vars * signs[:, np.newaxis]
         else:
-            # shuffle data
-            # Regarding computation costs, we choose to shuffle testvars
-            # and covars rather than fmri_signal.
-            # Also, it is important to shuffle tested_vars and covars
-            # jointly to simplify t-scores computation (null dot product).
-            shuffle_idx = rng.permutation(n_samples)
-            tested_vars = tested_vars[shuffle_idx]
+            # Shuffle tested variables and covariates jointly rather than
+            # the fMRI signal. Keep the shuffle within exchangeability blocks.
+            shuffle_idx = _get_permutation_indices(
+                rng, n_samples, block_indices
+            )
+            permuted_tested_vars = tested_vars[shuffle_idx]
             if confounding_vars is not None:
-                confounding_vars = confounding_vars[shuffle_idx]
+                permuted_confounding_vars = confounding_vars[shuffle_idx]
 
         # OLS regression on randomized data
         perm_scores = np.asfortranarray(
             t_score_with_covars_and_normalized_design(
-                tested_vars, target_vars, confounding_vars
+                permuted_tested_vars,
+                permuted_target_vars,
+                permuted_confounding_vars,
             )
         )
 
@@ -295,7 +392,7 @@ def _permuted_ols_on_chunk(
 
 
 @fill_doc
-def permuted_ols(
+def permuted_ols(  # numpydoc ignore=RT05
     tested_vars,
     target_vars,
     confounding_vars=None,
@@ -308,8 +405,8 @@ def permuted_ols(
     masker=None,
     tfce=False,
     threshold=None,
-    output_type="dict",
-):
+    exchangeability_blocks=None,
+) -> dict[str, np.ndarray]:
     """Massively univariate group analysis with permuted OLS.
 
     Tested variates are independently fitted to target variates descriptors
@@ -341,7 +438,16 @@ def permuted_ols(
     Parameters
     ----------
     tested_vars : array-like, shape=(n_samples, n_regressors)
-        Explanatory variates, fitted and tested independently from each others.
+        Numerical or boolean labels for explanatory variates; fitted and tested
+        independently of each other.
+
+        .. note::
+
+            ``permuted_ols`` can support a wide range of analysis designs,
+            depending on the numerical labels in ``tested_var``.
+            For example, if you wished to perform a one-sample test,
+            you could simply provide an array of ones
+            (e.g., ``np.ones(n_samples)``).
 
     target_vars : array-like, shape=(n_samples, n_descriptors)
         :term:`fMRI` data to analyze according
@@ -402,83 +508,18 @@ def permuted_ols(
 
         .. nilearn_versionadded:: 0.9.2
 
-    output_type : {'legacy', 'dict'}, default="dict"
-        Determines how outputs should be returned.
-        The two options are:
+    exchangeability_blocks : array-like, shape=(n_samples,), default=None
+        Labels identifying groups of samples that may be exchanged. Samples
+        are permuted only within the same block. During sign-flipping tests,
+        one sign is drawn per block and applied to all its samples. If None,
+        the existing unrestricted permutation scheme is used.
 
-        -   'legacy': return a pvals, score_orig_data, and h0_fmax.
-        -   'dict': return a dictionary containing output arrays.
-            Additionally, if ``tfce`` is True or ``threshold`` is not None,
-            ``output_type`` will automatically be set to 'dict'.
-
-        .. nilearn_deprecated:: 0.9.2
-
-            This parameter will be removed completely in nilearn>= 0.15.
-
-        .. nilearn_versionadded:: 0.9.2
-
-        .. nilearn_versionchanged:: 0.13.0
-
-            The default was changed to ``'dict'``.
+        .. nilearn_versionadded:: 0.15.0
 
     Returns
     -------
-    pvals : array-like, shape=(n_regressors, n_descriptors)
-        Negative log10 p-values associated with the significance test of the
-        n_regressors explanatory variates against the n_descriptors target
-        variates. Family-wise corrected p-values.
-
-        .. note::
-
-            This is returned if ``output_type`` == 'legacy'.
-
-        .. nilearn_deprecated:: 0.9.2
-
-            The 'legacy' option for ``output_type`` is deprecated.
-            The default value will change to 'dict' in 0.13,
-            and the ``output_type`` parameter will be removed in 0.15.
-
-    score_orig_data : numpy.ndarray, shape=(n_regressors, n_descriptors)
-        t-statistic associated with the significance test of the n_regressors
-        explanatory variates against the n_descriptors target variates.
-        The ranks of the scores into the h0 distribution correspond to the
-        p-values.
-
-        .. note::
-
-            This is returned if ``output_type`` == 'legacy'.
-
-        .. nilearn_deprecated:: 0.9.2
-
-            The 'legacy' option for ``output_type`` is deprecated.
-            The default value will change to 'dict' in 0.13,
-            and the ``output_type`` parameter will be removed in 0.15.
-
-    h0_fmax : array-like, shape=(n_regressors, n_perm)
-        Distribution of the (max) t-statistic under the null hypothesis
-        (obtained from the permutations). Array is sorted.
-
-        .. note::
-
-            This is returned if ``output_type`` == 'legacy'.
-
-        .. nilearn_deprecated:: 0.9.2
-
-            The 'legacy' option for ``output_type`` is deprecated.
-            The default value will change to 'dict' in 0.13,
-            and the ``output_type`` parameter will be removed in 0.15.
-
-        .. nilearn_versionchanged:: 0.9.2
-
-            Return H0 for all regressors, instead of only the first one.
-
     outputs : :obj:`dict`
         Output arrays, organized in a dictionary.
-
-        .. note::
-
-            This is returned if ``output_type`` == 'dict'.
-            This will be the default output starting in version 0.13.
 
         .. nilearn_versionadded:: 0.9.2
 
@@ -580,14 +621,50 @@ def permuted_ols(
     ----------
     .. footbibliography::
 
+    Examples
+    --------
+
+    .. plot::
+
+        >>> import numpy as np
+        >>>
+        >>> from matplotlib import pyplot as plt
+        >>>
+        >>> from nilearn.mass_univariate import permuted_ols
+        >>>
+        >>> n_samples = 1000
+        >>> seed = 42
+        >>> target_var = np.random.RandomState(seed).randn(n_samples, 1)
+        >>> tested_var = np.ones(n_samples, dtype="f8").reshape((-1, 1))
+        >>>
+        >>> output = permuted_ols(tested_var,
+        ...                       target_var,
+        ...                       model_intercept=False,
+        ...                       n_perm=2000,
+        ...                       random_state=seed,
+        ... )
+        >>>
+        >>> _, ax = plt.subplots()
+        >>> _ = ax.hist(output["h0_max_t"][0], bins=100)
+        >>> _ = ax.plot([output["t"][0], output["t"][0]],
+        ...              [0, 60],
+        ...              color="r",
+        ...              linewidth=3,
+        ... )
+        >>> _ = ax.text(x=output["t"][0][0],
+        ...              y=61,
+        ...              s=f"-log(p) = {output['logp_max_t'][0]}",
+        ...              size=14,
+        ... )
+        >>> _ = ax.set(xlabel="t-statistic",
+        ...            title="Distribution max t-statistic under $H_0$")
+        >>> plt.show()
     """
     check_params(locals())
-    _check_inputs_permuted_ols(n_jobs, tfce, masker, threshold, target_vars)
+    _check_inputs_permuted_ols(n_jobs, target_vars)
 
-    n_jobs, output_type, target_vars, tested_vars = (
-        _sanitize_inputs_permuted_ols(
-            n_jobs, output_type, tfce, threshold, target_vars, tested_vars
-        )
+    n_jobs, target_vars, tested_vars = _sanitize_inputs_permuted_ols(
+        n_jobs, target_vars, tested_vars
     )
 
     # initialize the seed of the random generator
@@ -596,6 +673,9 @@ def permuted_ols(
     n_descriptors = target_vars.shape[1]
 
     n_samples, n_regressors = tested_vars.shape
+    exchangeability_blocks = _sanitize_exchangeability_blocks(
+        exchangeability_blocks, n_samples
+    )
 
     intercept_test = n_regressors == np.unique(tested_vars).size == 1
 
@@ -710,7 +790,12 @@ def permuted_ols(
     bin_struct = generate_binary_structure(3, 1)
 
     tfce_original_data = None
+
     if tfce:
+        masker = _ensure_masker(
+            masker, "A masker must be provided if tfce is True."
+        )
+
         scores_4d = masker.inverse_transform(
             scores_original_data.T
         ).get_fdata()
@@ -730,13 +815,17 @@ def permuted_ols(
 
     # 0 or negative number of permutations => original data scores only
     if n_perm <= 0:
-        if output_type == "legacy":
-            return np.asarray([]), scores_original_data.T, np.asarray([])
-
         out = {"t": scores_original_data.T}
-        if tfce:
+        if tfce and tfce_original_data is not None:
             out["tfce"] = tfce_original_data.T
         return out
+
+    if tfce or threshold is not None:
+        masker = _ensure_masker(
+            masker,
+            "A masker must be provided if tfce is True "
+            "or threshold is not None.",
+        )
 
     # Permutations
     # parallel computing units perform a reduced number of permutations each
@@ -770,6 +859,7 @@ def permuted_ols(
             thread_id=thread_id + 1,
             threshold=threshold_t,
             confounding_vars=covars_orthonormalized,
+            exchangeability_blocks=exchangeability_blocks,
             masker=masker,
             n_perm=n_perm,
             n_perm_chunk=n_perm_chunk,
@@ -800,9 +890,6 @@ def permuted_ols(
         vfwe_scores_as_ranks += scores_as_ranks_part
 
     vfwe_pvals = (n_perm + 1 - vfwe_scores_as_ranks) / float(1 + n_perm)
-
-    if output_type == "legacy":
-        return (-np.log10(vfwe_pvals), scores_original_data.T, vfwe_h0)
 
     outputs = {
         "t": scores_original_data.T,
@@ -867,9 +954,19 @@ def _compute_t_stat_threshold(
     )
 
 
-def _check_inputs_permuted_ols(
-    n_jobs, tfce, masker, threshold, target_vars
-) -> None:
+def _ensure_masker(
+    masker: NiftiMasker | MultiNiftiMasker | None, message: str
+) -> NiftiMasker | MultiNiftiMasker:
+    """Raise if ``masker`` is None, otherwise return it fitted."""
+    if masker is None:
+        raise ValueError(message)
+    check_is_of_allowed_type(masker, (NiftiMasker, MultiNiftiMasker), "masker")
+    if not masker.__sklearn_is_fitted__():
+        masker.fit()
+    return masker
+
+
+def _check_inputs_permuted_ols(n_jobs, target_vars) -> None:
     # invalid according to joblib's conventions
     if n_jobs == 0:
         raise ValueError(
@@ -878,14 +975,6 @@ def _check_inputs_permuted_ols(
             "or -1 for all CPUs, "
             "or a negative number (-i) for 'all but (i-1)' CPUs "
             "(joblib conventions)."
-        )
-    # check that masker is provided if it is needed
-    if tfce and not masker:
-        raise ValueError("A masker must be provided if tfce is True.")
-
-    if (threshold is not None) and (masker is None):
-        raise ValueError(
-            "If 'threshold' is not None, masker must be defined as well."
         )
 
     # make target_vars F-ordered to speed-up computation
@@ -896,44 +985,21 @@ def _check_inputs_permuted_ols(
         )
 
 
-def _sanitize_inputs_permuted_ols(
-    n_jobs, output_type, tfce, threshold, target_vars, tested_vars
-):
+def _sanitize_inputs_permuted_ols(n_jobs, target_vars, tested_vars):
+    tested_vars = np.asanyarray(tested_vars)
+    if not (
+        np.issubdtype(tested_vars.dtype, np.number)
+        or np.issubdtype(tested_vars.dtype, np.bool_)
+    ):
+        raise TypeError(
+            "'tested_vars' must contain numerical or boolean values."
+        )
+
     # check n_jobs (number of CPUs)
     if n_jobs < 0:
         n_jobs = max(1, joblib.cpu_count() - int(n_jobs) + 1)
     else:
         n_jobs = min(n_jobs, joblib.cpu_count())
-
-    # Resolve the output_type as well
-    if tfce and output_type == "legacy":
-        warnings.warn(
-            'If "tfce" is set to True, "output_type" must be set to "dict". '
-            "Overriding.",
-            stacklevel=find_stack_level(),
-        )
-        output_type = "dict"
-
-    if (threshold is not None) and (output_type == "legacy"):
-        warnings.warn(
-            "If 'threshold' is not None, 'output_type' must be set to 'dict'. "
-            "Overriding.",
-            stacklevel=find_stack_level(),
-        )
-        output_type = "dict"
-
-    if output_type == "legacy":
-        # TODO (nilearn >= 0.15.0)
-        warnings.warn(
-            category=FutureWarning,
-            message=(
-                "The 'output_type' parameter for 'permuted_ols' is "
-                "deprecated. "
-                "It will be removed in version 0.15.\n"
-                'Change its value to "dict" to silence this warning.'
-            ),
-            stacklevel=find_stack_level(),
-        )
 
     target_vars = np.asfortranarray(target_vars)  # efficient for chunking
 
@@ -949,7 +1015,7 @@ def _sanitize_inputs_permuted_ols(
     if tested_vars.ndim == 1:
         tested_vars = np.atleast_2d(tested_vars).T
 
-    return n_jobs, output_type, target_vars, tested_vars
+    return n_jobs, target_vars, tested_vars
 
 
 def _prepare_output_permuted_ols(
@@ -1009,6 +1075,11 @@ def _prepare_output_permuted_ols(
             return_counts=True,
         )
         assert cluster_labels[0] == 0  # the background
+
+        # int32 avoids nifti int64 warnings when building images from sizes
+        cluster_dict["size_regressor"] = cluster_dict["size_regressor"].astype(
+            np.int32
+        )
 
         # Replace background's "cluster size" w zeros
         cluster_dict["size_regressor"][0] = 0

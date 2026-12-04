@@ -13,11 +13,15 @@ If you have issues when using Nilearn, or if you have questions on how to use it
 please don't hesitate to reach out!
 
 There are currently three ways to interact with the Nilearn team:
-through the :neurostars:`neurostars <>` forum, our :nilearn-gh:`github <>` issues,
-and through our weekly `drop-in hours <https://arewemeetingyet.com/UTC/2023-01-18/16:00/w/Nilearn%20Drop-in%20Hours>`_,
-usually **every Wednesday from 4pm to 5pm UTC**.
-We post on our `Bluesky account <https://bsky.app/profile/nilearn.bsky.social>`_ in advance to let you know
-if the drop-in hours are happening that week.
+
+* through the :neurostars:`neurostars <>` forum
+
+* our :nilearn-gh:`github <>` issues
+
+* through our weekly `drop-in hours <https://arewemeetingyet.com/UTC/2023-01-18/16:00/w/Nilearn%20Drop-in%20Hours>`_,
+  usually **every Wednesday from 4pm to 5pm UTC**.
+  We post on our `Bluesky account <https://bsky.app/profile/nilearn.bsky.social>`_ in advance
+  to let you know if the drop-in hours are happening that week.
 
 If you have a *usage question*, that is if you need help troubleshooting scripts using Nilearn,
 we would appreciate it if you either ask it during the drop-in hours
@@ -88,6 +92,14 @@ If you want to contribute code:
   please check :nilearn-gh:`good first issues <labels/Good%20first%20issue>`
   to get started, :nilearn-gh:`known bugs <labels/Bug>`,
   or :nilearn-gh:`proposed enhancements <labels/Enhancement>`.
+
+  If you want to help with a known issue,
+  make sure it has not been assigned to someone else
+  or that no open PR is associated with that issue.
+
+  If you want an issue to be assigned to you,
+  notify the Nilearn dev-team by adding ``@nilearn/triaging``
+  to one comment in the issue.
 
 Please see the :ref:`contributing_code` section for more detailed information, including
 instructions for  `Setting up your environment`_ and a description of the `Contribution Guidelines`_.
@@ -168,7 +180,7 @@ As a rule of thumb:
 Adding atlases and datasets
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Downloaders for new atlases datasets are usually discouraged.
+Downloaders for new atlases and datasets are usually discouraged.
 
 There is no intention to provide a comprehensive collection of downloaders
 for the most widely used atlases and datasets.
@@ -354,7 +366,7 @@ Associated entry in ``CITATION.cff``:
         - given-names: Dimitri Papadopoulos
           family-names: Orfanos
           website: https://github.com/DimitriPapadopoulos
-          affiliation: NeuroSpin, C.E.A., Université Paris-Saclay, Gif-sur-Yvette, France
+          affiliation: NeuroSpin, CEA, Université Paris-Saclay, Gif-sur-Yvette, France
           orcid: https://orcid.org/0000-0002-1242-8990
 
 
@@ -428,6 +440,75 @@ This is also useful for writing unit tests.
 
 Writing small functions is not always possible, and we do not recommend trying to reorganize larger,
 but well-tested, older functions in the codebase, unless there is a strong reason to do so (e.g., when adding a new feature).
+
+Examples in docstrings
+^^^^^^^^^^^^^^^^^^^^^^
+
+Where possible an ``Examples`` section should be present in the docstring
+of a public function or method.
+
+To facilitate users to copy-paste those examples,
+they should be written as single block
+with inline comments.
+
+So it is better to do:
+
+      >>> # Create a 4D image with one volume of ones and one of zeros
+      >>> import numpy as np
+      >>> from nibabel import Nifti1Image
+      >>> shape = (2, 2, 2, 1)
+      >>> img = Nifti1Image(np.concatenate([np.ones(shape),
+      ...                                   np.zeros(shape)],
+      ...                                  axis=-1),
+      ...                   affine=np.eye(4),
+      ...                   dtype=np.int32)
+      >>>
+      >>> # Compute the mean image and get its content as a numpy array
+      >>> from nilearn.image import mean_img
+      >>> mean_image = mean_img(img)
+      >>> mean_image.get_fdata()
+      array([[[0.5, 0.5],
+                  [0.5, 0.5]],
+            [[0.5, 0.5],
+                  [0.5, 0.5]]])
+
+Than to do:
+
+
+      Create a 4D image with one volume of ones and one of zeros
+
+      >>> import numpy as np
+      >>> from nibabel import Nifti1Image
+      >>> shape = (2, 2, 2, 1)
+      >>> img = Nifti1Image(np.concatenate([np.ones(shape),
+      ...                                   np.zeros(shape)],
+      ...                                  axis=-1),
+      ...                   affine=np.eye(4),
+      ...                   dtype=np.int32)
+
+      Compute the mean image and get its content as a numpy array
+
+      >>> from nilearn.image import mean_img
+      >>> mean_image = mean_img(img)
+      >>> mean_image.get_fdata()
+      array([[[0.5, 0.5],
+                  [0.5, 0.5]],
+            [[0.5, 0.5],
+                  [0.5, 0.5]]])
+
+The latter can still be used to break several independent examples.
+
+Thanks to the `plot_directive <https://matplotlib.org/stable/api/sphinxext_plot_directive_api.html>`_
+from matplotlib,
+it is possible to plot the output of an example directly in the HTML documentation::
+
+      .. plot::
+
+            import matplotlib.pyplot as plt
+            plt.plot([1, 2, 3], [4, 5, 6])
+            plt.title("A plotting example")
+
+
 
 APIs of nilearn objects
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -535,21 +616,21 @@ This is implemented via a pre-commit hook.
 
 .. _pre_commit:
 
-Pre-commit
-----------
+Pre-commit/Prek
+---------------
 
-We use `pre-commit <https://pre-commit.com/>`__
+We use `prek <https://prek.j178.dev/>`__
 to run a set of linters and autoformatters on the codebase.
 
-To install pre-commit, run:
+To install prek, run:
 
 .. code-block:: bash
 
-      pip install pre-commit
+      pip install prek
 
 .. note::
 
-      Pre-commit will already be installed if you installed
+      Prek will already be installed if you installed
       the ``dev`` or ``style`` developers dependencies of nilearn
       with::
 
@@ -563,9 +644,9 @@ Then run the following to install the pre-commit hooks:
 
 .. code-block:: bash
 
-      pre-commit install
+      prek install
 
-Pre-commit will then run all those hooks on the files you have staged for commit.
+Prek will then run all those hooks on the files you have staged for commit.
 Note that if some of those hooks fail you may have to edit some files and stage them again.
 
 Tests
@@ -765,6 +846,23 @@ main documentation and
 example tutorials. If you want to work on those, check out next section to
 learn how to use those tools to build documentation.
 
+Examples
+--------
+
+All examples must give some description of the data they use
+in an admonition at the beginning of the example,
+and link to the full dataset description
+(see in ``nilearn/datasets/description``).
+
+.. code-block:: python
+
+      # .. admonition:: dataset
+      #
+      #    This example uses the :ref:`haxby dataset <haxby_dataset>`.
+      #
+
+Where possible the dataset used should be mentioned in the title of the example.
+
 Reports
 -------
 
@@ -783,6 +881,8 @@ Continuous integration
 
 See the :ref:`continuous integration` page.
 
+.. _setup_development_environment:
+
 Setting up your environment
 ===========================
 
@@ -798,21 +898,9 @@ Here are the key steps you need to go through to copy the repo before contributi
 
       git clone git@github.com:<your_username>/nilearn.git
 
-2. (optional but highly recommended) set up a virtual environment to wor
+2. (optional but highly recommended) set up a virtual environment to work
    in using whichever environment management tool you're used to and activate it.
-   For example:
-
-.. code-block:: bash
-
-      python3 -m venv nilearn
-      source nilearn/bin/activate
-
-or:
-
-.. code-block:: bash
-
-      conda create -n nilearn pip
-      conda activate nilearn
+   See :ref:`our virtual environment setup instructions <virtual_env>`.
 
 3. install the forked version of ``nilearn``
 
@@ -821,12 +909,6 @@ or:
       When you install nilearn, it will use the version stored in the version control system
       (in this case git)
       to get the version number you would see if you typed in your terminal:
-
-      .. code-block:: bash
-
-            pip show nilearn
-
-      or:
 
       .. code-block:: bash
 
@@ -845,29 +927,23 @@ or:
             # check that you got all the tags
             git tag --list
 
-You can then install nilearn in editable mode:
+You can then install Nilearn in editable mode:
 
 .. code-block:: bash
 
-      pip install -e . --group dev
+      pip install -e '.[plotting,plotly]' --group dev
 
 This installs your local version of Nilearn,
 along with all dependencies necessary for developers (hence the ``dev`` group).
 For more information about the dependency installation options, see ``pyproject.toml``.
 The installed version will also reflect any changes you make to your code.
 
-4. check that all tests pass with (this can take a while):
-
-.. code-block:: bash
-
-      pytest nilearn
-
-5. (optional) install `pre-commit <https://pre-commit.com/#usage>`_ hooks
+4. (optional) install `prek <https://prek.j178.dev>`_ hooks
    to run the linter and other checks before each commit:
 
 .. code-block:: bash
 
-      pre-commit install
+      prek install
 
 
 Contributing
@@ -901,7 +977,7 @@ Here are the key steps you need to go through to contribute code to ``nilearn``:
 
         ruff format <path_to_edited_file>
 
-    Note that if you installed pre-commit and the pre-commit hooks,
+    Note that if you installed prek and the pre-commit hooks,
     those commands will be run automatically before each commit.
 
 4. commit your changes on this branch (don't forget to write tests!)
@@ -940,7 +1016,7 @@ If you wish to build documentation:
 
 .. code-block:: bash
 
-      pip install '.[doc]'
+      pip install -e . --group doc
 
 2. Then go to ``nilearn/examples`` or ``nilearn/doc`` and make needed changes
    using `reStructuredText files <https://www.sphinx-doc.org/en/master/usage/restructuredtext/basics.html>`_
@@ -995,8 +1071,7 @@ An even quicker option is:
 
       .. code-block:: bash
 
-            python3 -m sphinx -D sphinx_gallery_conf.filename_pattern=\\
-            plot_decoding_tutorial.py -b html -d _build/doctrees . _build/html
+            python3 -m sphinx -D sphinx_gallery_conf.filename_pattern=plot_decoding_tutorial.py -b html -d _build/doctrees . _build/html
 
       or if you want to use make :
 
@@ -1020,11 +1095,9 @@ Specifically, your atlas object:
 
 - MUST have at least the following 4 attributes (as with the existing atlases):
 
-  - ``description`` (str): A text description of the atlas.
-    This should be brief but thorough,
-    describing the source (paper),
-    relevant information related to its construction (modality, dataset, method),
-    and, if there is more than one map, a description of each map.
+  - ``description``: a description of the content of the atlas
+    built from the dataset description registry
+    (see :ref:`dataset_description`).
   - ``maps`` (list or string): the path to the nifti image, or a list of paths
   - ``atlas_type``: must be either ``deterministic`` or ``probabilistic``
   - ``labels`` (list): a list of string labels corresponding to each atlas label,
@@ -1039,11 +1112,13 @@ Deterministic atlases must also include:
   - that complies with the
     `dseg.tsv format from BIDS
     <https://bids-specification.readthedocs.io/en/latest/derivatives/imaging.html#common-image-derived-labels>`_
-  - can be validated by the function ``nilearn._utils.helpers.check_look_up_table``
+  - can be validated by the function ``nilearn._utils.bids.check_look_up_table``
     in strict mode.
 
 In addition, the atlas will need to be called by a fetcher.
 For example, see :nilearn-gh:`here <blob/main/nilearn/datasets/atlas.py>`.
+The fetcher and the content it returns must be documented
+as described in :ref:`dataset_description`.
 
 Finally, as with other features, please provide a test for your atlas.
 Examples can be found :nilearn-gh:`here <blob/main/nilearn/datasets/tests/test_atlas.py>`.
@@ -1087,26 +1162,179 @@ returned by the ``request_mocker`` pytest fixture, defined in
 ``Sender`` class it contains provide information on how to write a test using
 this fixture. Existing tests can also serve as examples.
 
+.. _dataset_description:
+
+Describing the data returned by a fetcher
+-----------------------------------------
+
+Each atlas or dataset comes with a description of what its fetcher returns.
+This description is defined in a single place
+and then reused to:
+
+- build the ``description`` returned by the fetcher
+  (a ``nilearn._utils.docs.Description`` object
+  with ``documentation``, ``content`` and ``license`` attributes),
+- fill the ``Returns`` section of the docstring of the fetcher,
+- fill the ``Content`` and ``License`` sections
+  of the dataset description page in the documentation,
+- check that what the fetcher returns matches its description.
+
+Everything is tied together by a single name, for example ``yeo_2011_atlas``.
+This name must be used for:
+
+- the key of the dataset in the ``DATASET_DESCRIPTIONS`` registry
+  in ``nilearn/_utils/docs.py``,
+- the name of the description files
+  ``nilearn/datasets/description/<name>.rst``
+  and ``nilearn/datasets/description/<name>.json``,
+- the reference label at the top of the ``.rst`` file,
+- for new datasets, the name of the directory where the data is stored
+  (the ``dataset_name`` passed to ``get_dataset_dir``).
+
+Atlas names must contain ``atlas``:
+the ``atlas_type`` and ``template`` keys are then automatically
+added to their content.
+
+To add the description of a new dataset ``<name>``:
+
+1. Describe each value returned by the fetcher in
+   ``nilearn/datasets/description/<name>.json``.
+   For each key, give its ``type`` and a ``desc`` (rst is allowed):
+
+   .. code-block:: json
+
+      {
+          "labels": {
+              "type": "list[str]",
+              "desc": "List of the names of the regions."
+          },
+          "maps": {
+              "type": "str",
+              "desc": "Path to the 3D nifti image containing the regions."
+          }
+      }
+
+   Types are written as Python type hints
+   and are evaluated when nilearn is imported, for example:
+   ``str``, ``float``, ``list[str]``, ``list[tuple[str, list[int]]]``,
+   ``pd.DataFrame``, ``np.ndarray``, ``nibabel.nifti1.Nifti1Image``.
+
+   Do not include ``description``, ``atlas_type`` or ``template``.
+   They will be added automatically.
+
+2. Add an entry to ``DATASET_DESCRIPTIONS``
+   in ``nilearn/_utils/docs.py`` with the license of the dataset (if it is known).
+   Values that are shared across datasets and already documented in ``docdict``
+   (for example the look up table ``lut`` of deterministic atlases)
+   are added here rather than in the json file:
+
+   .. code-block:: python
+
+      DATASET_DESCRIPTIONS: dict[str, Bunch] = {
+          # ...
+          "yeo_2011_atlas": Bunch(
+              content=Bunch(lut=Bunch(type=pd.DataFrame, desc=lut)),
+              license="MIT",
+          ),
+      }
+
+   A key cannot be defined both in the registry and in the json file.
+
+3. In the fetcher, build the description from the registry
+   and use the generated ``<name>_content`` template
+   in the ``Returns`` section of the docstring:
+
+   .. code-block:: python
+
+      @fill_doc
+      def fetch_atlas_yeo_2011(data_dir=None, verbose=1):
+          """...
+
+          For more information
+          see the :ref:`dataset description <yeo_2011_atlas>`.
+
+          Returns
+          -------
+          data : :class:`sklearn.utils.Bunch`
+              Dictionary-like object, contains:
+
+              %(yeo_2011_atlas_content)s
+          """
+          ...
+          dataset_name = "yeo_2011_atlas"
+          data_dir = get_dataset_dir(dataset_name, data_dir=data_dir, verbose=verbose)
+          ...
+          description = Description.from_registry(dataset_name)
+
+4. Write ``nilearn/datasets/description/<name>.rst``
+   with a free text description of the dataset
+   (source, construction, references...).
+   Do not describe the content or the license by hand:
+   use the ``nilearn_dataset_content`` and ``nilearn_dataset_license`` directives
+   instead.
+
+   .. code-block:: rst
+
+      .. _yeo_2011_atlas:
+
+      Yeo 2011 atlas
+      ==============
+
+      Access
+      ------
+      See :func:`nilearn.datasets.fetch_atlas_yeo_2011`.
+
+      Notes
+      -----
+      ...
+
+      Content
+      -------
+      .. nilearn_dataset_content:: yeo_2011_atlas
+
+      References
+      ----------
+      .. footbibliography::
+
+      License
+      -------
+      .. nilearn_dataset_license:: yeo_2011_atlas
+
+   These directives are rendered at doc build time
+   by the sphinx extension in ``doc/sphinxext/dataset_descriptions.py``.
+
+5. Add the ``.rst`` file to the relevant ``toctree``
+   in ``doc/modules/datasets.rst``.
+
+The tests in ``nilearn/_utils/tests/test_docs.py`` check
+that all the directives used in the description files
+refer to an entry of the registry.
+
+Since tests do not download any data,
+they cannot check that the described types match the actual data.
+This is checked when the data is actually downloaded,
+by ``doc/get_data_examples.py`` (run before building the documentation)
+and ``doc/make_atlas_table.py``.
+If you add a new fetcher, make sure it is called in at least one of these scripts.
+
+.. _performance:
+
 Performance monitoring
 ----------------------
 
 Nilearn includes performance monitoring in the
-library using `asv <https://asv.readthedocs.io/en/latest/index.html>`_
-benchmarks. The goal is two-fold:
+library using `asv <https://asv.readthedocs.io/en/latest/index.html>`_ benchmarks.
+The goal is two-fold:
 
-- To track the performance over time and flag regressions due to changes in the
-  codebase.
+- To track the performance over time and flag regressions due to changes in the codebase.
 - To compare the performance of different implementations of an algorithm
-  (for example, loading an image using :func:`nilearn.image.load_img` vs.
-  :func:`nibabel.loadsave.load`).
+  (for example, loading an image using :func:`nilearn.image.load_img` vs. :func:`nibabel.loadsave.load`).
 
-A collection of these benchmarks are located in the ``nilearn/asv_benchmarks``
-directory. Currently, we run them on GitHub CI regularly on the latest commit
-of the main branch. The results are available on
-`nilearn.github.io/benchmarks/ <https://nilearn.github.io/benchmarks/>`_.
+A collection of these benchmarks are located in the ``nilearn/asv_benchmarks`` directory.
+Currently, we run them on GitHub CI regularly on the latest commit of the main branch.
+The results are available on `nilearn.github.io/benchmarks/ <https://nilearn.github.io/benchmarks/>`_.
 
-To run these benchmarks locally, you will need to install
-the asv package:
+To run these benchmarks locally, you will need to install the asv package:
 
 .. code-block:: bash
 
@@ -1127,7 +1355,7 @@ use the following command:
 
       asv run -b load_img
 
-This will run any benchmarck with ``load_img`` in the name.
+This will run any benchmark with ``load_img`` in the name.
 
 You can also track the performance of a specific benchmark over, say,
 5 equally spaced commits, until release 0.10.0, like this:
@@ -1136,13 +1364,18 @@ You can also track the performance of a specific benchmark over, say,
 
       asv run 0.10.0..main -b load_img --steps 5
 
-There is also a ```hashestobenchmark.txt`` file with the shasum of the git tag of several
-of the last versions of nilearn that will allow you to run
-the benchmarks only for those versions by doing:
+There is also a ```hashestobenchmark.txt`` file
+with the shasum of the git tag of several of the last versions of nilearn
+that will allow you to run the benchmarks only for those versions by doing:
 
 .. code-block:: bash
 
       asv run -b load_img HASHFILE:hashestobenchmark.txt
+
+Note that versions older than 0.11.0 cannot be benchmarked this way:
+their ``nilearn/__init__.py`` imports ``pkg_resources``,
+which was removed from ``setuptools>=81``,
+the version pip installs by default in the virtualenv asv builds.
 
 If you want to update this file you can use
 to list the shasum of all tags
@@ -1169,6 +1402,19 @@ Adding new benchmarks
 Please see the `asv documentation writing tips <https://asv.readthedocs.io/en/stable/writing_benchmarks.html>`_
 to make sure you understand the basics about how to write benchmarks.
 
+Only benchmark functions and methods that are part of nilearn's public API
+(what a user could import and call directly),
+not private helpers (leading underscore) or implementation details.
+
+The structure of ``asv_benchmarks/benchmarks`` must mirror
+the structure of the ``nilearn`` package itself:
+a benchmark for a function or class living in ``nilearn/glm/first_level/first_level.py``
+belongs in ``asv_benchmarks/benchmarks/glm/first_level/first_level.py``,
+and a benchmark for ``nilearn/glm/io.py`` belongs in ``asv_benchmarks/benchmarks/glm/io.py``.
+This makes it easy to find the benchmark(s) for a given piece of the public API,
+and keeps benchmark files from growing unrelated content
+as nilearn's own modules get reorganized over time.
+
 For naming benchmarks, try to follow the following rules:
 
 - use snake_case instead of CamelCase
@@ -1182,6 +1428,24 @@ For naming benchmarks, try to follow the following rules:
   via the command line: ``asv run -b nifti_masker``
   would run all the benchmarks for the NiftiMasker.
 
+- if the benchmark exercises a function or class that was added recently,
+  import it locally inside ``setup()`` rather than at the top of the module.
+  All benchmarks in a given file share that file's module-level imports,
+  so a single top-level import of a function that does not exist yet in an older nilearn version
+  (for example when benchmarking past releases with ``HASHFILE:hashestobenchmark.txt``)
+  will fail to import the whole module,
+  and every other benchmark in that file will be reported as failed too,
+  even though they do not rely on the missing function.
+  A local import inside ``setup()`` confines the failure to that one benchmark.
+
+  Catch the ``ImportError`` and re-raise it as ``NotImplementedError``
+  instead of letting it propagate as-is.
+  asv treats a ``NotImplementedError`` raised in ``setup()`` as "this benchmark
+  does not apply here" and reports it as *skipped*,
+  whereas any other exception (including a bare ``ImportError``) is reported as *failed*,
+  which the CI benchmark workflow treats as a hard failure
+  (see the "Fail if any benchmark reported as failed" step).
+  See ``BenchMarkAllEstimators`` in ``asv_benchmarks/benchmarks/utils/discovery.py`` for a concrete example.
 
 Maintenance
 ===========

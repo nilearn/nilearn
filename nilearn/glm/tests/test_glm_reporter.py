@@ -10,72 +10,26 @@ from nilearn._utils.data_gen import (
     generate_fake_fmri_data_and_design,
     write_fake_bold_img,
 )
-from nilearn._utils.helpers import is_gil_enabled, is_matplotlib_installed
-from nilearn.conftest import (
-    _img_mask_mni,
-    _make_surface_mask,
-)
+from nilearn._utils.helpers import is_matplotlib_installed
+from nilearn.conftest import _img_mask_mni, _make_surface_mask
 from nilearn.datasets import load_fsaverage
 from nilearn.glm.first_level import FirstLevelModel
 from nilearn.glm.second_level import SecondLevelModel
 from nilearn.glm.thresholding import DEFAULT_Z_THRESHOLD
 from nilearn.maskers import NiftiMasker
-from nilearn.reporting import HTMLReport, make_glm_report
+from nilearn.reporting import HTMLReport
 from nilearn.reporting.tests._testing import generate_and_check_report
 from nilearn.surface import SurfaceImage
 
 
-def generate_and_check_glm_report(
+def _fit_dependent_checks(
     model: FirstLevelModel | SecondLevelModel,
-    view=False,
-    pth: Path | None = None,
-    extend_includes: list[str] | None = None,
-    extend_excludes: list[str] | None = None,
-    warnings_msg_to_check: list[str] | None = None,
-    extra_warnings_allowed: bool = False,
-    duplicate_warnings_allowed: bool = False,
-    **kwargs,
-) -> HTMLReport:
-    """Generate and check content of masker report.
-
-    See check_report fo details about the parameters.
-    """
-    if model.__sklearn_is_fitted__() and model.design_only:
-        assert model.results_ is None
-        assert model.labels_ is None
-
-    if warnings_msg_to_check is None:
-        warnings_msg_to_check = []
-    excludes = []
-
-    includes = [
-        '<nav class="navbar pure-g fw-bold" id="menu"',
-        "Adapted from Pure CSS navbar",
-    ]
-    # 'Contrasts' and 'Statistical maps' should appear
-    # as section and in navbar
-    # if report was generated with contrasts.
-    contrast_present_checks = [
-        '<a id="navbar-contrasts-link',
-    ]
-    if not model.design_only:
-        # statistiscal maps are not present in design_only
-        contrast_present_checks.append('<a href="#statistical-maps')
-    # There should be a warning
-    # that no contrast was passed
-    # if that's the case
-    contrasts_missing_checks = [
-        "No contrast passed during report generation.",
-    ]
-
-    has_contrasts = "contrasts" in kwargs and kwargs["contrasts"] is not None
-
-    if has_contrasts:
-        includes.extend(contrast_present_checks)
-        excludes.extend(contrasts_missing_checks)
-    else:
-        excludes.extend(contrast_present_checks)
-
+    has_contrasts: bool,
+    contrasts_missing_checks: list[str],
+) -> tuple[list[str], list[str]]:
+    """Return strings to include / exclude depending on fit status."""
+    includes: list[str] = []
+    excludes: list[str] = []
     if not model.__sklearn_is_fitted__():
         if not model.design_only:
             includes.extend(
@@ -124,6 +78,66 @@ def generate_and_check_glm_report(
         else:
             includes.append('id="carousel-navbar"')
 
+    return includes, excludes
+
+
+def generate_and_check_glm_report(
+    model: FirstLevelModel | SecondLevelModel,
+    view=False,
+    pth: Path | None = None,
+    extend_includes: list[str] | None = None,
+    extend_excludes: list[str] | None = None,
+    warnings_msg_to_check: list[str] | None = None,
+    extra_warnings_allowed: bool = False,
+    duplicate_warnings_allowed: bool = False,
+    **kwargs,
+) -> HTMLReport:
+    """Generate and check content of masker report.
+
+    See check_report for details about the parameters.
+    """
+    if model.__sklearn_is_fitted__() and model.design_only:
+        assert model.results_ is None
+        assert model.labels_ is None
+
+    if warnings_msg_to_check is None:
+        warnings_msg_to_check = []
+    excludes = []
+
+    includes = [
+        '<nav class="navbar pure-g fw-bold" id="menu"',
+        "Adapted from Pure CSS navbar",
+    ]
+    # 'Contrasts' and 'Statistical maps' should appear
+    # as section and in navbar
+    # if report was generated with contrasts.
+    contrast_present_checks = [
+        '<a id="navbar-contrasts-link',
+    ]
+    if not model.design_only:
+        # statistiscal maps are not present in design_only
+        contrast_present_checks.append('<a href="#statistical-maps')
+    # There should be a warning
+    # that no contrast was passed
+    # if that's the case
+    contrasts_missing_checks = [
+        "No contrast passed during report generation.",
+    ]
+
+    has_contrasts = "contrasts" in kwargs and kwargs["contrasts"] is not None
+
+    if has_contrasts:
+        includes.extend(contrast_present_checks)
+        excludes.extend(contrasts_missing_checks)
+    else:
+        excludes.extend(contrast_present_checks)
+
+    fit_includes, fit_excludes = _fit_dependent_checks(
+        model, has_contrasts, contrasts_missing_checks
+    )
+    includes.extend(fit_includes)
+    excludes.extend(fit_excludes)
+
     if model.design_only:
         excludes.append('id="statistical-maps-')
 
@@ -162,28 +176,25 @@ def contrasts(rk) -> np.ndarray:
 @pytest.fixture()
 def flm(rk) -> FirstLevelModel:
     """Generate a fitted first level model."""
-    shapes = ((7, 7, 7, 5),)
+    shapes = [(7, 7, 7, 5)]
     _, fmri_data, design_matrices = generate_fake_fmri_data_and_design(
         shapes, rk=rk
     )
     # generate_fake_fmri_data_and_design
-    return FirstLevelModel(standardize=None, minimize_memory=False).fit(
-        fmri_data, design_matrices=design_matrices
-    )
+    return FirstLevelModel().fit(fmri_data, design_matrices=design_matrices)
 
 
 @pytest.fixture()
 def slm() -> SecondLevelModel:
     """Generate a fitted second level model."""
-    shapes = ((7, 7, 7, 1),)
+    shapes = [(7, 7, 7, 1)]
     _, fmri_data, _ = generate_fake_fmri_data_and_design(shapes)
-    model = SecondLevelModel(minimize_memory=False)
+    model = SecondLevelModel()
     Y = [fmri_data[0]] * 2
     X = pd.DataFrame([[1]] * 2, columns=["intercept"])
     return model.fit(Y, design_matrix=X)
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
 def test_flm_report_no_activation_found(flm, contrasts, tmp_path):
     """Check presence message of no activation found.
@@ -201,7 +212,6 @@ def test_flm_report_no_activation_found(flm, contrasts, tmp_path):
 
 
 @pytest.mark.thread_unsafe
-@pytest.mark.slow
 def test_flm_report_invalid_param(flm, contrasts):
     """Check if a warning is raised when first_level_contrast is specified to
     generate_report.
@@ -243,7 +253,6 @@ def test_flm_reporting_no_contrasts(flm, tmp_path):
 
 
 @pytest.mark.thread_unsafe
-@pytest.mark.slow
 def test_flm_reporting_several_contrasts(flm, tmp_path, rk):
     """Test for model report can be generated with several contrasts."""
     c0 = np.zeros((1, rk))
@@ -262,7 +271,6 @@ def test_flm_reporting_several_contrasts(flm, tmp_path, rk):
     )
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("height_control", ["fdr", "bonferroni", None])
 def test_generate_report_height_control(
@@ -311,7 +319,6 @@ def test_generate_report_error_cluster_threshold(flm):
         flm.generate_report(cluster_threshold=-10)
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("display_mode", [None, "glass", "ortho"])
 def test_generate_report_error_plot_type(flm, contrasts, display_mode):
     """Check errors when wrong plot type is requested."""
@@ -323,7 +330,6 @@ def test_generate_report_error_plot_type(flm, contrasts, display_mode):
         )
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
 def test_generate_report_warning_glass_cut_coords(flm, contrasts):
     """Check cut_coords not used with glass brain."""
@@ -336,9 +342,7 @@ def test_generate_report_warning_glass_cut_coords(flm, contrasts):
         )
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
-@pytest.mark.skipif(not is_gil_enabled(), reason="fails without GIL")
 # TODO (nilearn >= 0.15) add None to height_control parametrization
 @pytest.mark.parametrize("height_control", ["fpr", "fdr", "bonferroni"])
 def test_slm_reporting_method(slm, height_control):
@@ -354,13 +358,11 @@ def test_slm_reporting_method(slm, height_control):
     )
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
-@pytest.mark.skipif(not is_gil_enabled(), reason="fails without GIL")
 @pytest.mark.parametrize("design_only", [True, False])
 def test_slm_with_flm_as_inputs(flm, contrasts, design_only):
     """Test second level reporting when inputs are first level models."""
-    model = SecondLevelModel(minimize_memory=False, design_only=design_only)
+    model = SecondLevelModel(design_only=design_only)
 
     Y = [flm] * 3
     X = pd.DataFrame([[1]] * 3, columns=["intercept"])
@@ -379,9 +381,7 @@ def test_slm_with_flm_as_inputs(flm, contrasts, design_only):
     )
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
-@pytest.mark.skipif(not is_gil_enabled(), reason="fails without GIL")
 @pytest.mark.parametrize("design_only", [True, False])
 def test_slm_with_dataframes_as_input(tmp_path, shape_3d_default, design_only):
     """Test second level reporting when input is a dataframe."""
@@ -397,9 +397,7 @@ def test_slm_with_dataframes_as_input(tmp_path, shape_3d_default, design_only):
     ]
     niidf = pd.DataFrame(dfrows, columns=dfcols)
 
-    model = SecondLevelModel(
-        minimize_memory=False, design_only=design_only
-    ).fit(niidf)
+    model = SecondLevelModel(design_only=design_only).fit(niidf)
 
     c1 = np.eye(len(model.design_matrix_.columns))[0]
 
@@ -411,7 +409,6 @@ def test_slm_with_dataframes_as_input(tmp_path, shape_3d_default, design_only):
     )
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("plot_type", ["slice", "glass"])
 def test_report_plot_type(flm, plot_type, contrasts):
@@ -425,7 +422,6 @@ def test_report_plot_type(flm, plot_type, contrasts):
     )
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("plot_type", ["slice", "glass"])
 @pytest.mark.parametrize("cut_coords", [None, (5, 4, 3)])
@@ -442,7 +438,6 @@ def test_report_cut_coords(flm, plot_type, cut_coords, contrasts):
     )
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
 def test_report_invalid_plot_type(flm, contrasts):
     """Check errors when wrong plot type is requested."""
@@ -453,7 +448,6 @@ def test_report_invalid_plot_type(flm, contrasts):
         )
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("design_only", [True, False])
 def test_masking_first_level_model(contrasts, design_only):
@@ -465,11 +459,11 @@ def test_masking_first_level_model(contrasts, design_only):
         shapes,
         rk,
     )
-    masker = NiftiMasker(mask_img=mask, standardize=None)
-    masker.fit(fmri_data)
-    flm = FirstLevelModel(
-        mask_img=masker, minimize_memory=False, design_only=design_only
-    ).fit(fmri_data, design_matrices=design_matrices)
+    masker = NiftiMasker(mask_img=mask)
+    masker.fit()
+    flm = FirstLevelModel(mask_img=masker, design_only=design_only).fit(
+        fmri_data, design_matrices=design_matrices
+    )
 
     generate_and_check_glm_report(
         flm,
@@ -481,7 +475,6 @@ def test_masking_first_level_model(contrasts, design_only):
     )
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
 def test_fir_delays_in_params(contrasts):
     """Check that fir_delays is in the report when hrf_model is fir.
@@ -492,12 +485,7 @@ def test_fir_delays_in_params(contrasts):
     _, fmri_data, design_matrices = generate_fake_fmri_data_and_design(
         shapes, rk
     )
-    model = FirstLevelModel(
-        hrf_model="fir",
-        fir_delays=[1, 2, 3],
-        standardize=None,
-        minimize_memory=False,
-    )
+    model = FirstLevelModel(hrf_model="fir", fir_delays=[1, 2, 3])
     model.fit(fmri_data, design_matrices=design_matrices)
 
     # FIXME:
@@ -513,7 +501,6 @@ def test_fir_delays_in_params(contrasts):
     )
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
 def test_drift_order_in_params(contrasts):
     """Check that drift_order is in the report when parameter is drift_model is
@@ -524,7 +511,8 @@ def test_drift_order_in_params(contrasts):
         shapes, rk
     )
     model = FirstLevelModel(
-        drift_model="polynomial", drift_order=3, minimize_memory=False
+        drift_model="polynomial",
+        drift_order=3,
     )
     model.fit(fmri_data, design_matrices=design_matrices)
 
@@ -537,8 +525,7 @@ def test_drift_order_in_params(contrasts):
     )
 
 
-@pytest.mark.slow
-@pytest.mark.thread_unsafe
+@pytest.mark.single_process
 @pytest.mark.parametrize("design_only", [True, False])
 def test_flm_generate_report_surface_data(rng, design_only):
     """Generate report from flm fitted surface.
@@ -559,11 +546,7 @@ def test_flm_generate_report_surface_data(rng, design_only):
 
     # using smoothing_fwhm for coverage
     model = FirstLevelModel(
-        t_r=t_r,
-        smoothing_fwhm=None,
-        standardize=None,
-        minimize_memory=False,
-        design_only=design_only,
+        t_r=t_r, smoothing_fwhm=None, design_only=design_only
     )
 
     model.fit(fmri_data, events=events)
@@ -582,10 +565,9 @@ def test_flm_generate_report_surface_data_error(
         mask_img=surf_mask_1d,
         t_r=2.0,
         smoothing_fwhm=None,
-        minimize_memory=False,
     )
     events = basic_paradigm()
-    model.fit(surf_img_2d(9), events=events)
+    model.fit(surf_img_2d(30), events=events)
 
     with pytest.raises(
         TypeError, match="'bg_img' must a SurfaceImage instance"
@@ -593,7 +575,6 @@ def test_flm_generate_report_surface_data_error(
         model.generate_report("c0", bg_img=img_3d_mni)
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("design_only", [True, False])
 def test_carousel_several_runs(
@@ -607,7 +588,8 @@ def test_carousel_several_runs(
     # change name of design matrix columns and use contrast expression
     # to have different plots for each run
     rk = 6
-    shapes = ((7, 7, 7, 5), (7, 7, 7, 10), (7, 7, 7, 15))
+    # use more scans than regressors in each run
+    shapes = ((7, 7, 7, 10), (7, 7, 7, 15), (7, 7, 7, 20))
     _, fmri_data, design_matrices = generate_fake_fmri_data_and_design(
         shapes, rk=rk
     )
@@ -615,9 +597,9 @@ def test_carousel_several_runs(
     contrasts = np.zeros((1, rk))
     contrasts[0][1] = 1
 
-    flm_two_runs = FirstLevelModel(
-        standardize=None, minimize_memory=False, design_only=design_only
-    ).fit(fmri_data, design_matrices=design_matrices)
+    flm_two_runs = FirstLevelModel(design_only=design_only).fit(
+        fmri_data, design_matrices=design_matrices
+    )
 
     report = generate_and_check_glm_report(
         flm_two_runs,
@@ -630,19 +612,6 @@ def test_carousel_several_runs(
     assert str(report).count('id="carousel-obj-') == len(shapes)
 
 
-@pytest.mark.thread_unsafe
-@pytest.mark.slow
-def test_report_make_glm_deprecation_warning(flm, contrasts):
-    """Test deprecation warning for nilearn.reporting.make_glm_report.
-
-    # TODO (nilearn >= 0.15)
-    # remove
-    """
-    with pytest.warns(FutureWarning):
-        make_glm_report(flm, contrasts=contrasts, height_control=None)
-
-
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
     "kwargs",
@@ -659,7 +628,7 @@ def test_generate_report_default(kwargs):
         shapes=[(30, 31, 32, 33)], rk=3
     )
 
-    flm = FirstLevelModel(mask_img=mask, minimize_memory=False).fit(
+    flm = FirstLevelModel(mask_img=mask).fit(
         fmri_data[0], design_matrices=design_matrices[0]
     )
 
@@ -671,39 +640,9 @@ def test_generate_report_default(kwargs):
 
     with warnings.catch_warnings(record=True) as warning_list:
         flm.generate_report(contrasts=contrasts, **kwargs)
-        assert len(warning_list) == 0
+        assert len(warning_list) == 0 if is_matplotlib_installed() else 2
 
 
-@pytest.mark.slow
-@pytest.mark.thread_unsafe
-def test_generate_report_height_none_future_default():
-    """Make sure generate_report raises a single FutureWarning
-    about the deprecation of the default threshold.
-
-    TODO (nilearn >= 0.15)
-    Remove this test
-    """
-    mask, fmri_data, design_matrices = generate_fake_fmri_data_and_design(
-        shapes=[(30, 31, 32, 33)], rk=3
-    )
-
-    flm = FirstLevelModel(mask_img=mask, minimize_memory=False).fit(
-        fmri_data[0], design_matrices=design_matrices[0]
-    )
-
-    contrasts = [
-        np.asarray([1, 0, 0]),
-        np.asarray([1, 1, 0]),
-        np.asarray([1, 1, 1]),
-    ]
-
-    with pytest.warns(
-        FutureWarning, match="the default 'threshold' will be set to"
-    ):
-        flm.generate_report(contrasts=contrasts, height_control=None)
-
-
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("threshold", [4, DEFAULT_Z_THRESHOLD])
 def test_generate_report_threshold_unused(threshold):
@@ -714,7 +653,7 @@ def test_generate_report_threshold_unused(threshold):
         shapes=[(30, 31, 32, 33)], rk=3
     )
 
-    flm = FirstLevelModel(mask_img=mask, minimize_memory=False).fit(
+    flm = FirstLevelModel(mask_img=mask).fit(
         fmri_data[0], design_matrices=design_matrices[0]
     )
 

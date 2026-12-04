@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+from nibabel import Nifti1Image
 
 from nilearn._utils.data_gen import (
     add_metadata_to_bids_dataset,
@@ -20,7 +21,7 @@ from nilearn.interfaces.bids import get_bids_files
 from nilearn.surface import SurfaceImage
 
 
-def _inputs_for_new_bids_dataset():
+def _inputs_for_new_bids_dataset() -> tuple[int, int, list[str], list[int]]:
     n_sub = 2
     n_ses = 2
     tasks = ["main"]
@@ -29,7 +30,7 @@ def _inputs_for_new_bids_dataset():
 
 
 @pytest.fixture(scope="session")
-def bids_dataset(tmp_path_factory):
+def bids_dataset(tmp_path_factory) -> Path:
     """Create a fake BIDS dataset for testing purposes.
 
     Only use if the dataset does not need to me modified.
@@ -41,7 +42,7 @@ def bids_dataset(tmp_path_factory):
     )
 
 
-def _new_bids_dataset(base_dir=None):
+def _new_bids_dataset(base_dir=None) -> Path:
     """Create a new BIDS dataset for testing purposes.
 
     Use if the dataset needs to be modified after creation.
@@ -56,7 +57,7 @@ def _new_bids_dataset(base_dir=None):
 
 def _check_output_first_level_from_bids(
     n_sub, models, imgs, events, confounds
-):
+) -> None:
     assert len(models) == n_sub
     assert all(isinstance(model, FirstLevelModel) for model in models)
 
@@ -375,6 +376,32 @@ def test_space_none(tmp_path):
     _check_output_first_level_from_bids(n_sub, models, imgs, events, confounds)
 
 
+@pytest.mark.parametrize("mask_img", [None, False, "derivatives"])
+def test_mask_from_derivatives(tmp_path, mask_img):
+    """Test mask is loaded from derivatives."""
+    n_sub = 2
+    bids_path = create_fake_bids_dataset(
+        base_dir=tmp_path,
+        n_sub=n_sub,
+        spaces=["MNI152NLin2009cAsym"],
+    )
+    models, _, _, _ = first_level_from_bids(
+        dataset_path=bids_path,
+        task_label="main",
+        slice_time_ref=0.0,  # set to 0.0 to avoid warnings
+        img_filters=[("desc", "preproc")],
+        mask_img=mask_img,
+    )
+
+    for m in models:
+        if mask_img is False:
+            assert m.mask_img is False
+        elif mask_img == "derivatives":
+            assert isinstance(m.mask_img, Nifti1Image)
+        else:
+            assert m.mask_img is None
+
+
 def test_select_one_run_per_session(bids_dataset):
     """Check that img_filters can select a single file per run per session."""
     n_sub, n_ses, *_ = _inputs_for_new_bids_dataset()
@@ -650,6 +677,7 @@ def test_no_tr(tmp_path_factory):
         )
 
 
+@pytest.mark.single_process
 def test_no_bold_file(tmp_path_factory):
     """Raise error when no bold file in BIDS dataset."""
     bids_dataset = _new_bids_dataset(tmp_path_factory.mktemp("no_bold"))
@@ -689,6 +717,57 @@ def test_with_one_events_missing(tmp_path_factory):
 
 
 @pytest.mark.thread_unsafe
+def test_with_one_events_for_all_runs(tmp_path_factory):
+    """Only one events.tsv in the root of the raw dataset for all runs.
+
+    This should be OK as all runs will then use this event file.
+    """
+    bids_dataset = _new_bids_dataset(
+        tmp_path_factory.mktemp("one_event_missing")
+    )
+    events_files = get_bids_files(main_path=bids_dataset, file_tag="events")
+
+    events = pd.read_table(events_files[0])
+    events.to_csv(bids_dataset / "task-main_events.tsv", sep="\t")
+
+    for x in events_files:
+        Path(x).unlink()
+
+    first_level_from_bids(
+        dataset_path=bids_dataset,
+        task_label="main",
+        space_label="MNI",
+        slice_time_ref=0.0,  # set to 0.0 to avoid warnings
+    )
+
+
+@pytest.mark.thread_unsafe
+def test_with_one_global_and_one_events_for_all_runs(tmp_path_factory):
+    """Fail when one global events.tsv in the root + one for each run.
+
+    We cannot decide which one should be used for each image
+    """
+    bids_dataset = _new_bids_dataset(
+        tmp_path_factory.mktemp("one_event_missing")
+    )
+    events_files = get_bids_files(main_path=bids_dataset, file_tag="events")
+
+    events = pd.read_table(events_files[0])
+    events.to_csv(bids_dataset / "task-main_events.tsv", sep="\t")
+
+    with pytest.raises(
+        ValueError,
+        match="Same number of event files as the number of runs is expected",
+    ):
+        first_level_from_bids(
+            dataset_path=bids_dataset,
+            task_label="main",
+            space_label="MNI",
+            slice_time_ref=0.0,  # set to 0.0 to avoid warnings
+        )
+
+
+@pytest.mark.thread_unsafe
 def test_one_confound_missing(tmp_path_factory):
     """There must be only one confound file per image or none.
 
@@ -703,7 +782,9 @@ def test_one_confound_missing(tmp_path_factory):
     )
     Path(confound_files[-1]).unlink()
 
-    with pytest.raises(ValueError, match="Same number of confound"):
+    with pytest.raises(
+        ValueError, match=r"Number of confounds .* must match number of images"
+    ):
         first_level_from_bids(
             dataset_path=bids_dataset,
             task_label="main",
@@ -737,6 +818,33 @@ def test_all_confounds_missing(tmp_path_factory):
     assert len(models) == len(confounds)
     for condounds_ in confounds:
         assert condounds_ is None
+
+
+@pytest.mark.parametrize("n_sub", [1, 2])
+def test_confounds_strategy_none(tmp_path, n_sub):
+    """If confounds_strategy is None, \
+    confounds should be an array of None.
+    """
+    bids_path = create_fake_bids_dataset(
+        base_dir=tmp_path,
+        n_sub=n_sub,
+        n_runs=[1, 2],
+        spaces=["MNI152NLin2009cAsym"],
+    )
+    models, imgs, events, confounds = first_level_from_bids(
+        dataset_path=bids_path,
+        task_label="main",
+        space_label=None,
+        img_filters=[("desc", "preproc")],
+        slice_time_ref=0.0,
+        confounds_strategy=None,
+    )
+
+    assert len(models) == len(imgs)
+    assert len(models) == len(events)
+    assert len(models) == len(confounds)
+    for c in confounds:
+        assert c is None
 
 
 def test_no_derivatives(tmp_path):
@@ -780,7 +888,6 @@ def test_mismatch_run_index(tmp_path_factory):
     """Test error when run index is zero padded in raw but not in derivatives.
 
     Regression test for https://github.com/nilearn/nilearn/issues/3029
-
     """
     bids_dataset = _new_bids_dataset(tmp_path_factory.mktemp("renamed_runs"))
     files_to_rename = (bids_dataset / "derivatives").glob(
@@ -934,6 +1041,122 @@ def test_load_confounds_warnings(tmp_path):
             confounds_strategy=("high_pass",),
             slice_time_ref=0.0,  # set to 0.0 to avoid warnings
         )
+
+
+def _inject_motion_outlier(
+    bids_path, row, value=5.0, column="framewise_displacement"
+):
+    """Flip one row of every confounds.tsv file to a high-motion outlier."""
+    confounds_files = (bids_path / "derivatives").glob(
+        "**/*desc-confounds_timeseries.tsv"
+    )
+    for confounds_file in confounds_files:
+        confounds = pd.read_csv(confounds_file, sep="\t")
+        if "non_steady_state_outlier00" in confounds.columns:
+            confounds["non_steady_state_outlier00"] = 0
+        confounds.loc[row, column] = value
+        confounds.to_csv(confounds_file, sep="\t", index=False)
+
+
+def test_load_confounds_scrub_warning(tmp_path):
+    """Warn when a requested scrub strategy flags volumes \
+    that first_level_from_bids never excludes from the model, \
+    unless the caller opted in to getting the sample_mask back.
+    """
+    bids_path = create_fake_bids_dataset(
+        base_dir=tmp_path, n_sub=1, n_ses=0, tasks=["main"], n_runs=[1]
+    )
+    _inject_motion_outlier(bids_path, row=15)
+
+    with pytest.warns(FutureWarning, match="Scrubbing"):
+        first_level_from_bids(
+            dataset_path=bids_path,
+            task_label="main",
+            space_label="MNI",
+            img_filters=[("desc", "preproc")],
+            confounds_strategy=("motion", "scrub", "wm_csf"),
+            confounds_scrub=5,
+            confounds_fd_threshold=0.5,
+            slice_time_ref=0.0,
+            drift_model=None,
+        )
+
+
+def test_load_confounds_scrub_no_warning_with_return_sample_masks(tmp_path):
+    """Do not warn when the caller opts in to return_sample_masks=True, \
+    and check the returned sample_mask actually flags the outlier.
+    """
+    bids_path = create_fake_bids_dataset(
+        base_dir=tmp_path, n_sub=1, n_ses=0, tasks=["main"], n_runs=[1]
+    )
+    _inject_motion_outlier(bids_path, row=15)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        *_, models_sample_masks = first_level_from_bids(
+            dataset_path=bids_path,
+            task_label="main",
+            space_label="MNI",
+            img_filters=[("desc", "preproc")],
+            confounds_strategy=("motion", "scrub", "wm_csf"),
+            confounds_scrub=5,
+            confounds_fd_threshold=0.5,
+            slice_time_ref=0.0,
+            drift_model=None,
+            return_sample_masks=True,
+        )
+    assert not any("Scrubbing" in str(w.message) for w in caught)
+    sample_mask = models_sample_masks[0][0]
+    assert sample_mask is not None
+    assert 15 not in sample_mask
+
+
+def test_load_confounds_no_scrub_warning_when_not_requested(tmp_path):
+    """Do not warn about scrubbing when "scrub" is not part of the \
+    requested confounds_strategy, even if volumes were flagged.
+    """
+    bids_path = create_fake_bids_dataset(
+        base_dir=tmp_path, n_sub=1, n_ses=0, tasks=["main"], n_runs=[1]
+    )
+    _inject_motion_outlier(bids_path, row=15)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        first_level_from_bids(
+            dataset_path=bids_path,
+            task_label="main",
+            space_label="MNI",
+            img_filters=[("desc", "preproc")],
+            confounds_strategy=("motion", "wm_csf"),
+            slice_time_ref=0.0,
+            drift_model=None,
+        )
+    assert not any("Scrubbing" in str(w.message) for w in caught)
+
+
+def test_load_confounds_no_scrub_warning_when_nothing_censored(tmp_path):
+    """Do not warn about scrubbing when "scrub" is requested \
+    but no volume actually exceeds the censoring thresholds.
+    """
+    bids_path = create_fake_bids_dataset(
+        base_dir=tmp_path, n_sub=1, n_ses=0, tasks=["main"], n_runs=[1]
+    )
+    _inject_motion_outlier(bids_path, row=15)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        first_level_from_bids(
+            dataset_path=bids_path,
+            task_label="main",
+            space_label="MNI",
+            img_filters=[("desc", "preproc")],
+            confounds_strategy=("motion", "scrub", "wm_csf"),
+            confounds_scrub=5,
+            confounds_fd_threshold=50.0,
+            slice_time_ref=0.0,
+            drift_model=None,
+        )
+    assert not any("Scrubbing" in str(w.message) for w in caught)
 
 
 def test_no_subject(tmp_path):

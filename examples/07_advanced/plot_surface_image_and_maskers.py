@@ -15,8 +15,18 @@ This shows:
 
 -   how to use run some decoding directly on surface data.
 
-See the :ref:`dataset description <nki_dataset>`
-for more information on the data used in this example.
+.. seealso::
+
+    See the :ref:`dataset description <nki_dataset>`
+    for more information on the data used in this example.
+
+.. admonition:: dataset
+
+   This example uses:
+
+   - the :ref:`Destrieux atlas <destrieux_2009_atlas>`
+   - the :ref:`fsaverage template <fsaverage>`
+   - the :ref:`NKI enhanced surface dataset <nki_dataset>`
 """
 
 from nilearn._utils.helpers import check_matplotlib
@@ -30,7 +40,7 @@ check_matplotlib()
 # as a list of :class:`~nilearn.surface.SurfaceImage`.
 # Then we extract data with a masker and
 # compute the mean image across time points for the first subject.
-# We then plot the the mean image.
+# We then plot the mean image.
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -129,10 +139,10 @@ destrieux = fetch_atlas_surf_destrieux()
 # Let's create a surface image
 # for this atlas.
 labels_img = SurfaceImage(
-    mesh=fsaverage["pial"],
+    mesh=fsaverage.pial,
     data={
-        "left": destrieux["map_left"],
-        "right": destrieux["map_right"],
+        "left": destrieux.map_left,
+        "right": destrieux.map_right,
     },
 )
 
@@ -203,6 +213,7 @@ decoder = Decoder(
     param_grid={"C": [0.01, 0.1]},
     cv=3,
     screening_percentile=1,
+    standardize=None,
 )
 decoder.fit(surf_img_nki, y)
 print("CV scores:", decoder.cv_scores_)
