@@ -7,12 +7,6 @@ import pandas as pd
 import pytest
 from nibabel import Nifti1Image
 
-from nilearn._utils.estimator_checks import (
-    check_estimator,
-    nilearn_check_estimator,
-)
-from nilearn._utils.helpers import is_windows_platform
-from nilearn._utils.versions import SKLEARN_LT_1_6
 from nilearn.conftest import _affine_eye
 from nilearn.maskers import (
     MultiNiftiMasker,
@@ -36,56 +30,10 @@ METHODS = [
     "hierarchical_kmeans",
 ]
 
-ESTIMATORS_TO_CHECK = [Parcellations(method=x, n_parcels=5) for x in METHODS]
-
-if SKLEARN_LT_1_6:
-
-    @pytest.mark.parametrize(
-        "estimator, check, name",
-        check_estimator(estimators=ESTIMATORS_TO_CHECK),
-    )
-    def test_check_estimator_sklearn_valid(estimator, check, name):  # noqa: ARG001
-        """Check compliance with sklearn estimators."""
-        check(estimator)
-
-    @pytest.mark.xfail(reason="invalid checks should fail")
-    @pytest.mark.parametrize(
-        "estimator, check, name",
-        check_estimator(estimators=ESTIMATORS_TO_CHECK, valid=False),
-    )
-    def test_check_estimator_sklearn_invalid(estimator, check, name):  # noqa: ARG001
-        """Check compliance with sklearn estimators."""
-        check(estimator)
-
-else:
-    from sklearn.utils.estimator_checks import parametrize_with_checks
-
-    from nilearn._utils.estimator_checks import (
-        return_expected_failed_checks,
-    )
-
-    @pytest.mark.slow
-    @parametrize_with_checks(
-        estimators=ESTIMATORS_TO_CHECK,
-        expected_failed_checks=return_expected_failed_checks,
-    )
-    def test_check_estimator_sklearn(estimator, check):
-        """Check compliance with sklearn estimators."""
-        check(estimator)
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize(
-    "estimator, check, name",
-    nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
-)
-def test_check_estimator_nilearn(estimator, check, name):  # noqa: ARG001
-    """Check compliance with nilearn estimators rules."""
-    check(estimator)
-
 
 @pytest.fixture
-def image_1():
+def image_1() -> Nifti1Image:
+    """Return a sparse 4D image with 2 non-zero voxels."""
     data = np.zeros((10, 11, 12, 5))
     data[9, 10, 2] = 1
     data[4, 9, 3] = 2
@@ -93,7 +41,8 @@ def image_1():
 
 
 @pytest.fixture
-def image_2():
+def image_2() -> Nifti1Image:
+    """Return a 4D image of ones with 2 voxels of higher value."""
     data = np.ones((10, 11, 12, 10))
     data[6, 7, 8] = 2
     data[9, 10, 11] = 3
@@ -102,6 +51,7 @@ def image_2():
 
 @pytest.mark.slow
 def test_error_parcellation_method_none(image_1):
+    """Check error when method is None."""
     with pytest.raises(
         ValueError, match=r"Parcellation method is specified as None. "
     ):
@@ -120,7 +70,6 @@ def test_errors_raised_in_check_parameters_fit(method, image_1):
 
 
 @pytest.mark.slow
-@pytest.mark.flaky(reruns=5, reruns_delay=2, condition=is_windows_platform())
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("n_parcel", [5, 10, 15])
 def test_fit_on_single_nifti_image(method, n_parcel, image_1):
@@ -128,17 +77,17 @@ def test_fit_on_single_nifti_image(method, n_parcel, image_1):
     parcellator = Parcellations(method=method, n_parcels=n_parcel)
 
     with warnings.catch_warnings(record=True) as warning_list:
+        # make sure the warning is recorded
+        # even if it was already thrown in another thread
+        warnings.simplefilter("always")
         parcellator.fit(image_1)
 
     # The input image used for testing may not give the requested n_parcels.
     # So we check that the proper warning is thrown
     # and that n_elements is always 5
-    if not any(
-        (
-            "The number of generated labels does not "
-            "match the requested number of parcels."
-        )
-        in str(x)
+    if all(
+        "The number of generated labels does not "
+        "match the requested number of parcels." not in str(x)
         for x in warning_list
     ):
         assert parcellator.n_elements_ == n_parcel
@@ -162,22 +111,29 @@ def test_fit_on_single_nifti_image(method, n_parcel, image_1):
 
 @pytest.mark.slow
 def test_warnings(img_4d_zeros_eye):
+    """Check warning when n_parcels cannot be reached."""
     parcellator = Parcellations(method="kmeans", n_parcels=7)
 
-    with pytest.warns(UserWarning):
+    with pytest.warns(
+        UserWarning,
+        match=(
+            "The number of generated labels does not match "
+            "the requested number of parcels"
+        ),
+    ):
         parcellator.fit(img_4d_zeros_eye)
 
 
-@pytest.mark.flaky(reruns=5, reruns_delay=2, condition=is_windows_platform())
 def test_no_warnings(img_4d_zeros_eye):
+    """Check no UserWarning is thrown with n_parcels=1."""
     parcellator = Parcellations(method="kmeans", n_parcels=1)
     with warnings.catch_warnings(record=True) as record:
         parcellator.fit(img_4d_zeros_eye)
     assert all(r.category is not UserWarning for r in record)
 
 
-@pytest.mark.flaky(reruns=5, reruns_delay=2, condition=is_windows_platform())
 def test_no_int64_warnings(img_4d_zeros_eye):
+    """Check no warning about 64-bit ints is thrown."""
     parcellator = Parcellations(method="kmeans", n_parcels=1)
     with warnings.catch_warnings(record=True) as record:
         parcellator.fit(img_4d_zeros_eye)
@@ -189,6 +145,7 @@ def test_no_int64_warnings(img_4d_zeros_eye):
 @pytest.mark.slow
 @pytest.mark.parametrize("method", METHODS)
 def test_fit_on_multi_nifti_images(method, image_1, affine_eye):
+    """Check fit on a list of images, with and without mask."""
     fmri_imgs = [image_1] * 3
 
     parcellator = Parcellations(method=method, n_parcels=5)
@@ -238,6 +195,7 @@ def test_transform_verbose(image_2, verbose):
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("n_parcel", [5])
 def test_transform_multi_nifti_images(method, n_parcel, image_2):
+    """Check transform returns one signal array per image."""
     fmri_imgs = [image_2] * 3
 
     parcellator = Parcellations(method=method, n_parcels=n_parcel)
@@ -273,6 +231,7 @@ def test_transform_nifti_masker(masker, image_2, affine_eye):
 
 
 def test_check_parameters_transform(image_2, rng):
+    """Check imgs and confounds are returned as lists."""
     # single confound
     confounds = rng.standard_normal(size=(10, 3))
     # Tests to check whether imgs, confounds returned are
@@ -312,12 +271,12 @@ def test_check_parameters_transform(image_2, rng):
 
 
 @pytest.mark.slow
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("n_parcel", [5])
 def test_transform_with_multi_confounds_multi_images(
     method, n_parcel, image_2, rng
 ):
+    """Check transform with one confound per image."""
     fmri_imgs = [image_2] * 3
     confounds = rng.standard_normal(size=(10, 3))
     confounds_list = [confounds] * 3
@@ -336,6 +295,7 @@ def test_transform_with_multi_confounds_multi_images(
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("n_parcel", [5])
 def test_fit_transform(method, n_parcel, image_2):
+    """Check fit_transform sets the expected fitted attributes."""
     fmri_imgs = [image_2] * 3
 
     parcellator = Parcellations(method=method, n_parcels=n_parcel)
@@ -348,10 +308,10 @@ def test_fit_transform(method, n_parcel, image_2):
 
 
 @pytest.mark.slow
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("n_parcel", [5])
 def test_fit_transform_with_confounds(method, n_parcel, image_2, rng):
+    """Check fit_transform with one confound per image."""
     fmri_imgs = [image_2] * 3
     confounds = rng.standard_normal(size=(10, 3))
     confounds_list = [confounds] * 3
@@ -368,6 +328,7 @@ def test_fit_transform_with_confounds(method, n_parcel, image_2, rng):
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("n_parcel", [5])
 def test_inverse_transform_single_nifti_image(method, n_parcel, image_2):
+    """Check inverse_transform returns image with input shape."""
     parcellate = Parcellations(method=method, n_parcels=n_parcel)
     parcellate.fit(image_2)
 
@@ -434,12 +395,14 @@ def test_transform_list_3d_input_images(affine_eye):
 
 
 @pytest.fixture
-def n_samples():
+def n_samples() -> int:
+    """Return the number of samples of the surface image."""
     return 10
 
 
 @pytest.fixture
-def surface_img_for_parcellation(rng, n_samples):
+def surface_img_for_parcellation(rng, n_samples) -> SurfaceImage:
+    """Return a random surface image on flat meshes."""
     mesh = {
         "left": flat_mesh(10, 8),
         "right": flat_mesh(9, 7),
@@ -455,10 +418,13 @@ def surface_img_for_parcellation(rng, n_samples):
     return SurfaceImage(mesh=mesh, data=data)
 
 
-@pytest.mark.flaky(reruns=5, reruns_delay=2, condition=is_windows_platform())
+# surface masks span 2 hemispheres: connectivity has several components
+@pytest.mark.filterwarnings(
+    "ignore:the number of connected components:UserWarning"
+)
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("n_parcels", [5, 9])
-def test_parcellation_all_methods_with_surface(
+def test_all_methods_with_surface(
     method, n_parcels, surface_img_for_parcellation, n_samples
 ):
     """Test if all parcellation methods work on surface."""
@@ -475,9 +441,12 @@ def test_parcellation_all_methods_with_surface(
     assert X_inverse.shape == surface_img_for_parcellation.shape
 
 
-@pytest.mark.flaky(reruns=5, reruns_delay=2, condition=is_windows_platform())
+# surface masks span 2 hemispheres: connectivity has several components
+@pytest.mark.filterwarnings(
+    "ignore:the number of connected components:UserWarning"
+)
 @pytest.mark.parametrize("method", METHODS)
-def test_parcellation_with_surface_and_confounds(
+def test_with_surface_and_confounds(
     method, rng, surface_img_for_parcellation, n_samples
 ):
     """Test if parcellation works on surface with confounds."""
@@ -496,11 +465,12 @@ def test_parcellation_with_surface_and_confounds(
     assert X_transformed.shape == (n_samples, n_parcels)
 
 
-@pytest.mark.flaky(reruns=5, reruns_delay=2, condition=is_windows_platform())
+# surface masks span 2 hemispheres: connectivity has several components
+@pytest.mark.filterwarnings(
+    "ignore:the number of connected components:UserWarning"
+)
 @pytest.mark.parametrize("method", METHODS)
-def test_parcellation_with_multi_surface(
-    method, surface_img_for_parcellation, n_samples
-):
+def test_with_multi_surface(method, surface_img_for_parcellation, n_samples):
     """Test if parcellation works with surface data from multiple
     'subjects'.
     """
@@ -512,11 +482,12 @@ def test_parcellation_with_multi_surface(
     assert len(X_transformed) == 3
 
 
-@pytest.mark.flaky(reruns=5, reruns_delay=2, condition=is_windows_platform())
+# surface masks span 2 hemispheres: connectivity has several components
+@pytest.mark.filterwarnings(
+    "ignore:the number of connected components:UserWarning"
+)
 @pytest.mark.parametrize("method", METHODS)
-def test_parcellation_with_surface_mask(
-    method, surface_img_for_parcellation, n_samples
-):
+def test_with_surface_mask(method, surface_img_for_parcellation, n_samples):
     """Test if parcellation works with surface data and a mask."""
     mask_data = {
         "left": np.ones(

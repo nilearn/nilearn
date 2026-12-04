@@ -4,8 +4,10 @@ discovery rate control, false discovery proportion in clusters.
 """
 
 import warnings
+from typing import overload
 
 import numpy as np
+from nibabel import Nifti1Image
 from scipy.ndimage import label
 from scipy.stats import norm
 
@@ -24,8 +26,18 @@ from nilearn.image import (
     threshold_img,
 )
 from nilearn.maskers import NiftiMasker, SurfaceMasker
-from nilearn.surface.surface import SurfaceImage, check_surf_img
-from nilearn.typing import ClusterThreshold, HeightControl
+from nilearn.nilearn_typing import (
+    ClusterThreshold,
+    HeightControl,
+    NiimgLike,
+    NonNullScalar,
+    Scalar,
+)
+from nilearn.surface.surface import (
+    SurfaceImage,
+    check_surf_img,
+    find_surface_clusters,
+)
 
 DEFAULT_Z_THRESHOLD = norm.isf(0.001)
 
@@ -83,7 +95,6 @@ def _true_positive_fraction(z_vals, hommel_value, alpha):
     -------
     threshold : :obj:`float`
         Estimated true positive fraction in the set of values.
-
     """
     z_vals_ = -np.sort(-z_vals)
     p_vals = norm.sf(z_vals_)
@@ -95,7 +106,7 @@ def _true_positive_fraction(z_vals, hommel_value, alpha):
     return proportion_true_discoveries
 
 
-def fdr_threshold(z_vals, alpha):
+def fdr_threshold(z_vals, alpha) -> float:
     """Return the Benjamini-Hochberg FDR threshold for the input z_vals.
 
     Parameters
@@ -109,8 +120,15 @@ def fdr_threshold(z_vals, alpha):
     Returns
     -------
     threshold : :obj:`float`
-        FDR-controling threshold from the Benjamini-Hochberg procedure.
+        FDR-controlling threshold from the Benjamini-Hochberg procedure.
 
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from nilearn.glm import fdr_threshold
+    >>> z_vals = np.array([4.0, 3.5, 2.8, 2.5, 1.9, 1.2])
+    >>> float(np.round(fdr_threshold(z_vals, alpha=0.05), 2))
+    1.9
     """
     if alpha < 0 or alpha > 1:
         raise ValueError(
@@ -123,6 +141,26 @@ def fdr_threshold(z_vals, alpha):
     return z_vals_[pos][-1] - 1.0e-12 if pos.any() else np.inf
 
 
+@overload
+def cluster_level_inference(
+    stat_img: SurfaceImage,
+    mask_img: SurfaceImage | None = ...,
+    threshold: float | int | list[float | int] = ...,
+    alpha: float = ...,
+    verbose: int = ...,
+) -> SurfaceImage: ...
+
+
+@overload
+def cluster_level_inference(
+    stat_img: NiimgLike,
+    mask_img: NiimgLike | None = ...,
+    threshold: float | int | list[float | int] = ...,
+    alpha: float = ...,
+    verbose: int = ...,
+) -> Nifti1Image: ...
+
+
 @fill_doc
 def cluster_level_inference(
     stat_img,
@@ -130,7 +168,7 @@ def cluster_level_inference(
     threshold: float | int | list[float | int] = 3.0,
     alpha=0.05,
     verbose: int = 0,
-):
+) -> Nifti1Image | SurfaceImage:
     """Report the proportion of active voxels for all clusters \
     defined by the input threshold.
 
@@ -166,18 +204,7 @@ def cluster_level_inference(
     References
     ----------
     .. footbibliography::
-
     """
-    # TODO (nilearn >= 0.15.0) remove
-    if threshold == 3.0:
-        warnings.warn(
-            "\nFrom nilearn version>=0.15, "
-            "the default 'threshold' will be set to "
-            f"{DEFAULT_Z_THRESHOLD}.",
-            FutureWarning,
-            stacklevel=find_stack_level(),
-        )
-
     original_threshold = threshold
     if not isinstance(threshold, list):
         threshold = [threshold]
@@ -251,7 +278,10 @@ def _cluster_level_inference_surface(
         ).ravel()
 
         for threshold_ in sorted(threshold):
-            label_map, n_labels = label(stat_map > threshold_)
+            clusters, label_map = find_surface_clusters(
+                stat_img.mesh.parts[hemi], stat_map > threshold_
+            )
+            n_labels = len(clusters)
             labels = label_map[masker.mask_img_.data.parts[hemi] > 0]
 
             for label_ in range(1, n_labels + 1):
@@ -306,16 +336,52 @@ def _cluster_level_inference_volume(
     return masker.inverse_transform(proportion_true_discoveries)
 
 
+@overload
+def threshold_stats_img(
+    stat_img: SurfaceImage,
+    mask_img: SurfaceImage | None = ...,
+    alpha: float = ...,
+    threshold: Scalar = ...,
+    height_control: HeightControl = ...,
+    cluster_threshold: ClusterThreshold = ...,
+    two_sided: bool = ...,
+) -> tuple[SurfaceImage, NonNullScalar]: ...
+
+
+@overload
+def threshold_stats_img(
+    stat_img: NiimgLike,
+    mask_img: NiimgLike | None = ...,
+    alpha: float = ...,
+    threshold: Scalar = ...,
+    height_control: HeightControl = ...,
+    cluster_threshold: ClusterThreshold = ...,
+    two_sided: bool = ...,
+) -> tuple[Nifti1Image, NonNullScalar]: ...
+
+
+@overload
+def threshold_stats_img(
+    stat_img: None = ...,
+    mask_img: NiimgLike | None = ...,
+    alpha: float = ...,
+    threshold: Scalar = ...,
+    height_control: HeightControl = ...,
+    cluster_threshold: ClusterThreshold = ...,
+    two_sided: bool = ...,
+) -> tuple[None, NonNullScalar]: ...
+
+
 @fill_doc
 def threshold_stats_img(
     stat_img=None,
     mask_img=None,
     alpha=0.001,
-    threshold: float | int | np.floating | np.integer | None = None,
+    threshold: Scalar = None,
     height_control: HeightControl = "fpr",
     cluster_threshold: ClusterThreshold = 0,
     two_sided: bool = True,
-):
+) -> tuple[Nifti1Image | SurfaceImage | None, NonNullScalar]:
     """Compute the required threshold level and return the thresholded map.
 
     Parameters
@@ -348,7 +414,7 @@ def threshold_stats_img(
 
               The given value should be within the range of minimum and maximum
               intensity of the input image.
-              All intensities in the interval ``[-threshold, threshold]``
+              All intensities in the interval ``(-threshold, threshold)``
               will be set to zero.
 
             - When ``two_sided`` is False:
@@ -357,16 +423,16 @@ def threshold_stats_img(
 
                 It should be greater than the minimum intensity
                 of the input data.
-                All intensities greater than or equal
-                to the specified threshold will be set to zero.
+                All intensities greater than the specified threshold will be
+                set to zero.
                 All other intensities keep their original values.
 
               - If the threshold is positive:
 
                 It should be less than the maximum intensity
                 of the input data.
-                All intensities less than or equal
-                to the specified threshold will be set to zero.
+                All intensities less than the specified threshold will be set
+                to zero.
                 All other intensities keep their original values.
 
     height_control : :obj:`str`, or None, default='fpr'
@@ -382,16 +448,14 @@ def threshold_stats_img(
 
     Returns
     -------
-    thresholded_map : Nifti1Image,
+    thresholded_map : :class:`nibabel.nifti1.Nifti1Image` \
+            or :obj:`~nilearn.surface.SurfaceImage` or None
         The stat_map thresholded at the prescribed voxel- and cluster-level.
+        Returns None when ``stat_img`` is None and ``height_control``
+        is ``'fpr'`` or None.
 
-    threshold : :obj:`float`
+    threshold : :obj:`float` or :class:`numpy.floating`
         The voxel-level threshold used actually.
-
-    Notes
-    -----
-    If the input image is not z-scaled (i.e. some z-transformed statistic)
-    the computed threshold is not rigorous and likely meaningless
 
     See Also
     --------
@@ -399,20 +463,36 @@ def threshold_stats_img(
         Apply an explicit voxel-level (and optionally cluster-level) threshold
         without correction.
 
+    Notes
+    -----
+    If the input image is not z-scaled (i.e. some z-transformed statistic)
+    the computed threshold is not rigorous and likely meaningless
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from nibabel import Nifti1Image
+    >>> data = np.array([[[0., 0.2, 0.8],
+    ...                   [1.5, 3.0, 0.1],
+    ...                   [0.4, 2.2, 0.0]]])
+    >>> img = Nifti1Image(data, affine=np.eye(4))
+    >>>
+    >>> # Now let's threshold the image.
+    >>> from nilearn.glm import threshold_stats_img
+    >>> from nilearn.image import get_data
+    >>> thresholded_img, _ = threshold_stats_img(
+    ...     img, threshold=1,
+    ...     height_control=None
+    ...  )
+    >>> data = get_data(thresholded_img)
+    >>> data
+    array([[[0. , 0. , 0. ],
+        [1.5, 3. , 0. ],
+        [0. , 2.2, 0. ]]])
     """
     if height_control is None:
         if threshold is None:
-            threshold = 3.0
-
-        # TODO (nilearn >= 0.15.0) remove
-        if threshold == 3.0:
-            warnings.warn(
-                "\nFrom nilearn version>=0.15, "
-                "the default 'threshold' will be set to "
-                f"{DEFAULT_Z_THRESHOLD}.",
-                FutureWarning,
-                stacklevel=find_stack_level(),
-            )
+            threshold = DEFAULT_Z_THRESHOLD
 
     elif threshold is not None:
         threshold = float(threshold)
@@ -452,6 +532,7 @@ def threshold_stats_img(
     # In this case, and if stat_img is None, we return
     if stat_img is None:
         if height_control in ["fpr", None]:
+            assert threshold is not None
             return None, threshold
         else:
             raise ValueError(
@@ -494,4 +575,5 @@ def threshold_stats_img(
         copy=True,
     )
 
+    assert threshold is not None
     return stat_img, threshold

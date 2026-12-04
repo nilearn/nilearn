@@ -1,8 +1,11 @@
 import pytest
+from nibabel import Nifti1Image
 from sklearn import clone
 
-from nilearn._utils.helpers import is_gil_enabled
-from nilearn.conftest import _img_3d_rand, _make_surface_img
+from nilearn.conftest import (
+    _img_3d_rand,
+    _make_surface_img,
+)
 from nilearn.maskers import (
     MultiNiftiLabelsMasker,
     MultiNiftiMapsMasker,
@@ -21,10 +24,13 @@ from nilearn.maskers import (
 from nilearn.maskers.tests.test_html_report import (
     generate_and_check_masker_report,
 )
+from nilearn.surface import SurfaceImage
 
 
 @pytest.fixture
-def masker(request, img_maps, surf_maps_img, img_labels, surf_label_img):
+def masker(
+    request, img_maps, surf_maps_img, img_labels, surf_label_img
+) -> SurfaceImage | Nifti1Image:
     """Fixture to construct a masker instance with proper input."""
     cls, arg, reports = request.param
 
@@ -43,9 +49,7 @@ def masker(request, img_maps, surf_maps_img, img_labels, surf_label_img):
         return cls(img, reports=reports)
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
-@pytest.mark.skipif(not is_gil_enabled(), reason="fails without GIL")
 @pytest.mark.parametrize(
     "masker, img_func, kwargs",
     [
@@ -96,7 +100,7 @@ def test_masker_reporting_true(masker, img_func, kwargs):
     masker = clone(masker)
 
     # check masker at initialization
-    assert masker._report_content["warning_messages"] == []
+    assert masker._report_warnings == []
 
     # check masker report before fit
     generate_and_check_masker_report(masker, **kwargs)
@@ -132,6 +136,7 @@ def test_masker_reporting_true(masker, img_func, kwargs):
     assert match in str(report)
 
 
+@pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
     "masker, img_func",
     [
@@ -166,7 +171,7 @@ def test_masker_reporting_false(masker, img_func):
     # check masker at initialization
     assert masker._report_content is not None
     assert masker._report_content["description"] is not None
-    assert masker._report_content["warning_messages"] == []
+    assert masker._report_warnings == []
     assert masker._report_content["summary"] == {}
     assert masker._has_report_data() is False
 
@@ -195,3 +200,30 @@ def test_masker_reporting_false(masker, img_func):
         masker,
         warnings_msg_to_check=["Report generation was disabled when fit"],
     )
+
+
+@pytest.mark.parametrize("confound_container", [list, tuple])
+def test_multi_masker_high_variance_confounds_with_list_confounds(
+    confound_container, img_4d_rand_eye, rng
+):
+    """Check high_variance_confounds=True with per-image confounds that
+    are themselves a list/tuple of several confound sources.
+
+    Regression test for https://github.com/nilearn/nilearn/issues/6728:
+    both containers must work and simply add one more confound source,
+    not raise either error.
+    """
+    imgs = [img_4d_rand_eye, img_4d_rand_eye]
+    n_time = imgs[0].shape[-1]
+    extra_confound = rng.random((n_time, 2))
+
+    masker = MultiNiftiMasker(high_variance_confounds=True)
+    masker.fit(imgs)
+
+    confounds = [confound_container([extra_confound]), None]
+
+    signals = masker.transform(imgs, confounds=confounds)
+
+    assert len(signals) == len(imgs)
+    for s in signals:
+        assert s.shape[0] == n_time

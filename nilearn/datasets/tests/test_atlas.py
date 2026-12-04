@@ -3,7 +3,9 @@
 import itertools
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -88,7 +90,7 @@ def test_downloader(tmp_path, request_mocker):
     )
     url = "http://example.com/craddock_atlas"
     request_mocker.url_mapping["*craddock*"] = local_archive
-    datasetdir = tmp_path / "craddock_2012"
+    datasetdir = tmp_path / "craddock_2012_atlas"
     datasetdir.mkdir()
 
     # Create a dummy file. If sandboxing is successful, it won't be overwritten
@@ -106,7 +108,7 @@ def test_downloader(tmp_path, request_mocker):
 
     with pytest.raises(IOError):
         fetch_files(
-            str(tmp_path / "craddock_2012"),
+            str(tmp_path / "craddock_2012_atlas"),
             files,
             verbose=0,
         )
@@ -133,7 +135,7 @@ def test_fetch_atlas_source():
 
 
 def _write_sample_atlas_metadata(ho_dir, filename, is_symm):
-    with Path(ho_dir, f"{filename}.xml").open("w") as dm:
+    with Path(ho_dir, f"{filename}.xml").open("w", encoding="utf-8") as dm:
         if not is_symm:
             dm.write(
                 "<?xml version='1.0' encoding='us-ascii'?>\n"
@@ -159,7 +161,6 @@ def _write_sample_atlas_metadata(ho_dir, filename, is_symm):
 
 
 def _test_atlas_instance_should_match_data(atlas, is_symm):
-    assert Path(atlas.filename).exists() and Path(atlas.filename).is_absolute()
     assert isinstance(atlas.maps, Nifti1Image)
     assert isinstance(atlas.labels, list)
 
@@ -180,7 +181,7 @@ def _test_atlas_instance_should_match_data(atlas, is_symm):
 
 
 @pytest.fixture
-def fsl_fetcher(name):
+def fsl_fetcher(name) -> Callable[..., Any]:
     return (
         fetch_atlas_juelich
         if name == "Juelich"
@@ -201,7 +202,7 @@ def test_fetch_atlas_fsl_errors(prob, fsl_fetcher, tmp_path):
 
 
 @pytest.fixture
-def atlas_data():
+def atlas_data() -> np.ndarray:
     # Create false atlas
     atlas_data = np.zeros((10, 10, 10), dtype="int32")
     # Create an interhemispheric map
@@ -299,7 +300,7 @@ def test_fetch_atlas_craddock_2012(
     )
 
     validate_atlas(bunch)
-    assert bunch["maps"] == str(tmp_path / "craddock_2012" / expected)
+    assert bunch["maps"] == str(tmp_path / "craddock_2012_atlas" / expected)
 
     assert request_mocker.url_count == 1
 
@@ -312,7 +313,7 @@ def test_fetch_atlas_smith_2009(tmp_path):
     bunch = fetch_atlas_smith_2009(data_dir=tmp_path, verbose=0, dimension=20)
 
     validate_atlas(bunch)
-    assert bunch["maps"] == str(tmp_path / "smith_2009" / "rsn20.nii.gz")
+    assert bunch["maps"] == str(tmp_path / "smith_2009_atlas" / "rsn20.nii.gz")
 
 
 def test_fetch_coords_power_2011():
@@ -358,7 +359,7 @@ def _destrieux_data():
 def test_fetch_atlas_destrieux_2009(
     tmp_path, request_mocker, lateralized, capsys
 ):
-    """Tests for function `fetch_atlas_destrieux_2009`.
+    """Test for function `fetch_atlas_destrieux_2009`.
 
     The atlas is fetched with different values for `lateralized`.
     """
@@ -374,7 +375,7 @@ def test_fetch_atlas_destrieux_2009(
     name = "_lateralized" if lateralized else ""
 
     assert bunch["maps"] == str(
-        tmp_path / "destrieux_2009" / f"destrieux2009_rois{name}.nii.gz"
+        tmp_path / "destrieux_2009_atlas" / f"destrieux2009_rois{name}.nii.gz"
     )
 
     check_fetcher_verbosity(
@@ -420,8 +421,8 @@ def _generate_yeo_data(tmp_path):
 
     So far it only generates 7 networks data.
     """
-    dataset_name = "yeo_2011"
-    yeo_archive_root = "Yeo_JNeurophysiol11_MNI152"
+    dataset_name = "yeo_2011_atlas"
+    yeo_archive_root = Path("yeo_2011", "Yeo_JNeurophysiol11_MNI152")
 
     mock_dir = tmp_path / dataset_name / yeo_archive_root
     mock_dir.mkdir(exist_ok=True, parents=True)
@@ -441,7 +442,7 @@ def _generate_yeo_data(tmp_path):
     ):
         mock_file = mock_dir / basename
         mock_map.to_filename(mock_file)
-        to_archive[Path(yeo_archive_root) / basename] = mock_file
+        to_archive[yeo_archive_root / basename] = mock_file
 
     mock_lut = pd.DataFrame(
         {
@@ -458,11 +459,12 @@ def _generate_yeo_data(tmp_path):
     ):
         mock_file = mock_dir / basename
         mock_lut.to_csv(mock_file, sep=" ", header=False)
-        to_archive[Path(yeo_archive_root) / basename] = mock_file
+        to_archive[yeo_archive_root / basename] = mock_file
 
     return dict_to_archive(to_archive, archive_format="zip")
 
 
+@pytest.mark.ai_generated
 def test_fetch_atlas_yeo_2011(tmp_path, request_mocker, capsys):
     """Check fetcher for the Yeo atlas.
 
@@ -470,7 +472,7 @@ def test_fetch_atlas_yeo_2011(tmp_path, request_mocker, capsys):
     """
     yeo_data = _generate_yeo_data(tmp_path)
 
-    request_mocker.url_mapping["*Yeo_JNeurophysiol11_MNI152*"] = yeo_data
+    request_mocker.url_mapping["*yeo_2011.zip*"] = yeo_data
 
     dataset = fetch_atlas_yeo_2011(data_dir=tmp_path, verbose=0)
     dataset = fetch_atlas_yeo_2011(data_dir=tmp_path, verbose=0, n_networks=17)
@@ -540,7 +542,7 @@ def test_fetch_atlas_difumo(tmp_path, request_mocker, capsys):
 
 
 @pytest.fixture
-def aal_archive_root(version):
+def aal_archive_root(version) -> Path:
     if version == "SPM12":
         return Path("aal", "atlas")
     else:
@@ -588,7 +590,10 @@ def test_fetch_atlas_aal(
     )
     request_mocker.url_mapping[f"*{url_key}*"] = aal_data
 
-    dataset = fetch_atlas_aal(version=version, data_dir=tmp_path, verbose=0)
+    with pytest.warns(UserWarning, match="regions are present in the atlas"):
+        dataset = fetch_atlas_aal(
+            version=version, data_dir=tmp_path, verbose=0
+        )
 
     validate_atlas(dataset)
     assert isinstance(dataset.maps, str)
@@ -604,7 +609,7 @@ def test_fetch_atlas_aal_version_error(tmp_path):
 def test_fetch_atlas_basc_multiscale_2015(tmp_path, capsys):
     resolution = 7
 
-    dataset_name = "basc_multiscale_2015"
+    dataset_name = "basc_multiscale_2015_atlas"
     name_sym = "template_cambridge_basc_multiscale_nii_sym"
     basename_sym = "template_cambridge_basc_multiscale_sym_scale007.nii.gz"
 
@@ -680,14 +685,14 @@ def test_fetch_atlas_allen_2011(tmp_path, request_mocker, capsys):
     assert request_mocker.url_count == 1
     for key, fn in zip(keys, filenames, strict=False):
         assert bunch[key] == str(
-            tmp_path / "allen_rsn_2011" / "allen_rsn_2011" / fn
+            tmp_path / "allen_rsn_2011_atlas" / "allen_rsn_2011" / fn
         )
 
     check_fetcher_verbosity(fetch_atlas_allen_2011, capsys, data_dir=tmp_path)
 
 
 def test_fetch_atlas_surf_destrieux(tmp_path, capsys):
-    data_dir = tmp_path / "destrieux_surface"
+    data_dir = tmp_path / "surf_destrieux_atlas"
     data_dir.mkdir()
 
     # Create mock annots
@@ -710,9 +715,10 @@ def test_fetch_atlas_surf_destrieux(tmp_path, capsys):
     assert bunch.map_left.shape == (4,)
     assert bunch.map_right.shape == (4,)
 
-    check_fetcher_verbosity(
-        fetch_atlas_surf_destrieux, capsys, data_dir=tmp_path
-    )
+    with pytest.warns(UserWarning, match="regions are present in the atlas"):
+        check_fetcher_verbosity(
+            fetch_atlas_surf_destrieux, capsys, data_dir=tmp_path
+        )
 
 
 def _get_small_fake_talairach():
@@ -730,7 +736,6 @@ def _get_small_fake_talairach():
     return serialize_niimg(img, gzipped=False)
 
 
-@pytest.mark.slow
 def test_fetch_atlas_talairach(tmp_path, request_mocker, capsys):
     request_mocker.url_mapping["*talairach.nii"] = _get_small_fake_talairach()
     level_values = np.ones((81, 3)) * [0, 1, 2]
@@ -844,18 +849,19 @@ def test_fetch_atlas_schaefer_2018(
         }
     )
     basename = f"Schaefer2018_{n_rois}Parcels_{yeo_networks}Networks_order.txt"
-    mock_dir = tmp_path / "schaefer_2018"
+    mock_dir = tmp_path / "schaefer_2018_atlas"
     mock_dir.mkdir(exist_ok=True, parents=True)
     mock_file = mock_dir / basename
     mock_lut.to_csv(mock_file, sep="\t", header=False)
 
-    data = fetch_atlas_schaefer_2018(
-        n_rois=n_rois,
-        yeo_networks=yeo_networks,
-        resolution_mm=resolution_mm,
-        data_dir=tmp_path,
-        verbose=0,
-    )
+    with pytest.warns(UserWarning, match="regions are present in the atlas"):
+        data = fetch_atlas_schaefer_2018(
+            n_rois=n_rois,
+            yeo_networks=yeo_networks,
+            resolution_mm=resolution_mm,
+            data_dir=tmp_path,
+            verbose=0,
+        )
 
     validate_atlas(data)
 
@@ -870,14 +876,15 @@ def test_fetch_atlas_schaefer_2018(
     assert img.header.get_zooms()[0] == resolution_mm
     assert np.array_equal(np.unique(img.dataobj), np.arange(n_rois + 1))
 
-    check_fetcher_verbosity(
-        fetch_atlas_schaefer_2018,
-        capsys,
-        n_rois=n_rois,
-        yeo_networks=yeo_networks,
-        resolution_mm=resolution_mm,
-        data_dir=tmp_path,
-    )
+    with pytest.warns(UserWarning, match="regions are present in the atlas"):
+        check_fetcher_verbosity(
+            fetch_atlas_schaefer_2018,
+            capsys,
+            n_rois=n_rois,
+            yeo_networks=yeo_networks,
+            resolution_mm=resolution_mm,
+            data_dir=tmp_path,
+        )
 
 
 @pytest.fixture

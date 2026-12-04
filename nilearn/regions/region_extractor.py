@@ -4,8 +4,10 @@ import collections.abc
 import numbers
 import warnings
 from copy import deepcopy
+from typing import Self, overload
 
 import numpy as np
+from nibabel import Nifti1Image
 from scipy.ndimage import label
 from scipy.stats import scoreatpercentile
 
@@ -33,7 +35,7 @@ from nilearn.image.resampling import resample_img
 from nilearn.maskers import NiftiMapsMasker
 
 
-def _threshold_maps_ratio(maps_img, threshold):
+def _threshold_maps_ratio(maps_img, threshold) -> Nifti1Image:
     """Automatic thresholding of atlas maps image.
 
     Considers the given threshold as a ratio to the total number of voxels
@@ -46,7 +48,7 @@ def _threshold_maps_ratio(maps_img, threshold):
     maps_img : Niimg-like object
         An image of brain atlas maps.
 
-    threshold : float
+    threshold : :obj:`float`
         If float, value is used as a ratio to n_voxels
         to get a certain threshold size in number to threshold the image.
         The value should be positive and
@@ -56,14 +58,13 @@ def _threshold_maps_ratio(maps_img, threshold):
     -------
     threshold_maps_img : Nifti1Image
         Gives us thresholded image.
-
     """
     maps = check_niimg(maps_img)
     n_maps = maps.shape[-1]
     if (
         not isinstance(threshold, numbers.Real)
         or threshold <= 0
-        or threshold > n_maps
+        or float(threshold) > n_maps
     ):
         raise ValueError(
             "threshold given as ratio to the number of voxels must "
@@ -71,8 +72,8 @@ def _threshold_maps_ratio(maps_img, threshold):
             f"total number of maps i.e. n_maps={n_maps}. "
             f"You provided {threshold}"
         )
-    else:
-        ratio = threshold
+
+    ratio = float(threshold)
 
     # Get a copy of the data
     maps_data = safe_get_data(maps, ensure_finite=True, copy_data=True)
@@ -84,9 +85,7 @@ def _threshold_maps_ratio(maps_img, threshold):
     )
     maps_data[abs_maps < cutoff_threshold] = 0.0
 
-    threshold_maps_img = new_img_like(maps, maps_data)
-
-    return threshold_maps_img
+    return new_img_like(maps, maps_data)
 
 
 def _remove_small_regions(input_data, affine, min_size):
@@ -105,7 +104,7 @@ def _remove_small_regions(input_data, affine, min_size):
         Affine of input_data is used to convert size in voxels to size in
         volume of region in mm^3.
 
-    min_size : float in mm^3
+    min_size : :obj:`float` in mm^3
         Size of regions in input_data which falls below the specified min_size
         of volume in mm^3 will be discarded.
 
@@ -115,7 +114,6 @@ def _remove_small_regions(input_data, affine, min_size):
         Data returned will have regions removed specified by min_size
         Otherwise, if criterion is not met then same input data will be
         returned.
-
     """
     # with return_counts argument is introduced from numpy 1.9.0.
     # _, region_sizes = np.unique(input_data, return_counts=True)
@@ -147,7 +145,7 @@ def connected_regions(
     extract_type="local_regions",
     smoothing_fwhm=6,
     mask_img=None,
-):
+) -> tuple[Nifti1Image, list[int]] | tuple[None, None]:
     """Extract brain connected regions into separate regions.
 
     .. note::
@@ -166,7 +164,7 @@ def connected_regions(
         Minimum volume in mm3 for a region to be kept.
         For example, if the :term:`voxel` size is 3x3x3 mm
         then the volume of the :term:`voxel` is 27mm^3.
-        Default=1350mm^3, which means
+        default=1350mm^3, which means
         we take minimum size of 1350 / 27 = 50 voxels.
     %(extract_type)s
     %(smoothing_fwhm)s
@@ -177,7 +175,7 @@ def connected_regions(
             This parameter is passed to `nilearn.image.image.smooth_array`.
             It will be used only if ``extract_type='local_regions'``.
 
-        Default=6.
+        default=6.
 
     mask_img : Niimg-like object, default=None
         If given, mask image is applied to input data.
@@ -185,13 +183,15 @@ def connected_regions(
 
     Returns
     -------
-    regions_extracted_img : :class:`nibabel.nifti1.Nifti1Image`
+    regions_extracted_img : :class:`nibabel.nifti1.Nifti1Image` or None
         Gives the image in 4D of extracted brain regions.
         Each 3D image consists of only one separated region.
+        Returns None if no supra-threshold regions are found.
 
-    index_of_each_map : :class:`numpy.ndarray`
-        An array of list of indices where each index denotes the identity
+    index_of_each_map : :obj:`list` of :obj:`int` or None
+        List of indices where each index denotes the identity
         of each extracted region to their family of brain maps.
+        Returns None if no supra-threshold regions are found.
 
     See Also
     --------
@@ -261,7 +261,7 @@ def connected_regions(
         index_of_each_map.extend([index] * len(regions))
         all_regions_imgs.extend(regions)
 
-    if len(all_regions_imgs) == 0:
+    if not all_regions_imgs:
         warnings.warn(
             "No supra threshold regions was found",
             UserWarning,
@@ -348,9 +348,9 @@ class RegionExtractor(NiftiMapsMasker):
             Please set this parameter according to maps resolution,
             otherwise extraction will fail.
 
-        Default=6mm.
+        default=6mm.
 
-    %(standardize_false)s
+    %(standardize_none)s
 
         .. note::
             Recommended to set to True if signals are not already standardized.
@@ -368,7 +368,7 @@ class RegionExtractor(NiftiMapsMasker):
         .. note::
             Passed to :func:`nilearn.signal.clean`.
 
-        Default=False.
+        default=False.
 
     %(low_pass)s
 
@@ -400,8 +400,6 @@ class RegionExtractor(NiftiMapsMasker):
           resampled to the shape and affine of ``maps_img``
         - ``None`` means no resampling: if shapes and affines do not match,
           a :obj:`ValueError` is raised.
-
-    %(keep_masked_maps)s
 
     %(memory)s
 
@@ -449,15 +447,14 @@ class RegionExtractor(NiftiMapsMasker):
         List of separated regions with each region lying on an
         original volume concatenated into a 4D image.
 
-    References
-    ----------
-    .. footbibliography::
-
     See Also
     --------
     nilearn.regions.connected_label_regions : A function can be readily
         used for extraction of regions on labels based atlas images.
 
+    References
+    ----------
+    .. footbibliography::
     """
 
     def __init__(
@@ -470,7 +467,7 @@ class RegionExtractor(NiftiMapsMasker):
         two_sided=False,
         extractor="local_regions",
         smoothing_fwhm=6,
-        standardize=False,
+        standardize=None,
         standardize_confounds=True,
         high_variance_confounds=False,
         detrend=False,
@@ -479,7 +476,6 @@ class RegionExtractor(NiftiMapsMasker):
         t_r=None,
         dtype=None,
         resampling_target="data",
-        keep_masked_maps=False,
         memory=None,
         memory_level=0,
         verbose=0,
@@ -501,7 +497,6 @@ class RegionExtractor(NiftiMapsMasker):
             t_r=t_r,
             dtype=dtype,
             resampling_target=resampling_target,
-            keep_masked_maps=keep_masked_maps,
             memory=memory,
             memory_level=memory_level,
             verbose=verbose,
@@ -519,7 +514,7 @@ class RegionExtractor(NiftiMapsMasker):
         self.smoothing_fwhm = smoothing_fwhm
 
     @fill_doc
-    def fit(self, imgs=None, y=None):
+    def fit(self, imgs=None, y: None = None) -> Self:
         """Prepare signal extraction from regions.
 
         Parameters
@@ -553,22 +548,20 @@ class RegionExtractor(NiftiMapsMasker):
                 "Please submit a valid number specific to either of "
                 f"the strategy in {list_of_strategies}"
             )
-        elif isinstance(self.threshold, numbers.Number):
-            # foreground extraction
-            if self.thresholding_strategy == "ratio_n_voxels":
-                threshold_maps = _threshold_maps_ratio(
-                    maps_img, self.threshold
-                )
-            else:
-                if self.thresholding_strategy == "percentile":
-                    self.threshold = f"{self.threshold}%"
-                threshold_maps = threshold_img(
-                    maps_img,
-                    mask_img=self.mask_img_,
-                    copy=True,
-                    threshold=self.threshold,
-                    two_sided=self.two_sided,
-                )
+
+        # foreground extraction
+        if self.thresholding_strategy == "ratio_n_voxels":
+            threshold_maps = _threshold_maps_ratio(maps_img, self.threshold)
+        else:
+            if self.thresholding_strategy == "percentile":
+                self.threshold = f"{self.threshold}%"
+            threshold_maps = threshold_img(
+                maps_img,
+                mask_img=self.mask_img_,
+                copy=True,
+                threshold=self.threshold,
+                two_sided=self.two_sided,
+            )
 
         # connected component extraction
         self.regions_img_, self.index_ = connected_regions(
@@ -587,9 +580,27 @@ class RegionExtractor(NiftiMapsMasker):
         return self
 
 
+@overload
+def connected_label_regions(
+    labels_img,
+    min_size: float | None = ...,
+    connect_diag: bool = ...,
+    labels: None = ...,
+) -> Nifti1Image: ...
+
+
+@overload
+def connected_label_regions(
+    labels_img,
+    min_size: float | None = ...,
+    connect_diag: bool = ...,
+    labels: list[str] | np.ndarray = ...,
+) -> tuple[Nifti1Image, list[str]]: ...
+
+
 def connected_label_regions(
     labels_img, min_size=None, connect_diag=True, labels=None
-):
+) -> Nifti1Image | tuple[Nifti1Image, list[str]]:
     """Extract connected regions from a brain atlas image \
     defined by labels (integers).
 
@@ -621,20 +632,15 @@ def connected_label_regions(
         of regions relabelling. The total number of names should match with the
         number of labels assigned in the image.
 
-    Notes
-    -----
-    The order of the names given in labels should be appropriately matched with
-    the unique labels (integers) assigned to each region given in labels_img
-    (also excluding 'Background' label).
-
     Returns
     -------
     new_labels_img : :class:`nibabel.nifti1.Nifti1Image`
         A new image comprising of regions extracted on an input labels_img.
 
-    new_labels : :obj:`list`, optional
-        If labels are provided, new labels assigned to region extracted will
-        be returned. Otherwise, only new labels image will be returned.
+    new_labels : :obj:`list` of :obj:`str`
+        If ``labels`` are provided,
+        new labels assigned to region extracted will be returned.
+        Otherwise, only ``new_labels_img`` will be returned.
 
     See Also
     --------
@@ -647,6 +653,11 @@ def connected_label_regions(
     nilearn.regions.connected_regions : A function used for region extraction
         on continuous type atlas images.
 
+    Notes
+    -----
+    The order of the names given in labels should be appropriately matched with
+    the unique labels (integers) assigned to each region given in labels_img
+    (also excluding 'Background' label).
     """
     labels_img = check_niimg_3d(labels_img)
     labels_data = safe_get_data(labels_img, ensure_finite=True)
@@ -672,16 +683,17 @@ def connected_label_regions(
             "integers assigned as labels."
         )
 
-    unique_labels = set(check_unique_labels)
-    # check for background label indicated as 0
-    if np.any(check_unique_labels == 0):
-        unique_labels.remove(0)
+    # np.unique returns them sorted; keep that order, since the names in
+    # labels are expected to match it. Background label 0 is not a region.
+    unique_labels = check_unique_labels[check_unique_labels != 0]
 
     if labels is not None:
-        if not isinstance(labels, collections.abc.Iterable) or isinstance(
-            labels, str
-        ):
-            labels = [labels]
+        labels = (
+            [labels]
+            if not isinstance(labels, collections.abc.Iterable)
+            or isinstance(labels, str)
+            else list(labels)
+        )
         if len(unique_labels) != len(labels):
             raise ValueError(
                 f"The number of labels: {len(labels)} provided as input "
@@ -690,7 +702,8 @@ def connected_label_regions(
                 "Please provide appropriate match with unique "
                 "number of labels in labels_img."
             )
-        new_names = []
+
+    new_names = []
 
     this_labels = [None] * len(unique_labels) if labels is None else labels
 

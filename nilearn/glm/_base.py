@@ -1,11 +1,9 @@
-import datetime
 import itertools
-import uuid
 import warnings
 from collections import OrderedDict
 from copy import deepcopy
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -15,19 +13,17 @@ from sklearn.utils import Bunch
 from sklearn.utils.estimator_checks import check_is_fitted
 
 from nilearn._base import NilearnBaseEstimator
-from nilearn._utils import logger
 from nilearn._utils.cache_mixin import CacheMixin
-from nilearn._utils.docs import fill_doc
 from nilearn._utils.glm import coerce_to_dict
 from nilearn._utils.helpers import is_matplotlib_installed
 from nilearn._utils.logger import find_stack_level
-from nilearn._utils.param_validation import check_params
-from nilearn._utils.versions import SKLEARN_GTE_1_7, SKLEARN_LT_1_6
-from nilearn._version import __version__
+from nilearn._utils.masker_validation import (
+    check_compatibility_mask_and_images,
+)
+from nilearn._utils.param_validation import check_is_of_allowed_type
 from nilearn.glm._reporting_utils import (
-    check_generate_report_input,
-    glm_model_attributes_to_dataframe,
-    load_bg_img,
+    GLMReportMixin,
+    get_runwise_dict,
     make_stat_maps_contrast_clusters,
     mask_to_plot,
     sanitize_generate_report_input,
@@ -35,24 +31,20 @@ from nilearn.glm._reporting_utils import (
 )
 from nilearn.image import check_niimg
 from nilearn.interfaces.bids.utils import bids_entities, create_bids_filename
-from nilearn.maskers import SurfaceMasker
-from nilearn.reporting._utils import dataframe_to_html
-from nilearn.reporting.html_report import (
-    MISSING_ENGINE_MSG,
-    UNFITTED_MSG,
-    HTMLReport,
-    assemble_report,
-    is_notebook,
-    return_jinja_env,
+from nilearn.maskers import (
+    NiftiLabelsMasker,
+    NiftiSpheresMasker,
+    SurfaceLabelsMasker,
+    SurfaceMasker,
 )
+from nilearn.nilearn_typing import NiimgLike, TypedBunch
 from nilearn.surface import SurfaceImage
-from nilearn.typing import ClusterThreshold, HeightControl
+from nilearn.utils.tags import InputTags
 
 FIGURE_FORMAT = "png"
 
 
-@fill_doc
-class BaseGLM(CacheMixin, NilearnBaseEstimator):
+class BaseGLM(GLMReportMixin, CacheMixin, NilearnBaseEstimator):
     """Implement a base class \
     for the :term:`General Linear Model<GLM>`.
     """
@@ -104,14 +96,13 @@ class BaseGLM(CacheMixin, NilearnBaseEstimator):
         """Return mask image using during fit or mask image passed at init."""
         if self.__sklearn_is_fitted__():
             return self.mask_img_
-        else:
-            if self.mask_img is None:
-                return None
-            try:
-                # load mask_img if is a niiimg-like object
-                return check_niimg(self.mask_img)
-            except Exception:
-                return self.mask_img
+        if self.mask_img is None:
+            return None
+        try:
+            # load mask_img if is a niiimg-like object
+            return check_niimg(self.mask_img)
+        except Exception:
+            return self.mask_img
 
     @property
     def mask_img_(self) -> Nifti1Image | SurfaceImage:
@@ -119,7 +110,7 @@ class BaseGLM(CacheMixin, NilearnBaseEstimator):
         check_is_fitted(self)
         return self.masker_.mask_img_
 
-    def _attributes_to_dict(self):
+    def _attributes_to_dict(self) -> dict[str, Any]:
         """Return dict with pertinent model attributes & information.
 
         Returns
@@ -169,14 +160,6 @@ class BaseGLM(CacheMixin, NilearnBaseEstimator):
         See the sklearn documentation for more details on tags
         https://scikit-learn.org/1.6/developers/develop.html#estimator-tags
         """
-        # TODO (sklearn  >= 1.6.0) remove if block
-        if SKLEARN_LT_1_6:
-            from nilearn._utils.tags import tags
-
-            return tags(surf_img=True, niimg_like=True, glm=True)
-
-        from nilearn._utils.tags import InputTags
-
         tags = super().__sklearn_tags__()
         tags.input_tags = InputTags(surf_img=True, niimg_like=True)
         tags.estimator_type = "glm"
@@ -185,49 +168,104 @@ class BaseGLM(CacheMixin, NilearnBaseEstimator):
     # @auto_attr store the value as an object attribute after initial call
     # better performance than @property
     @auto_attr
-    def residuals(self):
-        """Transform voxelwise residuals to the same shape \
-        as the input Nifti1Image(s).
+    def residuals_(self):
+        """Transform element-wise residuals to the same shape \
+        as the input image.
 
         Returns
         -------
-        output : list
-            A list of Nifti1Image(s).
-
+        list[Nifti1Image] or list[SurfaceImage]
         """
         return self._get_element_wise_model_attribute(
             "residuals", result_as_time_series=True
         )
 
     @auto_attr
-    def predicted(self):
-        """Transform voxelwise predicted values to the same shape \
-        as the input Nifti1Image(s).
+    def residuals(self):
+        """Transform element-wise residuals to the same shape \
+        as the input image.
+
+        .. nilearn_deprecated:: 0.14.0
+        """
+        # TODO (nilearn>=0.16.0) remove the method
+        warnings.warn(
+            stacklevel=find_stack_level(),
+            category=FutureWarning,
+            message=(
+                "residuals' is deprecated.\n "
+                "It will be removed in Nilearn 0.16.0.\n"
+                "Use 'residuals_' instead."
+            ),
+        )
+        return self.residuals_
+
+    # @auto_attr store the value as an object attribute after initial call
+    # better performance than @property
+    @auto_attr
+    def predicted_(self):
+        """Transform element-wise predicted values to the same shape \
+        as the input image.
 
         Returns
         -------
-        output : list
-            A list of Nifti1Image(s).
-
+        list[Nifti1Image] or list[SurfaceImage]
         """
         return self._get_element_wise_model_attribute(
             "predicted", result_as_time_series=True
         )
 
     @auto_attr
-    def r_square(self):
-        """Transform voxelwise r-squared values to the same shape \
-        as the input Nifti1Image(s).
+    def predicted(self):
+        """Transform element-wise predicted to the same shape \
+        as the input image.
+
+        .. nilearn_deprecated:: 0.14.0
+        """
+        # TODO (nilearn>=0.16.0) remove the method
+        warnings.warn(
+            stacklevel=find_stack_level(),
+            category=FutureWarning,
+            message=(
+                "residuals' is deprecated.\n "
+                "It will be removed in Nilearn 0.16.0.\n"
+                "Use 'residuals_' instead."
+            ),
+        )
+        return self.predicted_
+
+    # @auto_attr store the value as an object attribute after initial call
+    # better performance than @property
+    @auto_attr
+    def r_square_(self):
+        """Transform element-wise r-squared values to the same shape \
+        as the input image.
 
         Returns
         -------
-        output : list
-            A list of Nifti1Image(s).
-
+        list[Nifti1Image] or list[SurfaceImage]
         """
         return self._get_element_wise_model_attribute(
             "r_square", result_as_time_series=False
         )
+
+    @auto_attr
+    def r_square(self):
+        """Transform element-wise r-squared to the same shape \
+        as the input image.
+
+        .. nilearn_deprecated:: 0.14.0
+        """
+        # TODO (nilearn>=0.16.0) remove the method
+        warnings.warn(
+            stacklevel=find_stack_level(),
+            category=FutureWarning,
+            message=(
+                "residuals' is deprecated.\n "
+                "It will be removed in Nilearn 0.16.0.\n"
+                "Use 'residuals_' instead."
+            ),
+        )
+        return self.r_square_
 
     def _generate_filenames_output(
         self, prefix, contrasts, contrast_types, out_dir, entities_to_drop=None
@@ -256,7 +294,7 @@ class BaseGLM(CacheMixin, NilearnBaseEstimator):
                 of (:obj:`str` or array of shape (n_col)) or :obj:`dict`
                 Contrast definitions.
 
-        contrast_types ::obj:`dict` of :obj:`str`
+        contrast_types : :obj:`dict` of :obj:`str`
             An optional dictionary mapping some
             or all of the :term:`contrast` names to
             specific contrast types ('t' or 'F').
@@ -399,171 +437,34 @@ class BaseGLM(CacheMixin, NilearnBaseEstimator):
             "model_level_mapping": model_level_mapping,
         }
 
-    @fill_doc
-    def generate_report(
+    def _get_masker_info(self):
+        masker_info = {}
+
+        if self.__sklearn_is_fitted__():
+            masker_info["n_elements"] = self.masker_._report_content[
+                "n_elements"
+            ]
+            masker_info["coverage"] = (
+                f"{self.masker_._report_content['coverage']:0.1f}"
+            )
+
+        return masker_info
+
+    def _generate_report_content(
         self,
-        contrasts=None,
-        first_level_contrast=None,
-        title: str | None = None,
-        bg_img="MNI152TEMPLATE",
-        threshold: float | int | np.floating | np.integer | None = None,
-        alpha=0.001,
-        cluster_threshold: ClusterThreshold = 0,
-        height_control: HeightControl = "fpr",
-        two_sided: bool = False,
-        min_distance: float | int | np.floating | np.integer = 8.0,
-        plot_type: Literal["slice", "glass"] = "slice",
-        cut_coords=None,
-        display_mode=None,
-        report_dims=(1600, 800),
-    ) -> HTMLReport:
-        """Return a :class:`~nilearn.reporting.HTMLReport` \
-        which shows all important aspects of a fitted :term:`GLM`.
-
-        The :class:`~nilearn.reporting.HTMLReport` can be opened in a
-        browser, displayed in a notebook, or saved to disk as a standalone
-        HTML file.
-
-        The :term:`GLM` must be fitted and have the computed design
-        matrix(ces).
-
-        Parameters
-        ----------
-        contrasts : :obj:`dict` with :obj:`str` - ndarray key-value pairs \
-            or :obj:`str` \
-            or :obj:`list` of :obj:`str` \
-            or ndarray or \
-            :obj:`list` of ndarray, Default=None
-
-            Contrasts information for a first or second level model.
-
-            Example:
-
-                Dict of :term:`contrast` names and coefficients,
-                or list of :term:`contrast` names
-                or list of :term:`contrast` coefficients
-                or :term:`contrast` name
-                or :term:`contrast` coefficient
-
-                Each :term:`contrast` name must be a string.
-                Each :term:`contrast` coefficient must be a list
-                or numpy array of ints.
-
-            Contrasts are passed to ``contrast_def`` for FirstLevelModel
-            (:func:`nilearn.glm.first_level.FirstLevelModel.compute_contrast`)
-            & second_level_contrast for SecondLevelModel
-            (:func:`nilearn.glm.second_level.SecondLevelModel.compute_contrast`)
-
-        %(first_level_contrast)s
-
-            .. nilearn_versionadded:: 0.12.0
-
-        title : :obj:`str` or None, default=None
-            If string, represents the web page's title and primary heading,
-            model type is sub-heading.
-            If None, page titles and headings are autogenerated
-            using :term:`contrast` names.
-
-        bg_img : Niimg-like object, default='MNI152TEMPLATE'
-            See :ref:`extracting_data`.
-            The background image for mask and stat maps to be plotted on upon.
-            To turn off background image, just pass "bg_img=None".
-
-        threshold : :obj:`float` or :obj:`int` or None, default=None
-            Cluster forming threshold in same scale as `stat_img` (either a
-            t-scale or z-scale value). Used only if height_control is None.
-            If ``threshold`` is set to None when ``height_control`` is None,
-            ``threshold`` will be set to 3.09.
-
-            .. note::
-
-                - When ``two_sided`` is True:
-
-                  ``'threshold'`` cannot be negative.
-
-                  The given value should be within the range of minimum and
-                  maximum intensity of the input image.
-                  All intensities in the interval ``[-threshold, threshold]``
-                  will be set to zero.
-
-                - When ``two_sided`` is False:
-
-                  - If the threshold is negative:
-
-                    It should be greater than the minimum intensity
-                    of the input data.
-                    All intensities greater than or equal
-                    to the specified threshold will be set to zero.
-                    All other intensities keep their original values.
-
-                  - If the threshold is positive:
-
-                    It should be less than the maximum intensity
-                    of the input data.
-                    All intensities less than or equal
-                    to the specified threshold will be set to zero.
-                    All other intensities keep their original values.
-
-        alpha : :obj:`float`, default=0.001
-            Number controlling the thresholding (either a p-value or q-value).
-            Its actual meaning depends on the height_control parameter.
-            This function translates alpha to a z-scale threshold.
-
-        %(cluster_threshold)s
-
-        height_control :  :obj:`str` or None, default='fpr'
-            false positive control meaning of cluster forming
-            threshold: 'fpr' or 'fdr' or 'bonferroni' or None.
-
-        two_sided : :obj:`bool`, default=False
-            Whether to employ two-sided thresholding or to evaluate positive
-            values only.
-
-        min_distance : :obj:`float`, default=8.0
-            For display purposes only.
-            Minimum distance between subpeaks in mm.
-
-        plot_type : :obj:`str`, {'slice', 'glass'}, default='slice'
-            Specifies the type of plot to be drawn for the statistical maps.
-
-        %(cut_coords)s
-
-            .. note::
-                ``cut_coords`` will not be used when ``plot_type='glass'``.
-
-
-        display_mode :  :obj:`str`, default=None
-            Default is 'z' if plot_type is 'slice';
-            'ortho' if plot_type is 'glass'.
-
-            Choose the direction of the cuts:
-            'x' - sagittal, 'y' - coronal, 'z' - axial,
-            'l' - sagittal left hemisphere only,
-            'r' - sagittal right hemisphere only,
-            'ortho' - three cuts are performed in orthogonal directions.
-
-            Possible values are:
-            'ortho', 'x', 'y', 'z', 'xz', 'yx', 'yz',
-            'l', 'r', 'lr', 'lzr', 'lyr', 'lzry', 'lyrz'.
-
-        report_dims : Sequence[:obj:`int`, :obj:`int`], default=(1600, 800)
-            Specifies width, height (in pixels) of report window within a
-            notebook.
-            Only applicable when inserting the report into a Jupyter notebook.
-            Can be set after report creation using report.width, report.height.
-
-
-        Returns
-        -------
-        report_text : :class:`~nilearn.reporting.HTMLReport`
-            Contains the HTML code for the :term:`GLM` report.
-
-        """
-        check_generate_report_input(
-            height_control, cluster_threshold, min_distance, plot_type
-        )
-        check_params(locals())
-
+        contrasts,
+        bg_img,
+        first_level_contrast,
+        threshold,
+        alpha,
+        cluster_threshold,
+        height_control,
+        two_sided,
+        min_distance,
+        cut_coords,
+        display_mode,
+        plot_type,
+    ):
         threshold, cut_coords, first_level_contrast, warning_messages = (
             sanitize_generate_report_input(
                 height_control,
@@ -571,210 +472,410 @@ class BaseGLM(CacheMixin, NilearnBaseEstimator):
                 cut_coords,
                 plot_type,
                 first_level_contrast,
-                self._is_first_level_glm(),
+                self,
             )
         )
-        if SKLEARN_GTE_1_7:
-            parameters = self._repr_html_()
-        else:
-            # TODO (sklearn > 1.6.2) remove else block
-            model_attributes = glm_model_attributes_to_dataframe(self)
-            with pd.option_context("display.max_colwidth", 100):
-                parameters = dataframe_to_html(
-                    model_attributes,
-                    precision=2,
-                    header=True,
-                    sparsify=False,
-                )
-
-        if not hasattr(self, "_reporting_data"):
-            self._reporting_data: dict[str, Any] = {
-                "trial_types": [],
-                "noise_model": getattr(self, "noise_model", None),
-                "hrf_model": getattr(self, "hrf_model", None),
-                "drift_model": None,
-            }
+        for message in warning_messages:
+            self._append_report_warning(message)
         contrasts = coerce_to_dict(contrasts)
 
         # If some contrasts are passed
         # we do not rely on filenames stored in the model.
         output = None
         if contrasts is None:
-            output = self._reporting_data.get("filenames", None)
+            output = self._reporting_data.get("filenames")
             if output is not None and output.get("use_absolute_path", True):
                 output = turn_into_full_path(output, output["dir"])
 
-            warning_messages.append(
+            self._append_report_warning(
                 "No contrast passed during report generation."
             )
 
+        bg_img = self._load_bg_img(bg_img, self._is_volume_glm())
+        self._report_content["mask_plot"] = mask_to_plot(self, bg_img)
+        self._report_content.update(self._get_masker_info())
+        self._report_content["results"] = make_stat_maps_contrast_clusters(
+            model=self,
+            contrasts=contrasts,
+            output=output,
+            first_level_contrast=first_level_contrast,
+            threshold_orig=threshold,
+            alpha=alpha,
+            cluster_threshold=cluster_threshold,
+            height_control=height_control,
+            two_sided=two_sided,
+            min_distance=min_distance,
+            bg_img=bg_img,
+            cut_coords=cut_coords,
+            display_mode=display_mode,
+            plot_type=plot_type,
+        )
+        self._report_content["run_wise_dict"] = self._get_runwise_dict(
+            contrasts, output
+        )
+        # for methods writing, only keep the contrast expressed as strings
+        if contrasts is not None:
+            contrasts = [x for x in contrasts.values() if isinstance(x, str)]
+
+        self._report_content["contrasts"] = contrasts
+        self._report_content["reporting_data"] = Bunch(**self._reporting_data)
+
+    def _get_report_statistical_maps(
+        self, contrasts, output, first_level_contrast=None
+    ):
+
+        statistical_maps = {}
+        if self._is_volume_glm() and output is not None:
+            try:
+                statistical_maps = {
+                    contrast_name: output["dir"]
+                    / output["statistical_maps"][contrast_name]["z_score"]
+                    for contrast_name in output["statistical_maps"]
+                }
+            except KeyError:  # pragma: no cover
+                if contrasts is not None:
+                    statistical_maps = self._make_stat_maps(
+                        contrasts,
+                        output_type="z_score",
+                        first_level_contrast=first_level_contrast,
+                    )
+        elif contrasts is not None:
+            statistical_maps = self._make_stat_maps(
+                contrasts,
+                output_type="z_score",
+                first_level_contrast=first_level_contrast,
+            )
+
+        return statistical_maps
+
+    def _get_runwise_dict(self, contrasts, output):
         design_matrices = None
-        mask_plot = None
-        mask_info = {"n_elements": 0, "coverage": "0"}
-        results = None
 
-        if not self.__sklearn_is_fitted__():
-            warning_messages.append(UNFITTED_MSG)
-
-        else:
+        if self.__sklearn_is_fitted__():
             design_matrices = (
                 [self.design_matrix_]
                 if self.__str__() == "Second Level Model"
                 else self.design_matrices_
             )
 
-            bg_img = load_bg_img(bg_img, self._is_volume_glm())
-            mask_plot = mask_to_plot(self, bg_img)
+        return get_runwise_dict(contrasts, output, design_matrices)
 
-            # We try to rely on the content of glm object only
-            # by reading images from disk rarther than recomputing them
-            mask_info = {
-                k: v
-                for k, v in self.masker_._report_content.items()
-                if k in ["n_elements", "coverage"]
-            }
-            if "coverage" in mask_info:
-                mask_info["coverage"] = f"{mask_info['coverage']:0.1f}"
+    def _plotting_pred_and_res(
+        self,
+        observed_ts,
+        predicted_ts,
+        residuals_ts,
+        title_ref: str | None = None,
+        figsize: tuple[int, int] = (10, 8),
+    ):
+        """Help plot observed vs predicted signal and residuals.
 
-            statistical_maps = {}
-            if self._is_volume_glm() and output is not None:
-                try:
-                    statistical_maps = {
-                        contrast_name: output["dir"]
-                        / output["statistical_maps"][contrast_name]["z_score"]
-                        for contrast_name in output["statistical_maps"]
-                    }
-                except KeyError:  # pragma: no cover
-                    if contrasts is not None:
-                        statistical_maps = self._make_stat_maps(
-                            contrasts,
-                            output_type="z_score",
-                            first_level_contrast=first_level_contrast,
-                        )
-            elif contrasts is not None:
-                statistical_maps = self._make_stat_maps(
-                    contrasts,
-                    output_type="z_score",
-                    first_level_contrast=first_level_contrast,
-                )
+        Parameters
+        ----------
+        observed_ts : array-like
+            The observed time series.
+        predicted_ts : array-like
+            The predicted time series.
+        residuals_ts : array-like
+            The residuals time series.
+        title_ref : str or None, default = None
+            Reference string for the title of the plots.
+        figsize : tuple of int, default = (10,8)
+            Size of the figure.
 
-            logger.log(
-                "Generating contrast-level figures...", verbose=self.verbose
-            )
-            results = make_stat_maps_contrast_clusters(
-                stat_img=statistical_maps,
-                mask_img=self._mask_img,
-                threshold_orig=threshold,
-                alpha=alpha,
-                cluster_threshold=cluster_threshold,
-                height_control=height_control,
-                two_sided=two_sided,
-                min_distance=min_distance,
-                bg_img=bg_img,
-                cut_coords=cut_coords,
-                display_mode=display_mode,
-                plot_type=plot_type,
-            )
+        Returns
+        -------
+        fig : matplotlib.figure.Figure
+            The generated figure.
+        """
+        import matplotlib.pyplot as plt
 
-        design_matrices_dict = Bunch()
-        contrasts_dict = Bunch()
-        if output is not None:
-            design_matrices_dict = output["design_matrices_dict"]
-            contrasts_dict = output["contrasts_dict"]
+        max_abs_residual = np.max(np.abs(residuals_ts))
+        if max_abs_residual == 0:
+            max_abs_residual = 1
 
-        if is_matplotlib_installed():
-            from nilearn._utils.plotting import (
-                generate_contrast_matrices_figures,
-                generate_design_matrices_figures,
-            )
+        if self.__str__() == "Second Level Model":
+            fig, axes = plt.subplots(2, 1, figsize=figsize)
 
-            logger.log(
-                "Generating design matrices figures...", verbose=self.verbose
-            )
-            design_matrices_dict = generate_design_matrices_figures(
-                design_matrices,
-                design_matrices_dict=design_matrices_dict,
-                output=output,
-            )
+            ax_for_resdiduals_hist = 1
 
-            logger.log(
-                "Generating contrast matrices figures...", verbose=self.verbose
+            vmin = np.min([np.min(observed_ts), np.min(predicted_ts)])
+            vmax = np.max([np.max(observed_ts), np.max(predicted_ts)])
+
+            # Plot observed vs predicted signal
+            axes[0].scatter(observed_ts, predicted_ts, color="blue")
+            axes[0].plot(
+                [vmin, vmax],
+                [vmin, vmax],
+                color="black",
+                linestyle="--",
+                alpha=0.7,
             )
-            contrasts_dict = generate_contrast_matrices_figures(
-                design_matrices,
-                contrasts,
-                contrasts_dict=contrasts_dict,
-                output=output,
-            )
+            axes[0].set_title("Observed vs Predicted Signal")
+            axes[0].set_ylabel("Observed (AU)")
+            axes[0].set_xlabel("Predicted Signal (AU)")
+
         else:
-            warning_messages.append(MISSING_ENGINE_MSG)
+            fig, axes = plt.subplots(3, 1, figsize=figsize)
 
-        run_wise_dict = Bunch()
-        for i_run in design_matrices_dict:
-            tmp = Bunch()
-            tmp["design_matrix_png"] = design_matrices_dict[i_run][
-                "design_matrix_png"
-            ]
-            tmp["correlation_matrix_png"] = design_matrices_dict[i_run][
-                "correlation_matrix_png"
-            ]
-            tmp["all_contrasts"] = None
-            if i_run in contrasts_dict:
-                tmp["all_contrasts"] = contrasts_dict[i_run]
-            run_wise_dict[i_run] = tmp
+            ax_for_resdiduals_hist = 2
 
-        # for methods writing, only keep the contrast expressed as strings
-        if contrasts is not None:
-            contrasts = [x for x in contrasts.values() if isinstance(x, str)]
+            # Generate a time axis
+            n_timepoints = len(observed_ts)
+            time_axis = np.arange(n_timepoints)
+            x_label = "Time (TR)"
 
-        title = f"<br>{title}" if title else ""
-        title = f"Statistical Report - {self.__str__()}{title}"
+            # Plot observed vs predicted signal
+            axes[0].plot(
+                time_axis, observed_ts, label="Observed", color="blue"
+            )
+            axes[0].plot(
+                time_axis, predicted_ts, label="Predicted", color="orange"
+            )
+            axes[0].axhline(y=0, color="black", linestyle="--", alpha=0.7)
+            axes[0].set_title("Observed vs Predicted Signal")
+            axes[0].set_ylabel("Signal Intensity (AU)")
+            axes[0].legend()
+            axes[0].set_xlabel(x_label)
 
-        smoothing_fwhm = getattr(self, "smoothing_fwhm", None)
-        smoothing_fwhm = None if smoothing_fwhm == 0 else smoothing_fwhm
+            # Plot residuals
+            axes[1].plot(
+                time_axis, residuals_ts, label="Residuals", color="red"
+            )
+            axes[1].axhline(y=0, color="black", linestyle="--", alpha=0.7)
+            axes[1].set_title("Residuals Over Time")
+            axes[1].set_ylabel("Residuals")
+            axes[1].set_xlabel(x_label)
+            axes[1].set_ylim(max_abs_residual * -1.1, max_abs_residual * 1.1)
+            axes[1].legend()
 
-        for msg in warning_messages:
+        # Plot histogram of residuals
+        axes[ax_for_resdiduals_hist].hist(
+            residuals_ts, bins=30, color="green", alpha=0.7
+        )
+        axes[ax_for_resdiduals_hist].set_title("Histogram of Residuals")
+        axes[ax_for_resdiduals_hist].set_xlabel("Residuals")
+        axes[ax_for_resdiduals_hist].set_ylabel("Frequency")
+        axes[ax_for_resdiduals_hist].set_xlim(
+            max_abs_residual * -1.1, max_abs_residual * 1.1
+        )
+
+        if title_ref is not None:
+            fig.suptitle(f"{title_ref}", fontsize=16)
+
+        plt.tight_layout()
+        return fig
+
+    def _get_predicted_signal_and_residuals(
+        self, coords=None, mask=None, radius: float = 3.0
+    ) -> tuple[list[pd.DataFrame], list[str]]:
+        """Return observed, predicted and residuals as a list of DataFrames.
+
+        Parameters
+        ----------
+        coords : :obj:`tuple` or :obj:`list` of :obj:`tuple`, or None, \
+                default = None
+            Triplet or list of triplets of coordinates
+            in the same space as the images (typically MNI or TAL),
+            used as seeds of a :class:`~nilearn.maskers.NiftiSpheresMasker`.
+            Only for models fitted on volume data.
+            Ignored if ``mask`` is provided.
+
+        mask : A Niimg-like, :class:`~nilearn.surface.SurfaceImage`, \
+               :class:`~nilearn.maskers.NiftiSpheresMasker`,  \
+               :class:`~nilearn.maskers.NiftiLabelsMasker`,  \
+               :class:`~nilearn.maskers.SurfaceLabelsMasker`,  \
+               or None, default = None
+            If a SurfaceImage is passed, it will be used
+            to instantiate a SurfaceLabelsMasker.
+            If a Niimglike is passed, it will be used
+            to instantiate a NiftiLabelsMasker.
+            Must be a SurfaceImage or a SurfaceLabelsMasker
+            for models fitted on surface data,
+            and one of the other types for models fitted on volume data.
+            If None, a NiftiSpheresMasker
+            centered on ``coords`` with radius ``radius`` is created.
+
+        radius : :obj:`float`, default = 3.0
+            Radius, in millimeters, of the sphere around each seed.
+            Ignored if ``mask`` is provided.
+
+        Returns
+        -------
+        dfs : :obj:`list` of :class:`pandas.DataFrame`
+            List of DataFrames containing the observed, predicted,
+            and residuals.
+            Each dataframe corresponds to a different region.
+
+        region_names : :obj:`list` of :obj:`str`
+            List of the region names.
+        """
+        check_is_fitted(self)
+
+        if self.minimize_memory:
+            raise ValueError(
+                "To plot predicted signal and residuals, "
+                "the GLM model object needs to store "
+                "there attributes. "
+                "To do so, set 'minimize_memory' to 'False' "
+                "when initializing the GLM model."
+            )
+
+        if mask is not None and coords is not None:
             warnings.warn(
-                msg,
+                (
+                    "You provided both 'mask' and 'coords'. "
+                    "Only 'mask' will be used."
+                ),
+                UserWarning,
                 stacklevel=find_stack_level(),
             )
+            coords = None
 
-        env = return_jinja_env()
+        y_pred = self.predicted_
+        resid = self.residuals_
+        if not isinstance(y_pred, (Nifti1Image, SurfaceImage)):
+            y_pred = y_pred[0]
+            resid = resid[0]
 
-        body_tpl = env.get_template("html/glm/body_glm.jinja")
+        if mask is None:
+            if coords is None:
+                raise ValueError("Either 'mask' or 'coords' must be provided.")
+            if not self._is_volume_glm():
+                raise TypeError(
+                    "The model was fitted on surface data: "
+                    "'coords' cannot be used. "
+                    "Use 'mask' with a SurfaceImage "
+                    "or a SurfaceLabelsMasker instead."
+                )
+            masker = NiftiSpheresMasker(seeds=coords, radius=radius)
+        else:
+            check_is_of_allowed_type(
+                mask,
+                (
+                    NiimgLike,
+                    SurfaceImage,
+                    NiftiSpheresMasker,
+                    NiftiLabelsMasker,
+                    SurfaceLabelsMasker,
+                ),
+                "mask",
+            )
+            check_compatibility_mask_and_images(mask, y_pred)
+            if isinstance(mask, NiimgLike):
+                masker = NiftiLabelsMasker(mask)
+            elif isinstance(mask, SurfaceImage):
+                masker = SurfaceLabelsMasker(mask)
+            else:
+                masker = mask
+        if not masker.__sklearn_is_fitted__():
+            if (
+                isinstance(masker, NiftiLabelsMasker)
+                and masker.resampling_target == "data"
+            ):
+                masker.fit(y_pred)
+            else:
+                masker.fit()
 
-        # TODO clean up docstring from RST formatting
-        docstring = (
-            self.__doc__.split("Parameters\n")[0]
-            if self.__doc__ is not None
-            else ""
+        # Extract time series for the observed, predicted, and residuals
+        predicted = masker.transform(y_pred)
+        residuals = masker.transform(resid)
+        observed = predicted + residuals
+
+        dfs = []
+        region_names = masker.get_feature_names_out()
+
+        for i in range(len(region_names)):
+            tmp = {}
+            tmp[f"{region_names[i]}; observed"] = observed[:, i]
+            tmp[f"{region_names[i]}; predicted"] = predicted[:, i]
+            tmp[f"{region_names[i]}; residuals"] = residuals[:, i]
+            dfs.append(pd.DataFrame(tmp))
+
+        return dfs, region_names
+
+    def plot_predicted_signal_and_residuals(
+        self,
+        coords=None,
+        mask=None,
+        radius=3.0,
+        figsize=(10, 8),
+    ):
+        """Plot the predicted and residuals for a small region.
+
+        The model must be fitted.
+
+        Parameters
+        ----------
+        coords : :obj:`tuple` or :obj:`list` of :obj:`tuple`, or None, \
+                default = None
+            Triplet or list of triplets of coordinates
+            in the same space as the images (typically MNI or TAL),
+            used as seeds of a :class:`~nilearn.maskers.NiftiSpheresMasker`.
+            Only for models fitted on volume data.
+            Ignored if ``mask`` is provided.
+
+        mask : A Niimg-like, :class:`~nilearn.surface.SurfaceImage`, \
+               :class:`~nilearn.maskers.NiftiSpheresMasker`,  \
+               :class:`~nilearn.maskers.NiftiLabelsMasker`,  \
+               :class:`~nilearn.maskers.SurfaceLabelsMasker`,  \
+               or None, default = None
+            If a SurfaceImage is passed, it will be used
+            to instantiate a SurfaceLabelsMasker.
+            If a Niimglike is passed, it will be used
+            to instantiate a NiftiLabelsMasker.
+            Must be a SurfaceImage or a SurfaceLabelsMasker
+            for models fitted on surface data,
+            and one of the other types for models fitted on volume data.
+            If None, a NiftiSpheresMasker
+            centered on ``coords`` with radius ``radius`` is created.
+
+        radius : :obj:`float`, default = 3.0
+            Radius, in millimeters, of the sphere around each seed.
+            Ignored if ``mask`` is provided.
+
+        figsize : :obj:`tuple`, default = (10, 8)
+            Size of the figure.
+
+        Returns
+        -------
+        dfs : :obj:`list` of :class:`pandas.DataFrame`
+            List of DataFrames containing the observed, predicted,
+            and residuals values.
+            Each dataframe corresponds to a different region.
+
+        fig : list of matplotlib.figure.Figure or None
+            The generated figures.
+
+        Notes
+        -----
+        This method requires that the model was fitted with
+        ``minimize_memory=False``, since the voxelwise predicted signal
+        and residuals are only stored in that mode.
+        """
+        dfs, region_names = self._get_predicted_signal_and_residuals(
+            coords=coords, mask=mask, radius=radius
         )
+        if not is_matplotlib_installed():
+            warnings.warn(
+                "Matplotlib is not installed. No figure will be returned.",
+                ImportWarning,
+                stacklevel=find_stack_level(),
+            )
+            return dfs, None
 
-        body = body_tpl.render(
-            docstring=docstring,
-            contrasts=contrasts,
-            date=datetime.datetime.now().replace(microsecond=0).isoformat(),
-            mask_plot=mask_plot,
-            model_type=self.__str__(),
-            parameters=parameters,
-            reporting_data=Bunch(**self._reporting_data),
-            results=results,
-            run_wise_dict=run_wise_dict,
-            is_notebook=is_notebook(),
-            smoothing_fwhm=smoothing_fwhm,
-            title=title,
-            version=__version__,
-            unique_id=str(uuid.uuid4()).replace("-", ""),
-            warning_messages=warning_messages,
-            has_plotting_engine=is_matplotlib_installed(),
-            **mask_info,
-        )
+        figs = []
+        for df, region_name in zip(dfs, region_names, strict=False):
+            fig = self._plotting_pred_and_res(
+                observed_ts=df[f"{region_name}; observed"].values,
+                predicted_ts=df[f"{region_name}; predicted"].values,
+                residuals_ts=df[f"{region_name}; residuals"].values,
+                title_ref=region_name if len(dfs) > 1 else None,
+                figsize=figsize,
+            )
+            figs.append(fig)
 
-        report = assemble_report(body, title)
-
-        report.resize(*report_dims)
-
-        return report
+        return dfs, figs
 
 
 def _generate_mask(
@@ -798,7 +899,7 @@ def _generate_mask(
     fields["entities"].pop("ses", None)
 
     if generate_bids_name:
-        fields["prefix"] = None
+        fields["prefix"] = ""
 
     return create_bids_filename(fields, entities_to_include)
 
@@ -844,7 +945,7 @@ def _generate_statistical_maps(
         }
 
         if generate_bids_name:
-            fields["prefix"] = None
+            fields["prefix"] = ""
 
         fields["entities"]["contrast"] = _clean_contrast_name(contrast_name)
 
@@ -899,7 +1000,7 @@ def _generate_model_level_mapping(
     }
 
     if generate_bids_name:
-        fields["prefix"] = None
+        fields["prefix"] = ""
 
     model_level_mapping = {}
 
@@ -931,7 +1032,7 @@ def _generate_design_matrices_dict(
     design_matrices,
     generate_bids_name: bool,
     entities_to_include: list[str],
-) -> dict[int, dict[str, str]]:
+) -> dict[int, TypedBunch[str, str]]:
     """Return dictionary with filenames for design_matrices figures / tables.
 
     design_matrices_dict[i_run][key] = filename
@@ -940,7 +1041,7 @@ def _generate_design_matrices_dict(
     if generate_bids_name:
         fields["prefix"] = None  # type: ignore[assignment]
 
-    design_matrices_dict = Bunch()
+    design_matrices_dict = {}
 
     for i_run, _ in enumerate(design_matrices):
         if _is_flm_with_single_run(model):
@@ -976,7 +1077,7 @@ def _generate_contrasts_dict(
     generate_bids_name: bool,
     entities,
     entities_to_include: list[str],
-) -> dict[int, dict[str, str]]:
+) -> dict[int, TypedBunch[str, str]]:
     """Return dictionary with filenames for contrast matrices figures.
 
     contrasts_dict[i_run][contrast_name] = filename
@@ -988,9 +1089,9 @@ def _generate_contrasts_dict(
         "suffix": "design",
     }
     if generate_bids_name:
-        fields["prefix"] = None
+        fields["prefix"] = ""
 
-    contrasts_dict = Bunch()
+    contrasts_dict = {}
 
     for i_run, _ in enumerate(design_matrices):
         if _is_flm_with_single_run(model):

@@ -1,13 +1,15 @@
 """Logging facility for nilearn."""
 
 import inspect
+import time
 import traceback
 from pathlib import Path
 
 import numpy as np
 
-from nilearn._base import NilearnBaseEstimator
-from nilearn.typing import Verbose
+from nilearn._base import PACKAGE_DIRECTORY, NilearnBaseEstimator
+from nilearn._utils.docs import fill_doc
+from nilearn.nilearn_typing import Verbose
 
 
 def _has_rich() -> bool:
@@ -22,12 +24,15 @@ def _has_rich() -> bool:
 
 
 if _has_rich():
-    from rich import print
+    from rich.console import Console
     from rich.markup import escape
+
+    console = Console(highlight=True, soft_wrap=True)
 
 
 # The technique used in the log() function only applies to CPython, because
 # it uses the inspect module to walk the call stack.
+@fill_doc
 def log(
     msg: str,
     verbose: Verbose,
@@ -44,7 +49,7 @@ def log(
 
     Parameters
     ----------
-    msg : str
+    msg : :obj:`str`
         Message to display.
 
     %(verbose)s
@@ -64,6 +69,9 @@ def log(
         Verbosity level at and above which message should be displayed to the
         user. Most of the time this parameter can be left unchanged.
 
+    with_traceback : :obj:`bool`
+        Print traceback in the log.
+
     Notes
     -----
     This function does tricky things to ensure that the proper object is
@@ -73,8 +81,9 @@ def log(
     displayed to the user. If several matching objects exist in the call
     stack, the highest one is used (first call chronologically), because this
     is the one which is most likely to have been written in the user's script.
-
     """
+    from nilearn._utils.helpers import is_notebook
+
     if verbose is False:
         verbose = 0
     if verbose is True:
@@ -82,11 +91,15 @@ def log(
 
     if verbose < msg_level:
         return
+
     if stack_level is None:
         stack_level = find_stack_level() - 2
     stack = inspect.stack()
+
     object_frame = None
     object_self = None
+    func_name = ""
+
     for f in reversed(stack):
         frame = f[0]
         current_self = frame.f_locals.get("self", None)
@@ -106,8 +119,10 @@ def log(
     if object_self is not None:
         func_name = f"{object_self.__class__.__name__}.{func_name}"
 
-    if _has_rich():
-        print(f"[blue]\\[{func_name}][/blue] {escape(msg)}")
+    # Do not bother using rich in notebooks
+    # as the colored highlights are not rendered in their output.
+    if _has_rich() and not is_notebook():
+        console.print(f"[blue]\\[{func_name}][/blue] {escape(msg)}")
     else:
         print(f"[{func_name}] {msg}")
 
@@ -120,7 +135,7 @@ def compose_err_msg(msg: str, **kwargs) -> str:
 
     Parameters
     ----------
-    msg : string
+    msg : :obj:`str`
         Arbitrary message.
 
     kwargs : dict, optional
@@ -128,16 +143,16 @@ def compose_err_msg(msg: str, **kwargs) -> str:
 
     Returns
     -------
-    updated_msg : string
-        msg, with "key: value" appended. Only string values are appended.
+    updated_msg : :obj:`str`
+        Input ``msg``, with "key: value" appended.
+        Only string values are appended.
 
-    Example
-    -------
+    Examples
+    --------
     >>> compose_err_msg('Error message with arguments...', arg_num=123, \
         arg_str='filename.nii', arg_bool=True)
     'Error message with arguments...\\narg_str: filename.nii'
     >>>
-
     """
     updated_msg = msg
     for k, v in sorted(kwargs.items()):
@@ -155,10 +170,6 @@ def find_stack_level() -> int:
     Taken from the pandas codebase.
     https://github.com/pandas-dev/pandas/tree/main/pandas/util/_exceptions.py#L37
     """
-    import nilearn as nil
-
-    pkg_dir = Path(nil.__file__).parent
-
     # list of stack frames to skip
     skip_list = [
         Path("sklearn") / "utils" / "_set_output.py",
@@ -176,7 +187,7 @@ def find_stack_level() -> int:
 
             is_test_file = Path(filename).name.startswith("test_")
 
-            in_nilearn_code = filename.startswith(str(pkg_dir))
+            in_nilearn_code = filename.startswith(str(PACKAGE_DIRECTORY))
             skip = any(str(x) in filename for x in skip_list)
             if (not in_nilearn_code and not skip) or is_test_file:
                 break
@@ -198,3 +209,24 @@ def one_level_deeper() -> int:
     Needs to be in a module that does not start with 'test'
     """
     return find_stack_level()
+
+
+def readable_time(seconds) -> str:
+    """Convert a duration in seconds to a human-readable string.
+
+    The output includes hours, minutes, and seconds as needed, using
+    abbreviated units (HR/HRS, MIN, SEC).
+
+    Parameters
+    ----------
+    seconds : int or float
+        Time duration in seconds.
+
+    Returns
+    -------
+    str
+        Human-readable time string.
+    """
+    seconds = round(seconds)
+
+    return time.strftime("%H HR %M MIN %S SEC", time.gmtime(seconds))

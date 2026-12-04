@@ -3,14 +3,15 @@ from importlib.util import find_spec
 
 import numpy as np
 from scipy import linalg
-from scipy.spatial import distance_matrix
+from scipy.spatial.distance import cdist
 
+from nilearn._utils.docs import fill_doc
 from nilearn._utils.helpers import (
     is_plotly_installed,
     is_sphinx_build,
 )
 from nilearn._utils.logger import find_stack_level
-from nilearn._utils.versions import is_kaleido_plotly_compatible
+from nilearn.nilearn_typing import OutputFile
 from nilearn.plotting.surface._utils import DEFAULT_HEMI, get_faces_on_edge
 from nilearn.surface import SurfaceImage
 from nilearn.surface.surface import get_data, load_surf_data
@@ -29,6 +30,8 @@ class SurfaceFigure:
 
     output_file : :obj:`str` or None, default=None
         Path to output file.
+
+    hemi : :obj:`str`, default="left
     """
 
     def __init__(self, figure=None, output_file=None, hemi=DEFAULT_HEMI):
@@ -40,28 +43,12 @@ class SurfaceFigure:
         """Show the figure."""
         raise NotImplementedError
 
-    def _check_output_file(self, output_file=None):
-        """If an output file is provided, \
-        set it as the new default output file.
-
-        Parameters
-        ----------
-        output_file : :obj:`str` or None, default=None
-            Path to output file.
-        """
-        if output_file is None:
-            if self.output_file is None:
-                raise ValueError(
-                    "You must provide an output file name to save the figure."
-                )
-        else:
-            self.output_file = output_file
-
-    def add_contours(self):
+    def add_contours(self, *args, **kwargs):
         """Draw boundaries around roi."""
         raise NotImplementedError
 
 
+@fill_doc
 class PlotlySurfaceFigure(SurfaceFigure):
     """Implementation of a surface figure obtained with `plotly` engine.
 
@@ -73,6 +60,8 @@ class PlotlySurfaceFigure(SurfaceFigure):
     output_file : :obj:`str` or None, default=None
         Output file path.
 
+    hemi : :obj:`str`, default="left"
+
     Attributes
     ----------
     figure : Plotly figure instance
@@ -82,7 +71,6 @@ class PlotlySurfaceFigure(SurfaceFigure):
 
     output_file : :obj:`str`
         Output file path.
-
     """
 
     @property
@@ -114,9 +102,8 @@ class PlotlySurfaceFigure(SurfaceFigure):
 
         Parameters
         ----------
-        renderer : :obj:`str`, default=None
+        renderer : :obj:`str` or None, default=None
             Plotly renderer to be used.
-
         """
         if self.figure is not None:
             # Figure should be returned for sphinx-gallery to be able to
@@ -128,23 +115,30 @@ class PlotlySurfaceFigure(SurfaceFigure):
             else:
                 self.figure.show(renderer=renderer)
 
-    def savefig(self, output_file=None, **savefig_kwargs) -> None:  # noqa: ARG002
+    @fill_doc
+    def savefig(self, output_file: OutputFile = None, **kwargs) -> None:
         """Save the figure to file.
 
         Parameters
         ----------
-        output_file : :obj:`str` or None, default=None
+        %(output_file)s
             Path to output file.
 
-        savefig_kwargs:
+        kwargs : :obj:`dict`
+            Extra keyword arguments are passed to
+            :func:`plotly.io.write_image`
         """
-        self._check_output_file(output_file=output_file)
         if self.figure is not None:
             if output_file is not None:
                 self.output_file = output_file
 
+            if self.output_file is None:
+                raise ValueError(
+                    "You must provide an output file name to save the figure."
+                )
+
             try:
-                self.figure.write_image(self.output_file)
+                self.figure.write_image(self.output_file, **kwargs)
             except RuntimeError as e:
                 kaleido_spec = find_spec("kaleido")
                 if "Kaleido requires Google Chrome" in str(e) or kaleido_spec:
@@ -157,7 +151,7 @@ class PlotlySurfaceFigure(SurfaceFigure):
                         "the `kaleido_get_chrome` command in command line or "
                         "`kaleido.get_chrome_sync()` function "
                         "in Python."
-                    ) from None
+                    ) from e
                 else:
                     raise e
             except ValueError as e:
@@ -166,15 +160,7 @@ class PlotlySurfaceFigure(SurfaceFigure):
                     raise RuntimeError(
                         "Kaleido and Google Chrome are required to save "
                         "plotly figures to disk."
-                    ) from None
-                # TODO remove this check when min supported kaleido version is
-                # >= 1.0.0
-                elif not is_kaleido_plotly_compatible():
-                    raise RuntimeError(
-                        "Incompatible Plotly/Kaleido versions detected:\n "
-                        "Please upgrade Plotly to version 6.1.1 or greater, "
-                        "or downgrade Kaleido to version 0.2.1."
-                    ) from None
+                    ) from e
                 else:
                     raise e
 
@@ -200,23 +186,23 @@ class PlotlySurfaceFigure(SurfaceFigure):
             The value at each vertex is one inside the ROI and zero outside
             the ROI, or an :obj:`int` giving the label number for atlases.
 
-        levels : :obj:`list` of :obj:`int`, or :obj:`None`, default=None
+        levels : :obj:`list` of :obj:`int`, or :obj:``None``, default=None
             A :obj:`list` of indices of the regions that are to be outlined.
             Every index needs to correspond to one index in roi_map.
-            If :obj:`None`, all regions in roi_map are used.
+            If :obj:``None``, all regions in roi_map are used.
 
-        labels : :obj:`list` of :obj:`str` or :obj:`None`, default=None
+        labels : :obj:`list` of :obj:`str` or :obj:``None``, default=None
             A :obj:`list` of labels for the individual regions of interest.
             Provide :obj:`None` as list entry to skip showing the label of
-            that region. If :obj:`None`, no labels are used.
+            that region. If :obj:``None``, no labels are used.
 
         lines : :obj:`list` of :obj:`dict` giving the properties of the \
-                contours, or :obj:`None`, default=None
+                contours, or :obj:``None``, default=None
             For valid keys, see :attr:`plotly.graph_objects.Scatter3d.line`.
             If length 1, the properties defined in that element will be used
             to draw all requested contours.
 
-        elevations : :obj:`float`, default=0.1
+        elevation : :obj:`float`, default=0.1
             Controls how high above the face each boundary should be placed.
             0.0 implies directly on boundary, and higher values are farther
             above the face. This is useful for avoiding overlap of surface
@@ -387,9 +373,11 @@ class PlotlySurfaceFigure(SurfaceFigure):
                     if vertex not in visited_vertices
                 ]
             )
-            remaining_distances = distance_matrix(
+            remaining_distances = cdist(
                 centroids[current_vertex].reshape(1, -1),
                 centroids[remaining_vertices],
+                "minkowski",
+                p=2.0,
             )
             # Occasionally, the next closest centroid is one that would
             # cause a loop. This is common when a vertex is a neighbor
@@ -516,8 +504,8 @@ class PlotlySurfaceFigure(SurfaceFigure):
 
         Returns
         -------
-            check: :obj:`bool`
-                True if segments intersect, otherwise False
+        check : :obj:`bool`
+            True if segments intersect, otherwise False.
 
         Notes
         -----
