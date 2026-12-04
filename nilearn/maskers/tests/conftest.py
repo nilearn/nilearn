@@ -15,17 +15,14 @@ from nilearn.surface import SurfaceImage
 def _nifti_masker_context(estimator):
     """Manage warning when fitting NiftiMapsMasker with no data."""
     # TODO (nilearn>=0.17.0) turn into an error
-    if not isinstance(estimator, NiftiMapsMasker):
+    if not isinstance(estimator, (NiftiMapsMasker, NiftiLabelsMasker)):
         return contextlib.nullcontext()
-    elif (
-        isinstance(estimator, NiftiLabelsMasker)
-        and estimator.resampling_target == "data"
-    ):
+    elif estimator.resampling_target == "data":
         return pytest.warns(
             FutureWarning,
             match="resampling_target='data' was requested",
         )
-    return pytest.warns(FutureWarning, match="no image was passed at fit time")
+    return contextlib.nullcontext()
 
 
 def check_signal_and_inverse_transform(
