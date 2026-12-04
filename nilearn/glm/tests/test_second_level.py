@@ -692,7 +692,7 @@ def test_fit_inputs_errors_more(confounds):
         SecondLevelModel().fit(niimgs)
     with pytest.raises(
         TypeError,
-        match=r"Elements of second_level_input must be of the same type.",
+        match=r"Elements of 'second_level_input' must be of the same type.",
     ):
         SecondLevelModel().fit([*niimgs, []], confounds)
 

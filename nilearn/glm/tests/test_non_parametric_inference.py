@@ -486,7 +486,7 @@ def test_with_surface_images_2d_mask(surf_img_2d, surf_mask_1d, n_subjects):
 
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("kwargs", [{"tfce": True}, {"threshold": 0.001}])
-def test_with_surface_images_warnings(surf_imgs_with_noise, n_subjects):
+def test_with_surface_images_warnings(surf_imgs_with_noise, n_subjects, kwargs):
     """Throw warnings for non implemented features for surface."""
     design_matrix = pd.DataFrame([1] * n_subjects, columns=["intercept"])
 
@@ -495,5 +495,5 @@ def test_with_surface_images_warnings(surf_imgs_with_noise, n_subjects):
             second_level_input=surf_imgs_with_noise,
             design_matrix=design_matrix,
             n_perm=N_PERM,
-            tfce=True,
+            **kwargs
         )

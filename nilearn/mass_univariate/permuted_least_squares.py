@@ -22,7 +22,7 @@ from nilearn._utils.param_validation import (
 )
 from nilearn.exceptions import NotImplementedWarning
 from nilearn.image import new_img_like
-from nilearn.maskers import MultiNiftiMasker, NiftiMasker, SurfaceMasker
+from nilearn.maskers import MultiNiftiMasker, NiftiMasker, SurfaceMasker, MultiSurfaceMasker
 from nilearn.masking import apply_mask
 from nilearn.mass_univariate._utils import (
     calculate_cluster_measures,
@@ -974,7 +974,7 @@ def _ensure_masker(
     """Raise if ``masker`` is None, otherwise return it fitted."""
     if masker is None:
         raise ValueError(message)
-    check_is_of_allowed_type(masker, (NiftiMasker, MultiNiftiMasker), "masker")
+    check_is_of_allowed_type(masker, (NiftiMasker, SurfaceMasker, MultiNiftiMasker, MultiSurfaceMasker), "masker")
     if not masker.__sklearn_is_fitted__():
         masker.fit()
     return masker
