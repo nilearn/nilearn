@@ -3918,7 +3918,7 @@ def check_nifti_masker_generate_report_after_fit_with_only_mask(
     with _nifti_masker_context(estimator):
         estimator.fit()
 
-    assert estimator._report_wardings == []
+    assert estimator._report_warnings == []
 
     generate_and_check_masker_report(
         estimator, warnings_msg_to_check=["No image provided to fit"]
