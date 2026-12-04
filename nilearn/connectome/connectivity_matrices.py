@@ -505,13 +505,13 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
         Sklearn data validation runs only after the shape checks pass,
         so a failed check leaves no fitted state behind.
         """
+        if isinstance(X, np.ndarray) and X.ndim == 2:
+            X = [X]
         if not hasattr(X, "__iter__"):
             raise TypeError(
                 "Input must be an iterable of numpy arrays. "
                 f"Got {X.__class__.__name__}"
             )
-        if isinstance(X, np.ndarray) and X.ndim == 2:
-            X = [X]
         subjects = list(X)
         if not subjects:
             raise ValueError(
@@ -520,9 +520,14 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
         n_features = None
         for x in subjects:
             if not isinstance(x, np.ndarray) or x.ndim != 2:
+                dim_info = (
+                    f" of dimension {x.ndim}."
+                    if isinstance(x, np.ndarray)
+                    else "."
+                )
                 raise ValueError(
                     "Each subject must be 2D numpy.ndarray.\n "
-                    f"You provided {type(x)}"
+                    f"You provided {type(x)}{dim_info}"
                 )
             if n_features is None:
                 n_features = x.shape[1]
