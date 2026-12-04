@@ -10,7 +10,7 @@ from sklearn.utils import Bunch
 
 from nilearn import DEFAULT_DIVERGING_CMAP
 from nilearn._utils.docs import fill_doc
-from nilearn._utils.helpers import is_matplotlib_installed
+from nilearn._utils.helpers import is_matplotlib_installed, is_notebook
 from nilearn._utils.logger import find_stack_level
 from nilearn._utils.niimg import safe_get_data
 from nilearn._utils.param_validation import (
@@ -18,24 +18,42 @@ from nilearn._utils.param_validation import (
     check_params,
 )
 from nilearn.glm.thresholding import DEFAULT_Z_THRESHOLD, threshold_stats_img
-from nilearn.nilearn_typing import ClusterThreshold, HeightControl
+from nilearn.nilearn_typing import (
+    ClusterThreshold,
+    HeightControl,
+    ReportEngine,
+    TypedBunch,
+)
 from nilearn.reporting._utils import dataframe_to_html
 from nilearn.reporting.get_clusters_table import (
     clustering_params_to_dataframe,
     get_clusters_table,
 )
-from nilearn.reporting.html_report import (
-    HTMLReport,
-    is_notebook,
+from nilearn.reporting.html_report import HTMLReport
+from nilearn.reporting.mixin import (
+    DEFAULT_ENGINE,
+    ReportMixin,
+    _ReportDefaults,
 )
-from nilearn.reporting.mixin import ReportMixin
 from nilearn.reporting.utils import figure_to_png_base64
 from nilearn.surface.surface import SurfaceImage
 from nilearn.surface.surface import get_data as get_surface_data
 
 
+class GLMReportDefaults(_ReportDefaults, total=False):
+    """Type of the default content of GLM reports."""
+
+    model_type: str
+    smoothing_fwhm: float | None
+    contrasts: Any
+    mask_plot: Any
+    results: Any
+    coverage: str | float
+    n_elements: int
+
+
 class GLMReportMixin(ReportMixin):
-    _REPORT_DEFAULTS: ClassVar[dict[str, Any]] = {
+    _REPORT_DEFAULTS: ClassVar[GLMReportDefaults] = {
         "model_type": "",
         "smoothing_fwhm": None,
         "contrasts": None,
@@ -46,7 +64,9 @@ class GLMReportMixin(ReportMixin):
     }
     _template_name = "body_glm.jinja"
 
-    def _set_report_basics(self, engine, title):
+    def _set_report_basics(
+        self, engine: ReportEngine, title: str | None
+    ) -> None:
         super()._set_report_basics(engine, title)
 
         report_content = self._report_content
@@ -173,9 +193,9 @@ class GLMReportMixin(ReportMixin):
                 or numpy array of ints or floats.
 
             Contrasts are passed to ``contrast_def`` for FirstLevelModel
-            (:func:`nilearn.glm.first_level.FirstLevelModel.compute_contrast`)
+            (:meth:`nilearn.glm.first_level.FirstLevelModel.compute_contrast`)
             & second_level_contrast for SecondLevelModel
-            (:func:`nilearn.glm.second_level.SecondLevelModel.compute_contrast`)
+            (:meth:`nilearn.glm.second_level.SecondLevelModel.compute_contrast`)
 
         %(first_level_contrast)s
 
@@ -258,7 +278,6 @@ class GLMReportMixin(ReportMixin):
             .. note::
                 ``cut_coords`` will not be used when ``plot_type='glass'``.
 
-
         display_mode :  :obj:`str`, default=None
             Default is 'z' if plot_type is 'slice';
             'ortho' if plot_type is 'glass'.
@@ -284,12 +303,11 @@ class GLMReportMixin(ReportMixin):
         -------
         report : :class:`~nilearn.reporting.HTMLReport`
             HTML report for the :term:`GLM`.
-
         """
         check_params(locals())
         self._reset_report_warnings()
 
-        self._set_report_basics(engine="matplotlib", title=title)
+        self._set_report_basics(engine=DEFAULT_ENGINE, title=title)
         self._run_report_checks(
             height_control=height_control,
             cluster_threshold=cluster_threshold,
@@ -406,19 +424,8 @@ def sanitize_generate_report_input(
         first_level_contrast = None
 
     if height_control is None:
-        # TODO (nilearn >= 0.15.0) update to DEFAULT_Z_THRESHOLD
         if threshold is None:
-            threshold = 3.09
-
-        # TODO (nilearn >= 0.15.0) remove
-        if threshold == 3.09:
-            warnings.warn(
-                "\nFrom nilearn version>=0.15, "
-                "the default 'threshold' will be set to "
-                f"{DEFAULT_Z_THRESHOLD}.",
-                FutureWarning,
-                stacklevel=find_stack_level(),
-            )
+            threshold = DEFAULT_Z_THRESHOLD
 
     elif threshold is not None:
         threshold = float(threshold)
@@ -440,7 +447,7 @@ def sanitize_generate_report_input(
     return threshold, cut_coords, first_level_contrast, warning_messages
 
 
-def turn_into_full_path(bunch, dir: Path) -> str | Bunch:
+def turn_into_full_path(bunch, dir: Path) -> str | TypedBunch[Any, Any]:
     """Recursively turns str values of a dict into path.
 
     Used to turn relative paths into full paths.
@@ -468,12 +475,10 @@ def mask_to_plot(model, bg_img):
         The background image that the mask will be plotted on top of.
         To turn off background image, just pass "bg_img=None".
 
-
     Returns
     -------
-    mask_plot : str
+    mask_plot : :obj:`str`
         PNG Image for the mask plot.
-
     """
     if not is_matplotlib_installed() or not model.__sklearn_is_fitted__():
         return None
@@ -519,7 +524,6 @@ def make_stat_maps_contrast_clusters(
     cut_coords,
     display_mode,
     plot_type,
-    # clusters_tsvs,
 ):
     """Populate a smaller HTML sub-template with the proper values, \
     make a list containing one or more of such components \
@@ -530,31 +534,26 @@ def make_stat_maps_contrast_clusters(
 
     Parameters
     ----------
-    stat_img : dictionary of Niimg-like object or SurfaceImage, or None
-       Statistical image (presumably in z scale)
-       whenever height_control is 'fpr' or None,
-       stat_img=None is acceptable.
-       If it is 'fdr' or 'bonferroni',
-       an error is raised if stat_img is None.
+    model : FirstLevelModel or SecondLevelModel
 
-    mask_img: Nifti or Surface image
-        Mask used during the fit of the model.
+    contrasts : dict of contrasts definitions
 
-    contrasts_plots : Dict[str, str]
-        Contains contrast names & HTML code of the contrast's PNG plot.
+    output : path to contrast maps
 
-    threshold_orig : float
+    %(first_level_contrast)s
+
+    threshold_orig : :obj:`float`
        Desired threshold in z-scale.
        This is used only if height_control is None
 
-    alpha : float
+    alpha : :obj:`float`
         Number controlling the thresholding (either a p-value or q-value).
         Its actual meaning depends on the height_control parameter.
         This function translates alpha to a z-scale threshold.
 
     %(cluster_threshold)s
 
-    height_control : string
+    height_control : :obj:`str`
         False positive control meaning of cluster forming
         threshold: 'fpr' or 'fdr' or 'bonferroni' or None.
 
@@ -562,7 +561,7 @@ def make_stat_maps_contrast_clusters(
         Whether to employ two-sided thresholding or to evaluate positive values
         only.
 
-    min_distance : float, default=8
+    min_distance : :obj:`float`, default=8
         For display purposes only.
         Minimum distance between subpeaks in mm.
 
@@ -575,7 +574,7 @@ def make_stat_maps_contrast_clusters(
 
     %(cut_coords)s
 
-    display_mode : string
+    display_mode : :obj:`str`
         Choose the direction of the cuts:
         'x' - sagittal, 'y' - coronal, 'z' - axial,
         'l' - sagittal left hemisphere only,
@@ -586,17 +585,14 @@ def make_stat_maps_contrast_clusters(
         'ortho', 'x', 'y', 'z', 'xz', 'yx', 'yz',
         'l', 'r', 'lr', 'lzr', 'lyr', 'lzry', 'lyrz'.
 
-    plot_type : string {'slice', 'glass'}
+    plot_type : :obj:`str` {'slice', 'glass'}
         The type of plot to be drawn.
-
-    clusters_tsvs : dictionary of path of to tsv files
 
     Returns
     -------
     results : dict
         Each key contains
         contrast name, contrast plot, statistical map, cluster table.
-
     """
     if not model.__sklearn_is_fitted__():
         return None
@@ -647,7 +643,7 @@ def make_stat_maps_contrast_clusters(
         # cluster tables generated by save_glm_to_bids
         # to save time.
         # However cluster tables may have been computed
-        # with different threshold, cluster_threshol...
+        # with different threshold, cluster_threshold...
         # by save_glm_to_bids than those requested in
         # generate_report.
         # So we are skipping this for now.
@@ -669,12 +665,13 @@ def make_stat_maps_contrast_clusters(
         #         )
         # else:
 
-        cluster_table = get_clusters_table(
+        cluster_table, _ = get_clusters_table(
             thresholded_img,
             stat_threshold=threshold,
             cluster_threshold=cluster_threshold,
             min_distance=min_distance,
             two_sided=two_sided,
+            return_label_maps=True,
         )
         cluster_table_html = dataframe_to_html(
             cluster_table,
@@ -773,7 +770,7 @@ def _stat_map_to_png(
        Statistical image (presumably in z scale),
        to be plotted as slices or glass brain.
 
-    threshold : float
+    threshold : :obj:`float`
        Desired threshold in z-scale.
 
     bg_img : Niimg-like object
@@ -785,7 +782,7 @@ def _stat_map_to_png(
 
     %(cut_coords)s
 
-    display_mode : string
+    display_mode : :obj:`str`
         Choose the direction of the cuts:
         'x' - sagittal, 'y' - coronal, 'z' - axial,
         'l' - sagittal left hemisphere only,
@@ -796,7 +793,7 @@ def _stat_map_to_png(
         'ortho', 'x', 'y', 'z', 'xz', 'yx', 'yz',
         'l', 'r', 'lr', 'lzr', 'lyr', 'lzry', 'lyrz'.
 
-    plot_type : string {'slice', 'glass'}
+    plot_type : :obj:`str` {'slice', 'glass'}
         The type of plot to be drawn.
 
     table_details : pandas.Dataframe
@@ -809,12 +806,11 @@ def _stat_map_to_png(
 
     Returns
     -------
-    stat_map_png : string
+    stat_map_png : :obj:`str`
         PNG Image Data representing a statistical map.
 
     fig : matplotlib figure
-        only used for testing
-
+        Only used for testing.
     """
     if not is_matplotlib_installed():
         return None, None
@@ -928,7 +924,6 @@ def _add_params_to_plot(table_details, stat_map_plot):
     -------
     stat_map_plot : matplotlib.Axes
         Axes object of the stat map plot, with the added suptitle.
-
     """
     from matplotlib import pyplot as plt
 

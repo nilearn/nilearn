@@ -23,8 +23,7 @@ from nilearn.glm.first_level.design_matrix import (
     make_first_level_design_matrix,
     make_second_level_design_matrix,
 )
-
-from ._testing import (
+from nilearn.glm.tests._testing import (
     block_paradigm,
     design_with_negative_onsets,
     modulated_block_paradigm,
@@ -418,7 +417,7 @@ def test_high_pass(n_frames):
 
 
 def test_csv_io(tmp_path, frame_times):
-    # test the csv io on design matrices
+    # test the CSV io on design matrices
     DM = make_first_level_design_matrix(
         frame_times,
         events=modulated_event_paradigm(),

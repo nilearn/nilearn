@@ -1,27 +1,24 @@
 """
-Show stimuli of Haxby et al. dataset
-====================================
+Show stimuli of Haxby dataset
+=============================
 
-In this script we plot an overview of the stimuli used
-in :footcite:t:`Haxby2001`.
+.. admonition:: dataset
+
+    This example plots an overview of the stimuli used
+    in the :ref:`Haxby dataset <haxby_dataset>`.
 """
-
-from nilearn._utils.helpers import check_matplotlib
-
-check_matplotlib()
-
-import matplotlib.pyplot as plt
 
 # %%
 from nilearn import datasets
 from nilearn.plotting import show
 
-haxby_dataset = datasets.fetch_haxby(subjects=[], fetch_stimuli=True)
+haxby_dataset = datasets.fetch_haxby(n_subjects=1, fetch_stimuli=True)
 stimulus_information = haxby_dataset.stimuli
 
 # %%
+import matplotlib.pyplot as plt
 
-for stim_type in stimulus_information:
+for stim_type in sorted(stimulus_information):
     # skip control images, there are too many
     if stim_type != "controls":
         file_names = stimulus_information[stim_type]
@@ -36,12 +33,5 @@ for stim_type in stimulus_information:
             ax.axis("off")
 
 show()
-
-# %%
-# References
-# ----------
-#
-# .. footbibliography::
-
 
 # sphinx_gallery_dummy_images=7

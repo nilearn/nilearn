@@ -12,9 +12,10 @@ import warnings
 from collections.abc import Iterable, Iterator
 from copy import deepcopy
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, TypeGuard, get_args, overload
+from typing import TYPE_CHECKING, Any, Literal, TypeGuard, overload
 
 import numpy as np
+import pandas as pd
 from joblib import Memory, Parallel, delayed
 from nibabel import Nifti1Image, Nifti1Pair, load, spatialimages
 from nibabel.fileslice import is_fancy
@@ -26,6 +27,7 @@ from scipy.stats import scoreatpercentile
 from nilearn import EXPAND_PATH_WILDCARDS, signal
 from nilearn._utils import logger
 from nilearn._utils.cache_mixin import cache
+from nilearn._utils.dataframes import is_dataframe, is_series, to_pandas
 from nilearn._utils.docs import fill_doc
 from nilearn._utils.helpers import stringify_path
 from nilearn._utils.logger import find_stack_level
@@ -49,14 +51,18 @@ from nilearn._utils.path_finding import resolve_globbing
 from nilearn.exceptions import DimensionError
 from nilearn.nilearn_typing import (
     ClusterThreshold,
+    DataFrameLike,
     HighPass,
+    ImgIndex,
     LowPass,
     NiimgLike,
+    SingleConfound,
     Standardize,
     Tr,
 )
 from nilearn.surface.surface import (
     FileMesh,
+    PolyData,
     SurfaceImage,
     at_least_2d,
     compute_adjacency_matrix,
@@ -64,6 +70,12 @@ from nilearn.surface.surface import (
 )
 from nilearn.surface.surface import get_data as get_surface_data
 from nilearn.surface.utils import assert_polymesh_equal, check_polymesh_equal
+
+
+def _is_iterable_not_str(imgs: object) -> TypeGuard[Iterable[Any]]:
+    return isinstance(imgs, collections.abc.Iterable) and not isinstance(
+        imgs, str
+    )
 
 
 def is_volume_image(imgs) -> bool:
@@ -78,8 +90,7 @@ def is_volume_image(imgs) -> bool:
     Returns
     -------
     bool
-        True if volume object or iterable of volume objects, False otherwise
-
+        True if volume object or iterable of volume objects, False otherwise.
     """
     if not (
         isinstance(imgs, (NiimgLike, SpatialImage))
@@ -87,7 +98,7 @@ def is_volume_image(imgs) -> bool:
     ):
         return False
 
-    if hasattr(imgs, "__iter__") and not isinstance(imgs, str):
+    if _is_iterable_not_str(imgs):
         for x in imgs:
             if not is_volume_image(x):
                 return False
@@ -107,7 +118,7 @@ def is_empty_volume(img) -> bool:
     Returns
     -------
     bool
-        True if the image is empty; False otherwise
+        True if the image is empty; False otherwise.
     """
     return 0 in img.dataobj.shape
 
@@ -219,7 +230,6 @@ def get_data(img: NiimgLike | SpatialImage) -> np.ndarray:
            [[12, 13, 14, 15],
             [16, 17, 18, 19],
             [20, 21, 22, 23]]])
-
     """
     img = check_niimg(img)
     return _get_data(img)
@@ -257,6 +267,10 @@ def high_variance_confounds(
     :class:`numpy.ndarray`
         Highest variance confounds. Shape: *(number_of_scans, n_confounds)*.
 
+    See Also
+    --------
+    nilearn.signal.high_variance_confounds
+
     Notes
     -----
     This method is related to what has been published in the literature
@@ -269,13 +283,8 @@ def high_variance_confounds(
     - Computes an SVD of the extracted signals.
     - Returns a given number (n_confounds) of signals from the SVD with
       highest singular values.
-
-    See Also
-    --------
-    nilearn.signal.high_variance_confounds
-
     """
-    from .. import masking
+    from nilearn import masking
 
     check_compatibility_mask_and_images(mask_img, imgs)
 
@@ -326,7 +335,6 @@ def _fast_smooth_array(arr):
     Rather than calling this function directly, users are encouraged
     to call the high-level function :func:`smooth_img` with
     `fwhm='fast'`.
-
     """
     neighbor_weight = 0.2
     # 6 neighbors in 3D if not on an edge
@@ -352,7 +360,9 @@ def _fast_smooth_array(arr):
 
 
 @fill_doc
-def smooth_array(arr, affine, fwhm=None, ensure_finite=True, copy=True):
+def smooth_array(
+    arr, affine, fwhm=None, ensure_finite: bool = True, copy: bool = True
+) -> np.ndarray:
     """Smooth images by applying a Gaussian filter.
 
     Apply a Gaussian filter along the three first dimensions of `arr`.
@@ -386,7 +396,6 @@ def smooth_array(arr, affine, fwhm=None, ensure_finite=True, copy=True):
     Notes
     -----
     This function is most efficient with arr in C order.
-
     """
     # Here, we have to investigate use cases of fwhm. Particularly, if fwhm=0.
     # See issue #1537
@@ -397,8 +406,8 @@ def smooth_array(arr, affine, fwhm=None, ensure_finite=True, copy=True):
             stacklevel=find_stack_level(),
         )
         fwhm = None
-    if arr.dtype.kind == "i":
-        if arr.dtype == np.int64:
+    if arr.dtype.kind in ("i", "u"):
+        if arr.dtype in (np.int64, np.uint64):
             arr = arr.astype(np.float64)
         else:
             arr = arr.astype(np.float32)  # We don't need crazy precision.
@@ -406,7 +415,7 @@ def smooth_array(arr, affine, fwhm=None, ensure_finite=True, copy=True):
         arr = arr.copy()
     if ensure_finite:
         # SPM tends to put NaNs in the data outside the brain
-        ensure_finite_data(arr, raise_warning=False)
+        ensure_finite_data(arr, verbose=0)
     if isinstance(fwhm, str) and (fwhm == "fast"):
         arr = _fast_smooth_array(arr)
     elif fwhm is not None:
@@ -441,7 +450,7 @@ def smooth_img(imgs: Iterable[NiimgLike], fwhm) -> list[Nifti1Image]: ...
 @fill_doc
 def smooth_img(
     imgs, fwhm
-) -> NiimgLike | SurfaceImage | list[NiimgLike] | list[SurfaceImage]:
+) -> Nifti1Image | SurfaceImage | list[Nifti1Image] | list[SurfaceImage]:
     """Smooth images by applying a Gaussian filter.
 
     Apply a Gaussian filter along the three first dimensions of `arr`.
@@ -467,17 +476,15 @@ def smooth_img(
 
     Examples
     --------
-    Let's first create a Nifti1Image:
-
+    >>> # Let's first create a Nifti1Image.
     >>> import numpy as np
     >>> from nibabel import Nifti1Image
     >>> data = np.array([[[0.0, 0.0, 0.0],
     ...                   [0.0, 3.0, 0.0],
     ...                   [0.0, 0.0, 0.0]]])
     >>> img = Nifti1Image(data, affine=np.eye(4))
-
-    Now we can smooth the image:
-
+    >>>
+    >>> # Now we can smooth the image.
     >>> from nilearn.image import smooth_img, get_data
     >>> smoothed_img = smooth_img(img, fwhm=2)
     >>> data = get_data(smoothed_img)
@@ -485,7 +492,6 @@ def smooth_img(
     array([[[0.20943692, 0.37378672, 0.20943692],
         [0.37378672, 0.66710546, 0.37378672],
         [0.20943692, 0.37378672, 0.20943692]]])
-
     """
     is_surface = False
     single_img = True
@@ -534,8 +540,8 @@ def _smooth_surface_img(
 
     Parameters
     ----------
-    imgs : SurfaceImage
-        The surface whose is to be smoothed.
+    img : SurfaceImage
+        The surface to be smoothed.
         In the case of 2D data, each sample is smoothed independently.
 
     iterations : :obj:`tuple` of :obj:`int` >=0
@@ -547,7 +553,6 @@ def _smooth_surface_img(
     -------
     smoothed_imgs : SurfaceImage
         SurfaceImage with smoothed data at each vertex.
-
     """
     # First, calculate the center and surround weights for the
     # center-surround knob.
@@ -559,7 +564,14 @@ def _smooth_surface_img(
     new_data = {}
     for hemi, n_iter in zip(img.mesh.parts, iterations, strict=False):
         mesh = img.mesh.parts[hemi]
-        data = img.data.parts[hemi]
+        # Match the volume path, which passes ``ensure_finite=True`` to
+        # ``smooth_array``: non-finite values are replaced with zeros. Copy
+        # first because ``ensure_finite_data`` works in place, and do it
+        # before the ``n_iter == 0`` shortcut so that the guarantee holds
+        # whatever ``fwhm`` is. Left as is, a single non-finite vertex is
+        # spread over its neighbors by the smoothing iterations.
+        data = np.array(img.data.parts[hemi], copy=True)
+        ensure_finite_data(data, verbose=0)
 
         if n_iter == 0:
             new_data[hemi] = data
@@ -632,8 +644,9 @@ def _mris_fwhm_to_niters(fwhm, img) -> list[int]:
     return niters
 
 
+@fill_doc
 def _crop_img_to(img, slices, copy=True, copy_header=True):
-    """Crops an image to a smaller size.
+    """Crop an image to a smaller size.
 
     Crop `img` to size indicated by slices and adjust affine accordingly.
 
@@ -645,7 +658,7 @@ def _crop_img_to(img, slices, copy=True, copy_header=True):
         the slices will be applied to the first `len(slices)` dimensions
         (See :ref:`extracting_data`).
 
-    slices : list of slices
+    slices : :obj:`list` of slices
         Defines the range of the crop.
         E.g. [slice(20, 200), slice(40, 150), slice(0, 100)] defines a cube.
 
@@ -658,14 +671,13 @@ def _crop_img_to(img, slices, copy=True, copy_header=True):
 
     Returns
     -------
-    Niimg-like object
+    Nifti1Image
         Cropped version of the input image.
 
     offset : :obj:`list`, optional
         List of tuples representing the number of voxels removed
         (before, after) the cropped volumes, i.e.:
-        *[(x1_pre, x1_post), (x2_pre, x2_post), ..., (xN_pre, xN_post)]*
-
+        *[(x1_pre, x1_post), (x2_pre, x2_post), ..., (xN_pre, xN_post)]*.
     """
     img = check_niimg(img)
     data = _get_data(img)
@@ -690,9 +702,14 @@ def _crop_img_to(img, slices, copy=True, copy_header=True):
 
 @fill_doc
 def crop_img(
-    img, rtol=1e-8, copy=True, pad=True, return_offset=False, copy_header=True
-):
-    """Crops an image as much as possible.
+    img,
+    rtol=1e-8,
+    copy: bool = True,
+    pad: bool = True,
+    return_offset: bool = False,
+    copy_header: bool = True,
+) -> Nifti1Image | tuple[Nifti1Image, tuple[slice, ...]]:
+    """Crop an image as much as possible.
 
     Will crop `img`, removing as many zero entries as possible without
     touching non-zero entries.
@@ -727,7 +744,7 @@ def crop_img(
 
     Returns
     -------
-    cropped_im : Niimg-like object
+    cropped_im : Nifti1Image
         Cropped version of the input image
         If the specified image is empty, the original image will be returned.
 
@@ -766,13 +783,13 @@ def crop_img(
     (5, 6, 5)
     >>> offset
     (slice(0, 5, None), slice(0, 6, None), slice(2, 7, None))
-
     """
     check_params(locals())
 
     img = check_niimg(img)
     data = _get_data(img)
-    infinity_norm = max(-data.min(), data.max())
+    # cast to float to avoid overflow with (unsigned) integer data
+    infinity_norm = max(-float(data.min()), float(data.max()))
     passes_threshold = np.logical_or(
         data < -rtol * infinity_norm, data > rtol * infinity_norm
     )
@@ -783,7 +800,7 @@ def crop_img(
 
     # Sets full range if no data are found along the axis
     if coords.shape[1] == 0:
-        start, end = [0, 0, 0], list(data.shape)
+        start, end = np.array([0, 0, 0]), np.array(data.shape[:3])
         pad = False
         warnings.warn(
             f"No values above {rtol}. Returning original image.",
@@ -810,7 +827,7 @@ def compute_mean(imgs, target_affine=None, target_shape=None, smooth=False):
 
     See mean_img for details about the API.
     """
-    from . import resampling
+    from nilearn.image.resampling import resample_img
 
     input_repr = repr_niimgs(imgs, shorten=True)
 
@@ -828,7 +845,7 @@ def compute_mean(imgs, target_affine=None, target_shape=None, smooth=False):
         mean_data = mean_data.mean(axis=-1)
     else:
         mean_data = mean_data.copy()
-    mean_data = resampling.resample_img(
+    mean_data = resample_img(
         Nifti1Image(mean_data, affine),
         target_affine=target_affine,
         target_shape=target_shape,
@@ -853,6 +870,7 @@ def compute_mean(imgs, target_affine=None, target_shape=None, smooth=False):
 
 def _compute_surface_mean(imgs: SurfaceImage) -> SurfaceImage:
     """Compute mean of a single surface image over its 2nd dimension."""
+    data: PolyData | dict[str, np.ndarray]
     if len(imgs.shape) < 2 or imgs.shape[1] < 2:
         data = imgs.data
     else:
@@ -861,6 +879,15 @@ def _compute_surface_mean(imgs: SurfaceImage) -> SurfaceImage:
             for part, value in imgs.data.parts.items()
         }
     return new_img_like(imgs, data=data)
+
+
+def _is_surface_img_or_iterable(
+    imgs: object,
+) -> TypeGuard[SurfaceImage | Iterable[SurfaceImage]]:
+    return isinstance(imgs, SurfaceImage) or (
+        isinstance(imgs, collections.abc.Iterable)
+        and all(isinstance(x, SurfaceImage) for x in imgs)
+    )
 
 
 @overload
@@ -887,7 +914,10 @@ def mean_img(
 
 @fill_doc
 def mean_img(
-    imgs,
+    imgs: NiimgLike
+    | SurfaceImage
+    | Iterable[NiimgLike]
+    | Iterable[SurfaceImage],
     target_affine=None,
     target_shape=None,
     verbose=0,
@@ -949,6 +979,7 @@ def mean_img(
     ...                                  axis=-1),
     ...                   affine=np.eye(4),
     ...                   dtype=np.int32)
+    >>>
     >>> # Compute the mean image and get its content as a numpy array
     >>> from nilearn.image import mean_img
     >>> mean_image = mean_img(img)
@@ -957,26 +988,24 @@ def mean_img(
             [0.5, 0.5]],
            [[0.5, 0.5],
             [0.5, 0.5]]])
-
     """
     check_params(locals())
-    is_iterable = isinstance(imgs, collections.abc.Iterable)
-    is_surface_img = isinstance(imgs, SurfaceImage) or (
-        is_iterable and all(isinstance(x, SurfaceImage) for x in imgs)
-    )
-    if is_surface_img:
-        if not is_iterable:
-            imgs = [imgs]
-        all_means = concat_imgs([_compute_surface_mean(x) for x in imgs])
+    if _is_surface_img_or_iterable(imgs):
+        surface_imgs = (
+            imgs if isinstance(imgs, collections.abc.Iterable) else [imgs]
+        )
+        all_means = concat_imgs(
+            [_compute_surface_mean(x) for x in surface_imgs]
+        )
         return _compute_surface_mean(all_means)
 
-    imgs = stringify_path(imgs)
-    is_str = isinstance(imgs, str)
-    is_iterable = isinstance(imgs, collections.abc.Iterable)
-    if is_str or not is_iterable:
-        imgs = [imgs]
+    niimgs = stringify_path(imgs)
+    if isinstance(niimgs, str) or not isinstance(
+        niimgs, collections.abc.Iterable
+    ):
+        niimgs = [niimgs]
 
-    imgs_iter = iter(imgs)
+    imgs_iter = iter(niimgs)
     first_img = check_niimg(next(imgs_iter))
 
     # Compute the first mean to retrieve the reference
@@ -1032,8 +1061,27 @@ def swap_img_hemispheres(img) -> Nifti1Image:
 
     Note that this does not require a change of the affine matrix.
 
+    Examples
+    --------
+
+    .. plot::
+
+        >>> from nilearn.plotting import plot_stat_map, show
+        >>> from nilearn.datasets import load_sample_motor_activation_image
+        >>> from nilearn.image import swap_img_hemispheres
+        >>>
+        >>> motor_activation_image = load_sample_motor_activation_image()
+        >>>
+        >>> swapped_image = swap_img_hemispheres(motor_activation_image)
+        >>>
+        >>> fig1 = plot_stat_map(motor_activation_image, title="original")
+        >>> fig2 = plot_stat_map(
+        ...     swapped_image, title="swapped", cut_coords=fig1.cut_coords
+        ... )
+        >>>
+        >>> show()
     """
-    from .resampling import reorder_img
+    from nilearn.image import reorder_img
 
     # Check input is really a path to a nifti file or a nifti object
     img = check_niimg_3d(img)
@@ -1048,15 +1096,17 @@ def swap_img_hemispheres(img) -> Nifti1Image:
 
 
 @overload
-def index_img(imgs: SurfaceImage, index) -> SurfaceImage: ...
+def index_img(imgs: SurfaceImage, index: ImgIndex) -> SurfaceImage: ...
 
 
 @overload
-def index_img(imgs: NiimgLike, index) -> Nifti1Image: ...
+def index_img(imgs: NiimgLike, index: ImgIndex) -> Nifti1Image: ...
 
 
-def index_img(imgs, index) -> Nifti1Image | SurfaceImage:
-    """Indexes into a image in the last dimension.
+def index_img(
+    imgs: NiimgLike | SurfaceImage, index: ImgIndex
+) -> Nifti1Image | SurfaceImage:
+    """Index into an image in the last dimension.
 
     Common use cases include extracting an image out of `img` or
     creating a 4D (or 2D for surface) image
@@ -1067,8 +1117,19 @@ def index_img(imgs, index) -> Nifti1Image | SurfaceImage:
     imgs : 4D Niimg-like object or 2D :obj:`~nilearn.surface.SurfaceImage`
         See :ref:`extracting_data`.
 
-    index : Any type compatible with numpy array indexing
+    index : :obj:`int`, :obj:`slice`, :obj:`range`, :obj:`list` of \
+            :obj:`int` or :obj:`bool`, :class:`numpy.ndarray`, \
+            :class:`pandas.Series`, polars.Series, \
+            :class:`pandas.DataFrame` or polars.DataFrame
         Used for indexing the data array in the last dimension.
+        Integers select positions, booleans act as a mask.
+        Dataframes must have a single column.
+
+        .. nilearn_versionchanged:: 0.15.0
+
+            Added support for polars dataframes and series,
+            and for pandas dataframes with surface images.
+            Dataframes with more than one column now raise a ``ValueError``.
 
     Returns
     -------
@@ -1082,8 +1143,7 @@ def index_img(imgs, index) -> Nifti1Image | SurfaceImage:
 
     Examples
     --------
-    First we concatenate two MNI152 images to create a 4D-image:
-
+    >>> # First we concatenate two MNI152 images to create a 4D-image.
     >>> from nilearn import datasets
     >>> from nilearn.image import concat_imgs, index_img
     >>> joint_mni_image = concat_imgs(
@@ -1091,32 +1151,38 @@ def index_img(imgs, index) -> Nifti1Image | SurfaceImage:
     ... )
     >>> print(joint_mni_image.shape)
     (197, 233, 189, 2)
-
-    We can now select one slice from the last dimension of this 4D-image:
-
+    >>>
+    >>> # We can now select one slice from the last dimension of this 4D-image.
     >>> single_mni_image = index_img(joint_mni_image, 1)
     >>> print(single_mni_image.shape)
     (197, 233, 189)
-
-    We can also select multiple frames using the `slice` constructor:
-
+    >>>
+    >>> # We can also select multiple frames using the `slice` constructor.
     >>> five_mni_images = concat_imgs([datasets.load_mni152_template()] * 5)
-    >>> print(five_mni_images.shape)
+    >>> five_mni_images.shape
     (197, 233, 189, 5)
-
     >>> first_three_images = index_img(five_mni_images, slice(0, 3))
-    >>> print(first_three_images.shape)
+    >>> first_three_images.shape
     (197, 233, 189, 3)
-
     """
+    if is_dataframe(index) or is_series(index):
+        pandas_index = to_pandas(index)
+        if (
+            isinstance(pandas_index, pd.DataFrame)
+            and pandas_index.shape[1] != 1
+        ):
+            raise ValueError(
+                "A dataframe used as 'index' must have a single column. "
+                f"Got {pandas_index.shape[1]} columns: "
+                f"{list(pandas_index.columns)}."
+            )
+        index = pandas_index.to_numpy().flatten()
+
     if isinstance(imgs, SurfaceImage):
         imgs.data._check_ndims(2, var_name="imgs")
         return new_img_like(imgs, data=_extract_data(imgs, index))
 
     imgs = check_niimg_4d(imgs)
-    # duck-type for pandas arrays, and select the 'values' attr
-    if hasattr(index, "values") and hasattr(index, "iloc"):
-        index = index.to_numpy().flatten()
     return _index_img(imgs, index)
 
 
@@ -1192,7 +1258,7 @@ def iter_img(imgs: NiimgLike) -> Iterator[Nifti1Image]: ...
 def iter_img(imgs) -> Iterator[Nifti1Image | SurfaceImage]:
     """Iterate over images.
 
-    Could be along the the 4th dimension for 4D Niimg-like object
+    Could be along the 4th dimension for 4D Niimg-like object
     or the 2nd dimension for 2D Surface images..
 
     Parameters
@@ -1209,11 +1275,37 @@ def iter_img(imgs) -> Iterator[Nifti1Image | SurfaceImage]:
     --------
     nilearn.image.index_img
 
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from nibabel import Nifti1Image
+    >>> from nilearn.image import iter_img
+    >>>
+    >>> # Create dummy 4D image.
+    >>> affine = np.eye(4)
+    >>> data = np.ones((3, 3, 3, 2))
+    >>>
+    >>> # Set different values for each 3D image in 4D series.
+    >>> for i in range(data.shape[-1]):
+    ...     data[:, :, :, i] = data[:, :, :, i] * i
+    >>>
+    >>> # Create 4D Nifti Image and print the shape of the data.
+    >>> img_4d = Nifti1Image(data, affine)
+    >>> f"{img_4d.__class__.__name__} with shape= {img_4d.shape}"
+    'Nifti1Image with shape= (3, 3, 3, 2)'
+    >>>
+    >>> # iter_img creates a generator object.
+    >>> all_images = iter_img(img_4d)
+    >>> type(all_images)
+    <class 'generator'>
+    >>>
+    >>> # Let's check its content.
+    >>> [f"{x.__class__.__name__} with shape= {x.shape}" for x in all_images]
+    ['Nifti1Image with shape= (3, 3, 3)', 'Nifti1Image with shape= (3, 3, 3)']
     """
     if isinstance(imgs, SurfaceImage):
-        output = (
-            index_img(imgs, i) for i in range(at_least_2d(imgs).shape[1])
-        )
+        imgs = at_least_2d(imgs)
+        output = (index_img(imgs, i) for i in range(imgs.shape[1]))
         return output
     return check_niimg_4d(imgs, return_iterator=True)
 
@@ -1248,6 +1340,25 @@ def _downcast_from_int64_if_possible(data):
         stacklevel=find_stack_level(),
     )
     return data
+
+
+def _copy_header(header_to_copy, data):
+    """Return a copy of a header."""
+    header = header_to_copy.copy()
+    if _is_iterable_not_str(header):
+        if "scl_slope" in header:
+            header["scl_slope"] = 0.0
+        if "scl_inter" in header:
+            header["scl_inter"] = 0.0
+        # 'glmax' is removed for Nifti2Image. Modify only if 'glmax' is
+        # available in header. See issue #1611
+        if "glmax" in header:
+            header["glmax"] = 0.0
+        if "cal_max" in header:
+            header["cal_max"] = np.max(data) if data.size > 0 else 0.0
+        if "cal_min" in header:
+            header["cal_min"] = np.min(data) if data.size > 0 else 0.0
+    return header
 
 
 @overload
@@ -1320,7 +1431,7 @@ def new_img_like(
     >>> img1 = Nifti1Image(data1, affine, dtype=np.int32)
     >>>
     >>> # create a new image from data2, and we would like to create an
-    >>> # image of the same type with img_1:
+    >>> # image of the same type with img_1.
     >>> data2 = np.array([[[0., 0.5, 0.3],
     ...                   [2.5, 2.0, 0.2],
     ...                   [0.1, 0.2, 1.0]]])
@@ -1329,8 +1440,6 @@ def new_img_like(
     <class 'nibabel.nifti1.Nifti1Image'>
     >>> np.allclose(img1.affine, img2.affine)
     True
-
-
     """
     check_params(locals())
 
@@ -1340,53 +1449,35 @@ def new_img_like(
             mesh=deepcopy(mesh),
             data=data,
         )
+    elif not is_volume_image(ref_niimg):
+        raise TypeError(
+            f"The reference image should be a niimg. {ref_niimg!r} was passed"
+        )
     # Hand-written loading code to avoid too much memory consumption
-    orig_ref_niimg = ref_niimg
     ref_niimg = stringify_path(ref_niimg)
-    is_str = isinstance(ref_niimg, str)
-    has_get_fdata = hasattr(ref_niimg, "get_fdata")
-    has_iter = hasattr(ref_niimg, "__iter__")
-    has_affine = hasattr(ref_niimg, "affine")
-    if has_iter and not any([is_str, has_get_fdata]):
+
+    check_plain_iter = hasattr(ref_niimg, "__iter__") and not (
+        isinstance(ref_niimg, str) or hasattr(ref_niimg, "get_fdata")
+    )
+    if check_plain_iter:
         ref_niimg = ref_niimg[0]
         ref_niimg = stringify_path(ref_niimg)
-        is_str = isinstance(ref_niimg, str)
-        has_get_fdata = hasattr(ref_niimg, "get_fdata")
-        has_affine = hasattr(ref_niimg, "affine")
-    if not (has_get_fdata and has_affine):
-        if is_str:
-            ref_niimg = load(ref_niimg)
-        else:
-            raise TypeError(
-                "The reference image should be a niimg."
-                f" {orig_ref_niimg!r} was passed"
-            )
+
+    check_data_affine = not (
+        hasattr(ref_niimg, "get_fdata") and hasattr(ref_niimg, "affine")
+    )
+    if check_data_affine:
+        ref_niimg = load(ref_niimg)
 
     if affine is None:
         affine = ref_niimg.affine
     if data.dtype == bool:
         data = as_ndarray(data, dtype=np.uint8)
-    data = _downcast_from_int64_if_possible(data)
+    else:
+        data = _downcast_from_int64_if_possible(data)
     header = None
     if copy_header and ref_niimg.header is not None:
-        header = ref_niimg.header.copy()
-        try:
-            "something" in header  # noqa: B015
-        except TypeError:
-            pass
-        else:
-            if "scl_slope" in header:
-                header["scl_slope"] = 0.0
-            if "scl_inter" in header:
-                header["scl_inter"] = 0.0
-            # 'glmax' is removed for Nifti2Image. Modify only if 'glmax' is
-            # available in header. See issue #1611
-            if "glmax" in header:
-                header["glmax"] = 0.0
-            if "cal_max" in header:
-                header["cal_max"] = np.max(data) if data.size > 0 else 0.0
-            if "cal_min" in header:
-                header["cal_min"] = np.min(data) if data.size > 0 else 0.0
+        header = _copy_header(header_to_copy=ref_niimg.header, data=data)
     klass = ref_niimg.__class__
     if klass is Nifti1Pair:
         # Nifti1Pair is an internal class, without a to_filename,
@@ -1395,6 +1486,7 @@ def new_img_like(
     return klass(data, affine, header=header)
 
 
+@fill_doc
 def _apply_cluster_size_threshold(arr, cluster_threshold, copy=True):
     """Apply cluster-extent thresholding to voxel-wise thresholded array.
 
@@ -1608,6 +1700,7 @@ def threshold_img(
     ...                   [1.5, 3.0, 0.1],
     ...                   [0.4, 2.2, 0.0]]])
     >>> img = Nifti1Image(data, affine=np.eye(4), dtype=np.int32)
+    >>>
     >>> # Threshold: voxels with intensity < 1.0 are set to zero
     >>> from nilearn.image import threshold_img
     >>> thresholded_img = threshold_img(img, threshold=1.0, two_sided=False)
@@ -1616,67 +1709,80 @@ def threshold_img(
             [1.5, 3. , 0. ],
             [0. , 2.2, 0. ]]])
     """
-    from nilearn.image.resampling import resample_img
-    from nilearn.masking import load_mask_img
-
     check_params(locals())
 
-    if not isinstance(img, (*get_args(NiimgLike), SurfaceImage)):
+    if not isinstance(img, (NiimgLike, SurfaceImage)):
         raise TypeError(
             "'img' should be a 3D/4D Niimg-like object or a SurfaceImage. "
             f"Got {img.__class__.__name__}."
         )
 
     if isinstance(img, NiimgLike):
-        img = check_niimg(img)
-        img_data = safe_get_data(img, ensure_finite=True, copy_data=copy)
-        affine = img.affine
-    else:
-        if copy:
-            img = deepcopy(img)
-        img_data = get_surface_data(img, ensure_finite=True)
+        if mask_img is not None and not isinstance(mask_img, NiimgLike):
+            raise TypeError(
+                "If 'img' is a Niimg-like object, "
+                "'mask_img' should also be "
+                "a 3D Niimg-like object. "
+                f"Got {mask_img.__class__.__name__}."
+            )
+        return _threshold_img_volume(
+            img=img,
+            threshold=threshold,
+            cluster_threshold=cluster_threshold,
+            two_sided=two_sided,
+            mask_img=mask_img,
+            copy=copy,
+            copy_header=copy_header,
+        )
 
+    if mask_img is not None and not isinstance(mask_img, SurfaceImage):
+        raise TypeError(
+            "If 'img' is a SurfaceImage object, "
+            "'mask_img' should also be "
+            "a SurfaceImage object. "
+            f"Got {mask_img.__class__.__name__}."
+        )
+
+    return _threshold_img_surface(
+        img=img,
+        threshold=threshold,
+        cluster_threshold=cluster_threshold,
+        two_sided=two_sided,
+        mask_img=mask_img,
+        copy=copy,
+    )
+
+
+def _threshold_img_volume(
+    img: NiimgLike,
+    threshold: float | str,
+    cluster_threshold: ClusterThreshold = 0,
+    two_sided: bool = True,
+    mask_img: NiimgLike | None = None,
+    copy: bool = True,
+    copy_header: bool = False,
+) -> Nifti1Image:
+    """Handle thresholding for volume (Niimg-like) images."""
+    from nilearn.image.resampling import resample_img
+    from nilearn.masking import load_mask_img
+
+    img = check_niimg(img)
+    img_data = safe_get_data(img, ensure_finite=True, copy_data=copy)
+    affine = img.affine
     img_data_for_cutoff = img_data
 
     if mask_img is not None:
-        check_compatibility_mask_and_images(mask_img, img)
-
-        # Set as 0 for the values which are outside of the mask
-        if isinstance(mask_img, NiimgLike):
-            if TYPE_CHECKING:
-                assert isinstance(img, Nifti1Image)
-
-            mask_img = check_niimg_3d(mask_img)
-            if not check_same_fov(img, mask_img):
-                mask_img = resample_img(
-                    mask_img,
-                    target_affine=affine,
-                    target_shape=img.shape[:3],
-                    interpolation="nearest",
-                )
-            mask_data, _ = load_mask_img(mask_img)
-
-            # Take only points that are within the mask to check for threshold
-            img_data_for_cutoff = img_data_for_cutoff[mask_data != 0.0]
-
-            img_data[mask_data == 0.0] = 0.0
-
-        else:
-            if TYPE_CHECKING:
-                assert isinstance(img, SurfaceImage)
-
-            check_polymesh_equal(mask_img.mesh, img.mesh)
-
-            mask_img, _ = load_mask_img(mask_img)
-
-            mask_data = get_surface_data(mask_img)
-
-            # Take only points that are within the mask to check for threshold
-            img_data_for_cutoff = img_data_for_cutoff[mask_data != 0.0]
-
-            for hemi in mask_img.data.parts:
-                mask = mask_img.data.parts[hemi]
-                img.data.parts[hemi][mask == 0.0] = 0.0
+        mask_img = check_niimg_3d(mask_img)
+        if not check_same_fov(img, mask_img):
+            mask_img = resample_img(
+                mask_img,
+                target_affine=affine,
+                target_shape=img.shape[:3],
+                interpolation="nearest",
+            )
+        mask_data, _ = load_mask_img(mask_img)
+        img_data_for_cutoff = img_data_for_cutoff[mask_data != 0.0]
+        img_data[mask_data == 0.0] = 0.0
 
     cutoff_threshold = check_threshold(
         threshold,
@@ -1686,44 +1792,68 @@ def threshold_img(
         two_sided=two_sided,
     )
 
-    # Apply threshold
-    if isinstance(img, NiimgLike):
-        img_data = _apply_threshold(img_data, two_sided, cutoff_threshold)
-    else:
-        img_data = _apply_threshold(img, two_sided, cutoff_threshold)
+    img_data = _apply_threshold(img_data, two_sided, cutoff_threshold)
 
-    # Perform cluster thresholding, if requested
-
-    # Expand to 4D to support both 3D and 4D nifti
-    expand = isinstance(img, NiimgLike) and img_data.ndim == 3
+    expand = img_data.ndim == 3
     if expand:
         img_data = img_data[:, :, :, None]
     if cluster_threshold > 0:
-        if isinstance(img, NiimgLike):
-            for i_vol in range(img_data.shape[3]):
-                img_data[..., i_vol] = _apply_cluster_size_threshold(
-                    img_data[..., i_vol],
-                    cluster_threshold,
-                )
-        else:
-            for hemi in img_data.data.parts:
-                clusters, labels = find_surface_clusters(
-                    img_data.mesh.parts[hemi], img_data.data.parts[hemi]
-                )
-                # exclude only labels with size < min_size
-                exclude_labels = set(
-                    clusters.loc[clusters["size"] < cluster_threshold, "index"]
-                )
-                exclude = np.isin(labels, list(exclude_labels))
-                img_data.data.parts[hemi][exclude] = 0
-
+        for i_vol in range(img_data.shape[3]):
+            img_data[..., i_vol] = _apply_cluster_size_threshold(
+                img_data[..., i_vol],
+                cluster_threshold,
+            )
     if expand:
-        # Reduce back to 3D
         img_data = img_data[:, :, :, 0]
 
-    # Reconstitute img object
-    if isinstance(img, NiimgLike):
-        return new_img_like(img, img_data, affine, copy_header=copy_header)
+    return new_img_like(img, img_data, affine, copy_header=copy_header)
+
+
+def _threshold_img_surface(
+    img: SurfaceImage,
+    threshold: float | str,
+    cluster_threshold: ClusterThreshold = 0,
+    two_sided: bool = True,
+    mask_img: SurfaceImage | None = None,
+    copy: bool = True,
+) -> SurfaceImage:
+    """Handle thresholding for SurfaceImage objects."""
+    from nilearn.masking import load_mask_img
+
+    if copy:
+        img = deepcopy(img)
+    img_data = get_surface_data(img, ensure_finite=True)
+    img_data_for_cutoff = img_data
+
+    if mask_img is not None:
+        check_polymesh_equal(mask_img.mesh, img.mesh)
+        mask_img, _ = load_mask_img(mask_img)
+        mask_data = get_surface_data(mask_img)
+        img_data_for_cutoff = img_data_for_cutoff[mask_data != 0.0]
+        for hemi in mask_img.data.parts:
+            mask = mask_img.data.parts[hemi]
+            img.data.parts[hemi][mask == 0.0] = 0.0
+
+    cutoff_threshold = check_threshold(
+        threshold,
+        img_data_for_cutoff,
+        percentile_func=scoreatpercentile,
+        name="threshold",
+        two_sided=two_sided,
+    )
+
+    img_data = _apply_threshold(img, two_sided, cutoff_threshold)
+
+    if cluster_threshold > 0:
+        for hemi in img_data.data.parts:
+            clusters, labels = find_surface_clusters(
+                img_data.mesh.parts[hemi], img_data.data.parts[hemi]
+            )
+            exclude_labels = set(
+                clusters.loc[clusters["size"] < cluster_threshold, "index"]
+            )
+            exclude = np.isin(labels, list(exclude_labels))
+            img_data.data.parts[hemi][exclude] = 0
 
     return new_img_like(img, img_data.data)
 
@@ -1735,13 +1865,13 @@ def _apply_threshold(img_data, two_sided, cutoff_threshold):
 
     Parameters
     ----------
-    img_data: np.ndarray or SurfaceImage
+    img_data : np.ndarray or SurfaceImage
 
     two_sided : :obj:`bool`, default=True
         Whether the thresholding should yield both positive and negative
         part of the maps.
 
-    cutoff_threshold: :obj:`int`
+    cutoff_threshold : :obj:`int`
         Effective threshold returned by check_threshold.
 
     Returns
@@ -1771,6 +1901,82 @@ def _are_all_surface_images(
     imgs: dict[str, Any],
 ) -> TypeGuard[dict[str, SurfaceImage]]:
     return all(isinstance(x, SurfaceImage) for x in imgs.values())
+
+
+def _math_img_surface(
+    formula: str, imgs: dict[str, SurfaceImage]
+) -> SurfaceImage:
+    """Apply a math formula onto surface images, returns SurfaceImage."""
+    first_img = next(iter(imgs.values()))
+    for image in imgs.values():
+        assert_polymesh_equal(first_img.mesh, image.mesh)
+
+    # Computing input data as a dictionary of numpy arrays.
+    data_dict = {k: {} for k in first_img.data.parts}
+    for key, surf_img in imgs.items():
+        for k, v in surf_img.data.parts.items():
+            data_dict[k][key] = v
+
+    # Add a reference to numpy in the kwargs of eval
+    # so that numpy functions can be called from there.
+    result = {}
+    try:
+        for k in data_dict:
+            result[k] = eval(formula, {**data_dict[k], "np": np})
+    except Exception as exc:
+        exc.args = (
+            f"Input formula couldn't be processed, you provided '{formula}',",
+            *exc.args,
+        )
+        raise
+
+    return new_img_like(first_img, result)
+
+
+def _math_img_volume(
+    formula: str,
+    imgs: dict[str, Nifti1Image],
+    copy_header_from: str | None = None,
+) -> Nifti1Image:
+    """Apply a math formula onto volumes images, returns Nifti1Image."""
+    if copy_header_from is not None and copy_header_from not in imgs:
+        raise ValueError(
+            f"{copy_header_from=} but '{copy_header_from}' "
+            "is missing from 'imgs' that contains: "
+            f"{imgs.keys()}"
+        )
+
+    # Computing input data as a dictionary of numpy arrays. Keep a reference
+    # niimg for building the result as a new niimg.
+    data_dict: dict[str, Any | dict[str, Any]] = {}
+    for key, img in imgs.items():
+        data_dict[key] = safe_get_data(img)
+
+    # Add a reference to numpy in the kwargs of eval so that numpy functions
+    # can be called from there.
+    data_dict["np"] = np
+    try:
+        result = eval(formula, data_dict)
+    except Exception as exc:
+        exc.args = (
+            f"Input formula couldn't be processed, you provided '{formula}',",
+            *exc.args,
+        )
+        raise
+
+    if copy_header_from is None:
+        return new_img_like(img, result, img.affine, copy_header=False)
+
+    niimg = check_niimg(imgs[copy_header_from])
+    # only copy the header if the result and the input image to copy the
+    # header from have the same shape
+    if result.ndim != niimg.ndim:
+        raise ValueError(
+            "Cannot copy the header. "
+            "The result of the formula has a different number of "
+            "dimensions than the image to copy the header from."
+        )
+    return new_img_like(niimg, result, niimg.affine)
 
 
 @overload
@@ -1860,17 +2066,14 @@ def math_img(
     Examples
     --------
     >>> # Let's load an image using nilearn datasets module.
-    >>>
     >>> from nilearn import datasets
     >>> anatomical_image = datasets.load_mni152_template()
     >>>
     >>> # Now we can use any numpy function on this image.
-    >>>
     >>> from nilearn.image import math_img
     >>> log_img = math_img("np.log(img)", img=anatomical_image)
     >>>
     >>> # We can also apply mathematical operations on several images.
-    >>>
     >>> result_img = math_img("img1 + img2",
     ...                       img1=anatomical_image, img2=log_img)
 
@@ -1878,17 +2081,13 @@ def math_img(
     but might have different header information, specifically the TR value,
     see :gh:`2645`.
 
-    .. nilearn_versionadded:: 0.10.4
+    We can also copy the header from one of the input images using
+    ``copy_header_from``.
 
-        We can also copy the header from one of the input images using
-        ``copy_header_from``.
-
-        >>> result_img_with_header = math_img("img1 + img2",
-        ...                                   img1=anatomical_image,
-        ...                                   img2=log_img,
-        ...                                   copy_header_from="img1")
-
-
+    >>> result_img_with_header = math_img("img1 + img2",
+    ...                                   img1=anatomical_image,
+    ...                                   img2=log_img,
+    ...                                   copy_header_from="img1")
     """
     img_missing_from_formula = [
         x for x in imgs if x not in formula and x != copy_header_from
@@ -1900,8 +2099,6 @@ def math_img(
             stacklevel=find_stack_level(),
         )
 
-    data_dict: dict[str, Any | dict[str, Any]] = {}
-
     if _are_all_surface_images(imgs):
         if copy_header_from is not None:
             warnings.warn(
@@ -1912,83 +2109,23 @@ def math_img(
                 stacklevel=find_stack_level(),
             )
 
-        first_img = next(iter(imgs.values()))
-        for image in imgs.values():
-            assert_polymesh_equal(first_img.mesh, image.mesh)
-
-        # Computing input data as a dictionary of numpy arrays.
-        data_dict = {k: {} for k in first_img.data.parts}
-        for key, surf_img in imgs.items():
-            for k, v in surf_img.data.parts.items():
-                data_dict[k][key] = v
-
-        # Add a reference to numpy in the kwargs of eval
-        # so that numpy functions can be called from there.
-        result = {}
+        return _math_img_surface(formula=formula, imgs=imgs)
+    else:
         try:
-            for k in data_dict:
-                data_dict[k]["np"] = np
-                result[k] = eval(formula, data_dict[k])
+            niimgs: dict[str, Nifti1Image] = {
+                k: check_niimg(v) for k, v in imgs.items()
+            }
+            check_same_fov(*list(niimgs.values()), raise_error=True)
         except Exception as exc:
             exc.args = (
-                "Input formula couldn't be processed, "
-                f"you provided '{formula}',",
+                "Input images cannot be compared, "
+                f"you provided '{imgs.values()}',",
                 *exc.args,
             )
             raise
-
-        return new_img_like(first_img, result)
-
-    try:
-        niimgs: dict[str, Nifti1Image] = {
-            k: check_niimg(v) for k, v in imgs.items()
-        }
-        check_same_fov(*list(niimgs.values()), raise_error=True)
-    except Exception as exc:
-        exc.args = (
-            "Input images cannot be compared, "
-            f"you provided '{imgs.values()}',",
-            *exc.args,
+        return _math_img_volume(
+            formula=formula, imgs=niimgs, copy_header_from=copy_header_from
         )
-        raise
-
-    if copy_header_from is not None and copy_header_from not in imgs:
-        raise ValueError(
-            f"{copy_header_from=} but '{copy_header_from}' "
-            "is missing from 'imgs' that contains: "
-            f"{imgs.keys()}"
-        )
-
-    # Computing input data as a dictionary of numpy arrays. Keep a reference
-    # niimg for building the result as a new niimg.
-    for key, img in niimgs.items():
-        data_dict[key] = safe_get_data(img)
-
-    # Add a reference to numpy in the kwargs of eval so that numpy functions
-    # can be called from there.
-    data_dict["np"] = np
-    try:
-        result = eval(formula, data_dict)
-    except Exception as exc:
-        exc.args = (
-            f"Input formula couldn't be processed, you provided '{formula}',",
-            *exc.args,
-        )
-        raise
-
-    if copy_header_from is None:
-        return new_img_like(img, result, img.affine, copy_header=False)
-
-    niimg = check_niimg(imgs[copy_header_from])
-    # only copy the header if the result and the input image to copy the
-    # header from have the same shape
-    if result.ndim != niimg.ndim:
-        raise ValueError(
-            "Cannot copy the header. "
-            "The result of the formula has a different number of "
-            "dimensions than the image to copy the header from."
-        )
-    return new_img_like(niimg, result, niimg.affine)
 
 
 @overload
@@ -2008,7 +2145,7 @@ def binarize_img(
     mask_img: SurfaceImage | NiimgLike | None = ...,
     two_sided: bool = ...,
     copy_header: bool = ...,
-) -> NiimgLike: ...
+) -> Nifti1Image: ...
 
 
 @fill_doc
@@ -2018,7 +2155,7 @@ def binarize_img(
     mask_img: SurfaceImage | NiimgLike | None = None,
     two_sided: bool = False,
     copy_header: bool = True,
-) -> SurfaceImage | NiimgLike:
+) -> SurfaceImage | Nifti1Image:
     """Binarize an image such that its values are either 0 or 1.
 
     .. nilearn_versionadded:: 0.8.1
@@ -2056,8 +2193,6 @@ def binarize_img(
 
      %(copy_header)s
 
-        Ignored for :obj:`~nilearn.surface.SurfaceImage`.
-
         .. nilearn_versionadded:: 0.11.0
 
     Returns
@@ -2072,29 +2207,31 @@ def binarize_img(
 
     Examples
     --------
-    Let's load an image using nilearn datasets module::
-
-     >>> from nilearn import datasets
-     >>> anatomical_image = datasets.load_mni152_template()
-
-    Now we binarize it, generating a pseudo brainmask::
-
-     >>> from nilearn.image import binarize_img
-     >>> img = binarize_img(anatomical_image)
-
+    >>> # Let's load an image using nilearn datasets module
+    >>> from nilearn import datasets
+    >>> anatomical_image = datasets.load_mni152_template()
+    >>>
+    >>> # Now we binarize it, generating a pseudo brainmask
+    >>> from nilearn.image import binarize_img
+    >>> img = binarize_img(anatomical_image)
     """
     check_params(locals())
 
+    thresholded_img = threshold_img(
+        img,
+        threshold,
+        mask_img=mask_img,
+        two_sided=two_sided,
+        copy_header=copy_header,
+    )
+    # surface images have no header to copy
+    copy_header_from = (
+        None if isinstance(thresholded_img, SurfaceImage) else "img"
+    )
     return math_img(
         "img.astype(bool).astype('int8')",
-        img=threshold_img(
-            img,
-            threshold,
-            mask_img=mask_img,
-            two_sided=two_sided,
-            copy_header=copy_header,
-        ),
-        copy_header_from="img",
+        img=thresholded_img,
+        copy_header_from=copy_header_from,
     )
 
 
@@ -2104,7 +2241,10 @@ def clean_img(
     runs: np.ndarray | None = ...,
     detrend: bool = ...,
     standardize: Standardize = ...,
-    confounds=...,
+    confounds: SingleConfound
+    | DataFrameLike
+    | list[SingleConfound | DataFrameLike]
+    | None = ...,
     low_pass: LowPass = ...,
     high_pass: HighPass = ...,
     t_r: Tr = ...,
@@ -2120,7 +2260,10 @@ def clean_img(
     runs: np.ndarray | None = ...,
     detrend: bool = ...,
     standardize: Standardize = ...,
-    confounds=...,
+    confounds: SingleConfound
+    | DataFrameLike
+    | list[SingleConfound | DataFrameLike]
+    | None = ...,
     low_pass: LowPass = ...,
     high_pass: HighPass = ...,
     t_r: Tr = ...,
@@ -2135,8 +2278,11 @@ def clean_img(
     imgs: SurfaceImage | NiimgLike | list[NiimgLike],
     runs: np.ndarray | None = None,
     detrend: bool = True,
-    standardize: Standardize = True,
-    confounds=None,
+    standardize: Standardize = "zscore_sample",
+    confounds: SingleConfound
+    | DataFrameLike
+    | list[SingleConfound | DataFrameLike]
+    | None = None,
     low_pass: LowPass = None,
     high_pass: HighPass = None,
     t_r: Tr = None,
@@ -2183,23 +2329,17 @@ def clean_img(
             'runs' replaces 'sessions' after release 0.10.0.
             Using 'session' will result in an error after release 0.10.0.
 
-
     detrend : :obj:`bool`, default=True
         If detrending should be applied on timeseries
         (before confound removal).
 
-    %(standardize_true)s
+    %(standardize_zscore)s
 
-    confounds : :class:`numpy.ndarray`, :obj:`str` or :obj:`list` of \
-        Confounds timeseries. default=None
-        Shape must be (instant number, confound number),
-        or just (instant number,)
-        The number of time instants in signals and confounds must be
-        identical (i.e. signals.shape[0] == confounds.shape[0]).
-        If a string is provided, it is assumed to be the name of a csv file
-        containing signals as columns, with an optional one-line header.
-        If a list is provided, all confounds are removed from the input
-        signal, as if all were in the same array.
+    %(confounds_clean_img)s
+
+        .. nilearn_versionchanged:: 0.15.0
+
+            Added support for polars dataframes.
 
     %(low_pass)s
 
@@ -2234,6 +2374,10 @@ def clean_img(
     Niimg-like object or :obj:`~nilearn.surface.SurfaceImage`
         Input images, cleaned. Same shape as `imgs`.
 
+    See Also
+    --------
+        nilearn.signal.clean
+
     Notes
     -----
     Confounds removal is based on a projection on the orthogonal
@@ -2245,10 +2389,6 @@ def clean_img(
     References
     ----------
     .. footbibliography::
-
-    See Also
-    --------
-        nilearn.signal.clean
 
     Examples
     --------
@@ -2274,16 +2414,14 @@ def clean_img(
         ...                         t_r = 1,
         ...                         standardize=None)
         >>>
-        >>> # Plot the results (if matplotlib is installed)
-        >>> try:
-        ...     from matplotlib import pyplot as plt
-        ...     cleaned_data = cleaned_img.get_fdata()
-        ...     fig = plt.plot(t, raw_data[1, 1, 1], color="red")
-        ...     fig = plt.plot(t, cleaned_data[1, 1, 1], color="green")
-        ...     leg = plt.legend(["raw", "cleaned"])
-        ...     plt.show()
-        ... except:
-        ...     pass
+        >>> # Plot the results
+        >>> from matplotlib import pyplot as plt
+        >>>
+        >>> cleaned_data = cleaned_img.get_fdata()
+        >>> fig = plt.plot(t, raw_data[1, 1, 1], color="red")
+        >>> fig = plt.plot(t, cleaned_data[1, 1, 1], color="green")
+        >>> leg = plt.legend(["raw", "cleaned"])
+        >>> plt.show()
     """
     check_params(locals())
     # Avoid circular import
@@ -2369,11 +2507,14 @@ def clean_img(
     # Put results back into Niimg-like object
     if isinstance(mask_img, NiimgLike):
         return masking.unmask(data, mask_img)
-    elif "sample_mask" in clean_kwargs:
-        sample_shape = imgs_.shape[:3] + clean_kwargs["sample_mask"].shape
-        return new_img_like(imgs_, data.T.reshape(sample_shape))
-    else:
-        return new_img_like(imgs_, data.T.reshape(imgs_.shape))
+    # Derive the retained-timepoint count from signal.clean's own output
+    # rather than the raw sample_mask kwarg's shape: sample_mask accepts
+    # either an index array (len == n_kept) or a boolean array
+    # (len == n_scans), and signal.clean converts a boolean mask to indices
+    # internally, so reading the untouched kwarg's shape undercounts how
+    # many volumes were actually scrubbed whenever it was passed as boolean.
+    sample_shape = (*imgs_.shape[:3], data.shape[0])
+    return new_img_like(imgs_, data.T.reshape(sample_shape))
 
 
 @fill_doc
@@ -2411,7 +2552,6 @@ def load_img(
         It is guaranteed that
         the returned object has an affine attributes and that
         nilearn.image.get_data returns its data.
-
     """
     return check_niimg(img, wildcards=wildcards, dtype=dtype)
 
@@ -2504,19 +2644,16 @@ def concat_imgs(
     --------
     >>> import numpy as np
     >>> from nibabel import Nifti1Image
-
-    Two 3D images, each (2, 2, 1)
-
+    >>>
+    >>> # Two 3D images, each (2, 2, 1)
     >>> img1 = Nifti1Image(np.zeros((2, 2, 1)), affine=np.eye(4))
     >>> img2 = Nifti1Image(np.ones((2, 2, 1)), affine=np.eye(4))
-
-    concat_imgs stacks them along a new 4th dimension
-
+    >>>
+    >>> # concat_imgs stacks them along a new 4th dimension
     >>> from nilearn.image import concat_imgs
     >>> concatenated_img = concat_imgs([img1, img2])
     >>> concatenated_img.shape
     (2, 2, 1, 2)
-
     """
     check_params(locals())
 
@@ -2562,10 +2699,7 @@ def concat_imgs(
 
     iterator, literator = itertools.tee(iter(niimgs))
     try:
-        first_niimg = check_niimg(
-            next(literator),
-            ensure_ndim=ndim,  # type: ignore[arg-type]
-        )
+        first_niimg = check_niimg(next(literator), ensure_ndim=ndim)
     except StopIteration as e:
         raise TypeError("Cannot concatenate empty objects") from e
     except DimensionError as exc:
@@ -2699,7 +2833,7 @@ def largest_connected_component_img(
            [[0., 0., 1., 1.],
             [0., 0., 1., 1.]]])
     """
-    from .._utils.ndimage import largest_connected_component
+    from nilearn._utils.ndimage import largest_connected_component
 
     imgs = stringify_path(imgs)
     if hasattr(imgs, "__iter__") and not isinstance(imgs, str):
@@ -2729,56 +2863,49 @@ def copy_img(img) -> Nifti1Image:
     Returns
     -------
     img_copy : :obj:`~nibabel.nifti1.Nifti1Image`
-        copy of input (data, affine and header)
+        Copy of input (data, affine and header).
 
     Examples
     --------
     >>> from nilearn.image import copy_img
     >>> import numpy as np
     >>> from nibabel import Nifti1Image
-
-    Create a dummy image:
-
+    >>>
+    >>> # Create a dummy image.
     >>> affine = np.eye(4)
     >>> data = np.ones((3, 3, 3))
     >>> img_3d = Nifti1Image(data, affine)
-
-    Copy the image vs reference assignment:
-
+    >>>
+    >>> # Copy the image vs reference assignment.
     >>> img_3d_copy = copy_img(img_3d)
-
-    Use reference assignment. This is not copying, img_3d_notcopy points to the
-    same object as img_3d!:
-
+    >>>
+    >>> # Use reference assignment.
+    >>> # This is not copying, img_3d_notcopy points to the
+    >>> # same object as img_3d!.
     >>> img_3d_notcopy = img_3d
-
-    Show initial dtypes; they are all the same:
-
+    >>>
+    >>> # Show initial dtypes; they are all the same.
     >>> img_3d.get_data_dtype()
     dtype('<f8')
     >>> img_3d_copy.get_data_dtype()
     dtype('<f8')
     >>> img_3d_notcopy.get_data_dtype()
     dtype('<f8')
-
-    Change the dtype in the original image:
-
+    >>>
+    >>> # Change the dtype in the original image.
     >>> img_3d.set_data_dtype("uint8")
-
-    Show the new dtypes:
-
+    >>>
+    >>> # Show the new dtypes.
     >>> img_3d.get_data_dtype()
     dtype('uint8')
-
-    img_3d_copy was copied before the change and keeps the original dtype:
-
+    >>>
+    >>> # img_3d_copy was copied
+    >>> # before the change and keeps the original dtype
     >>> img_3d_copy.get_data_dtype()
     dtype('<f8')
-
-    img_3d_notcopy refers to the same object as img_3d:
-
-    Hence its dtype has changed:
-
+    >>>
+    >>> # img_3d_notcopy refers to the same object as img_3d.
+    >>> # Hence its dtype has changed.
     >>> img_3d_notcopy.get_data_dtype()
     dtype('uint8')
     """
@@ -2810,13 +2937,12 @@ def check_same_fov(*args, **kwargs) -> bool:
         Images to be checked. Images passed without keywords will be labeled
         as img_#1 in the error message (replace 1 with the appropriate index).
 
-    kwargs : images
+    kwargs : images or raise_error
         Images to be checked. In case of error, images will be referenced by
         their keyword name in the error message.
 
-    raise_error : :obj:`bool`, optional
-        If True, an error will be raised in case of error.
-
+        raise_error : :obj:`bool`, optional
+            If True, an error will be raised in case of error.
     """
     raise_error = kwargs.pop("raise_error", False)
     for i, arg in enumerate(args):
@@ -2905,7 +3031,6 @@ def iter_check_niimg(
     See Also
     --------
         check_niimg, check_niimg_3d, check_niimg_4d
-
     """
     check_params(locals())
 
@@ -3029,6 +3154,18 @@ def check_niimg(
 ) -> Iterator[Nifti1Image]: ...
 
 
+# return_iterator=False always returns a NiftiImage
+@overload
+def check_niimg(
+    niimg,
+    ensure_ndim: Literal[3, 4] | None = ...,
+    atleast_4d=...,
+    dtype=...,
+    return_iterator: Literal[False] = ...,
+    wildcards=...,
+) -> Nifti1Image: ...
+
+
 @fill_doc
 def check_niimg(
     niimg: Any,
@@ -3083,6 +3220,10 @@ def check_niimg(
         and that its data can be retrieved
         with :func:`nilearn.image.get_data`.
 
+    See Also
+    --------
+        check_niimg_3d, check_niimg_4d
+
     Notes
     -----
     In nilearn, special care has been taken to make image manipulation easy.
@@ -3093,27 +3234,20 @@ def check_niimg(
 
     Its application is idempotent.
 
-    See Also
-    --------
-        check_niimg_3d, check_niimg_4d
-
     Examples
     --------
-    Let's create a 3D Nifti1Image:
-
+    >>> # Let's create a 3D Nifti1Image.
     >>> import numpy as np
     >>> from nibabel import Nifti1Image
     >>> img_3d = Nifti1Image(
     ...     np.arange(24).reshape((2, 3, 4)), affine=np.eye(4), dtype=np.int32
     ... )
-
-    We can check the image:
-
+    >>>
+    >>> # We can check the image.
     >>> from nilearn.image import check_niimg
     >>> checked_img = check_niimg(img_3d)
-
-    We can get the data of the image:
-
+    >>>
+    >>> # We can get the data of the image.
     >>> from nilearn.image import get_data
     >>> data = get_data(checked_img)
     >>> data
@@ -3123,15 +3257,13 @@ def check_niimg(
            [[12, 13, 14, 15],
             [16, 17, 18, 19],
             [20, 21, 22, 23]]])
-
-    We can also check the image specifying the expected dimension. For example
-    for a 3D image:
-
+    >>>
+    >>> # We can also check the image specifying the expected dimension.
+    >>> # For example, for a 3D image.
     >>> from nilearn.image import check_niimg
     >>> checked_img = check_niimg(img_3d, ensure_ndim=3)
-
-    Let's check to ensure the same image to be 4D:
-
+    >>>
+    >>> # Let's check to ensure the same image to be 4D.
     >>> from nilearn.image import check_niimg
     >>> checked_img = check_niimg(img_3d, ensure_ndim=4)
     Traceback (most recent call last):
@@ -3139,7 +3271,6 @@ def check_niimg(
     nilearn.exceptions.DimensionError: Input data has incompatible
     dimensionality: Expected dimension is 4D and you provided a 3D image.
     See https://nilearn.github.io/stable/manipulating_images/input_output.html.
-
     """
     if not is_volume_image(niimg):
         raise TypeError(
@@ -3226,21 +3357,18 @@ def check_niimg_3d(niimg: Any, dtype: Any = None) -> Nifti1Image:
 
     Examples
     --------
-    Let's create a 3D Nifti1Image:
-
+    >>> # Let's create a 3D Nifti1Image.
     >>> import numpy as np
     >>> from nibabel import Nifti1Image
     >>> img_3d = Nifti1Image(
     ...     np.arange(24).reshape((2, 3, 4)), affine=np.eye(4), dtype=np.int32
     ... )
-
-    We can check if img_3d is a proper 3D image:
-
+    >>>
+    >>> # We can check if img_3d is a proper 3D image.
     >>> from nilearn.image import check_niimg_3d
     >>> checked_img = check_niimg_3d(img_3d)
-
-    We can get the data of the image:
-
+    >>>
+    >>> # We can get the data of the image.
     >>> from nilearn.image import get_data
     >>> data = get_data(checked_img)
     >>> data
@@ -3250,24 +3378,21 @@ def check_niimg_3d(niimg: Any, dtype: Any = None) -> Nifti1Image:
            [[12, 13, 14, 15],
             [16, 17, 18, 19],
             [20, 21, 22, 23]]])
-
-    We can try it with a 4D image:
-
+    >>>
+    >>> # We can try it with a 4D image.
     >>> img_4d = Nifti1Image(
     ...     np.arange(24).reshape((2, 3, 2, 2)),
     ...     affine=np.eye(4),
     ...     dtype=np.int32,
     ... )
-
-    Let's see the result for img_4d:
-
+    >>>
+    >>> # Let's see the result for img_4d.
     >>> checked_img = check_niimg_3d(img_4d)
     Traceback (most recent call last):
       ...
     nilearn.exceptions.DimensionError: Input data has incompatible
     dimensionality: Expected dimension is 3D and you provided a 4D image.
     See https://nilearn.github.io/stable/manipulating_images/input_output.html.
-
     """
     return check_niimg(niimg, ensure_ndim=3, dtype=dtype)
 
@@ -3330,8 +3455,7 @@ def check_niimg_4d(
 
     Examples
     --------
-    Let's create a 4D Nifti1Image:
-
+    >>> # Let's create a 4D Nifti1Image
     >>> import numpy as np
     >>> from nibabel import Nifti1Image
     >>> img_4d = Nifti1Image(
@@ -3339,14 +3463,12 @@ def check_niimg_4d(
     ...     affine=np.eye(4),
     ...     dtype=np.int32,
     ... )
-
-    We can check if img_4d is a proper 4D image:
-
+    >>>
+    >>> # We can check if img_4d is a proper 4D image.
     >>> from nilearn.image import check_niimg_4d
     >>> checked_img = check_niimg_4d(img_4d)
-
-    Now let's try with a 3D image:
-
+    >>>
+    >>> # Now let's try with a 3D image.
     >>> from nibabel import Nifti1Image
     >>> img_3d = Nifti1Image(
     ...     np.arange(24).reshape((2, 3, 4)), affine=np.eye(4), dtype=np.int32
@@ -3357,7 +3479,6 @@ def check_niimg_4d(
     nilearn.exceptions.DimensionError: Input data has incompatible
     dimensionality: Expected dimension is 4D and you provided a 3D image.
     See https://nilearn.github.io/stable/manipulating_images/input_output.html.
-
     """
     ensure_ndim: Literal[4] = 4
     return check_niimg(

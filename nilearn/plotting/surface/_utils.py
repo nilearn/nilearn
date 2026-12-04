@@ -42,9 +42,9 @@ def get_surface_backend(engine=DEFAULT_ENGINE):
 
     Parameters
     ----------
-    engine: :obj:`str`, default='matplotlib'
+    engine : :obj:`str`, default='matplotlib'
         Name of the required backend engine. Can be ``matplotlib`` or
-    ``plotly``.
+        ``plotly``.
 
     Returns
     -------
@@ -77,10 +77,12 @@ def check_engine_params(params, engine: str) -> None:
 
     Parameters
     ----------
-    params: :obj:`dict`
+    params : :obj:`dict`
         A dictionary where keys are the unimplemented parameter names for a
-    specific engine and values are the assigned value for corresponding
-    parameter.
+        specific engine and values are the assigned value for corresponding
+        parameter.
+
+    engine : :obj:`str`
     """
     for parameter, value in params.items():
         if value is not None:
@@ -103,7 +105,6 @@ def check_hemispheres(hemispheres):
 
     hemispheres : :obj:`list`
         Any combination of 'left' and 'right'.
-
     """
     invalid_hemis = [
         not _check_hemisphere_is_valid(hemi) for hemi in hemispheres
@@ -225,10 +226,10 @@ def _get_hemi(surf_mesh, hemi):
 
     Parameters
     ----------
-    surf_mesh: :obj:`~nilearn.surface.PolyMesh`
+    surf_mesh : :obj:`~nilearn.surface.PolyMesh`
         The surface mesh object containing the left and/or right hemisphere
         meshes.
-    hemi: {'left', 'right', 'both'}
+    hemi : {'left', 'right', 'both'}
 
     Returns
     -------
@@ -270,7 +271,7 @@ def check_surface_plotting_inputs(
     objects are passed to be able to give them to the surface plotting
     functions.
 
-    - ``surf_mesh`` and ``surf_map`` cannot be `None` at the same time.
+    - ``surf_mesh`` and ``surf_map`` cannot be ``None`` at the same time.
     - If ``surf_mesh=None``, then ``surf_map`` should be of type
     :obj:`~nilearn.surface.SurfaceImage`.
     - ``surf_mesh`` cannot be of type :obj:`~nilearn.surface.SurfaceImage`.
@@ -280,17 +281,21 @@ def check_surface_plotting_inputs(
 
     Parameters
     ----------
-    surf_map: :obj:`~nilearn.surface.SurfaceImage` | :obj:`numpy.ndarray`
+    surf_map : :obj:`~nilearn.surface.SurfaceImage` | :obj:`numpy.ndarray`
               | None
 
     %(surf_mesh)s
-        If `None` is passed, then ``surf_map`` must be a
+        If ``None`` is passed, then ``surf_map`` must be a
         :obj:`~nilearn.surface.SurfaceImage` instance and the mesh from that
         :obj:`~nilearn.surface.SurfaceImage` instance will be used.
 
     %(hemi)s
 
     %(bg_map)s
+
+    map_var_name : :obj:`str`, default="surf_map"
+
+    mesh_var_name : :obj:`str`, default="surf_mesh"
 
     Returns
     -------
@@ -303,7 +308,6 @@ def check_surface_plotting_inputs(
           :obj:`numpy.ndarray`.
         - If ``hemi='both'``, returns :obj:`~nilearn.surface.InMemoryMesh`
     bg_map : :obj:`str` | :obj:`pathlib.Path` | :obj:`numpy.ndarray` | None
-
     """
     if surf_mesh is None and surf_map is None:
         raise TypeError(
@@ -384,8 +388,7 @@ def get_faces_on_edge(faces, parc_idx):
     faces : :obj:`numpy.ndarray` of shape (n, 3), indices of the mesh faces
 
     parc_idx : :obj:`numpy.ndarray`, indices of the vertices of the region to
-    be plotted
-
+               be plotted
     """
     # count how many vertices belong to the given parcellation in each face
     verts_per_face = np.isin(faces, parc_idx).sum(axis=1)
@@ -403,7 +406,7 @@ def get_faces_on_edge(faces, parc_idx):
 
 
 def sanitize_hemi_view(hemi, view):
-    """Check ``hemi`` and ``view``, if ``view`` is `None`, set value for
+    """Check ``hemi`` and ``view``, if ``view`` is ``None``, set value for
     ``view`` depending on the ``hemi`` value and return ``view``.
     """
     check_hemispheres([hemi])

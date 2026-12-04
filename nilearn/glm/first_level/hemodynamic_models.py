@@ -15,6 +15,7 @@ from scipy.stats import gamma
 from nilearn._utils.docs import fill_doc
 from nilearn._utils.logger import find_stack_level
 from nilearn._utils.param_validation import check_params
+from nilearn.nilearn_typing import HrfModel
 
 
 def _gamma_difference_hrf(
@@ -62,8 +63,7 @@ def _gamma_difference_hrf(
     Returns
     -------
     hrf : array of shape (length / t_r * oversampling, dtype=float)
-         hrf sampling on the oversampled time grid
-
+         :term:`HRF` sampled on the oversampled time grid.
     """
     dt = t_r / oversampling
     time_stamps = np.linspace(
@@ -85,7 +85,7 @@ def _gamma_difference_hrf(
     return hrf
 
 
-def spm_hrf(t_r, oversampling=50, time_length=32.0, onset=0.0):
+def spm_hrf(t_r, oversampling=50, time_length=32.0, onset=0.0) -> np.ndarray:
     """Implement the :term:`SPM` :term:`HRF` model.
 
     Parameters
@@ -109,7 +109,7 @@ def spm_hrf(t_r, oversampling=50, time_length=32.0, onset=0.0):
     Returns
     -------
     hrf : array of shape (length / t_r * oversampling, dtype=float)
-         :term:`HRF` sampling on the oversampled time grid
+         :term:`HRF` sampling on the oversampled time grid.
 
     Examples
     --------
@@ -118,12 +118,13 @@ def spm_hrf(t_r, oversampling=50, time_length=32.0, onset=0.0):
     >>> hrf = spm_hrf(t_r=2.0, oversampling=1, time_length=20.0)
     >>> np.round(hrf, 3).tolist()
     [0.0, 0.0, 0.161, 0.443, 0.335, 0.139, 0.022, -0.028, -0.04, -0.033]
-
     """
     return _gamma_difference_hrf(t_r, oversampling, time_length, onset)
 
 
-def glover_hrf(t_r, oversampling=50, time_length=32.0, onset=0.0):
+def glover_hrf(
+    t_r, oversampling=50, time_length=32.0, onset=0.0
+) -> np.ndarray:
     """Implement the Glover :term:`HRF` model.
 
     Parameters
@@ -156,7 +157,6 @@ def glover_hrf(t_r, oversampling=50, time_length=32.0, onset=0.0):
     >>> hrf = glover_hrf(t_r=2.0, oversampling=1, time_length=20.0)
     >>> np.round(hrf, 3).tolist()
     [0.0, 0.0, 0.226, 0.741, 0.5, 0.037, -0.181, -0.176, -0.103, -0.045]
-
     """
     return _gamma_difference_hrf(
         t_r,
@@ -208,7 +208,9 @@ def _generic_time_derivative(
     )
 
 
-def spm_time_derivative(t_r, oversampling=50, time_length=32.0, onset=0.0):
+def spm_time_derivative(
+    t_r, oversampling=50, time_length=32.0, onset=0.0
+) -> np.ndarray:
     """Implement the :term:`SPM` time derivative :term:`HRF` (dhrf) model.
 
     Parameters
@@ -232,7 +234,7 @@ def spm_time_derivative(t_r, oversampling=50, time_length=32.0, onset=0.0):
     Returns
     -------
     dhrf : array of shape (length / t_r, dtype=float)
-          dhrf sampling on the provided grid
+          Derivative of the :term:`HRF` sampled on the provided grid.
 
     Examples
     --------
@@ -241,7 +243,6 @@ def spm_time_derivative(t_r, oversampling=50, time_length=32.0, onset=0.0):
     >>> dhrf = spm_time_derivative(t_r=2.0, oversampling=1, time_length=20.0)
     >>> np.round(dhrf, 3).tolist()
     [0.0, 0.0, 0.167, 0.04, -0.091, -0.072, -0.035, -0.013, -0.0, 0.005]
-
     """
     return _generic_time_derivative(
         spm_hrf,
@@ -252,7 +253,9 @@ def spm_time_derivative(t_r, oversampling=50, time_length=32.0, onset=0.0):
     )
 
 
-def glover_time_derivative(t_r, oversampling=50, time_length=32.0, onset=0.0):
+def glover_time_derivative(
+    t_r, oversampling=50, time_length=32.0, onset=0.0
+) -> np.ndarray:
     """Implement the Glover time derivative :term:`HRF` (dhrf) model.
 
     Parameters
@@ -276,7 +279,7 @@ def glover_time_derivative(t_r, oversampling=50, time_length=32.0, onset=0.0):
     Returns
     -------
     dhrf : array of shape (length / t_r), dtype=float
-          dhrf sampling on the provided grid
+          Derivative of the :term:`HRF` sampled on the provided grid.
 
     Examples
     --------
@@ -287,7 +290,6 @@ def glover_time_derivative(t_r, oversampling=50, time_length=32.0, onset=0.0):
     ... )
     >>> np.round(dhrf, 3).tolist()
     [0.0, 0.0, 0.267, 0.076, -0.215, -0.168, -0.039, 0.027, 0.033, 0.019]
-
     """
     return _generic_time_derivative(
         glover_hrf,
@@ -315,7 +317,11 @@ def _generic_dispersion_derivative(
     dt : :obj:`float`, default=0.01
         Dispersion step for the derivative.
 
-    See _gamma_difference_hrf for the other parameters description.
+    .. do not check for missing parameters in docstring
+
+    Notes
+    -----
+    See ``_gamma_difference_hrf`` for the other parameters description.
     """
     return _compute_derivative_from_values(
         _gamma_difference_hrf(
@@ -342,7 +348,7 @@ def _generic_dispersion_derivative(
 
 def spm_dispersion_derivative(
     t_r, oversampling=50, time_length=32.0, onset=0.0
-):
+) -> np.ndarray:
     """Implement the :term:`SPM` dispersion derivative :term:`HRF` model.
 
     Parameters
@@ -366,7 +372,8 @@ def spm_dispersion_derivative(
     Returns
     -------
     dhrf : array of shape (length / tr * oversampling), dtype=float
-          dhrf sampling on the oversampled time grid
+          Derivative of the :term:`HRF` sampled on the oversampled
+          time grid.
 
     Examples
     --------
@@ -377,7 +384,6 @@ def spm_dispersion_derivative(
     ... )
     >>> np.round(ddhrf, 3).tolist()
     [0.0, -0.0, -0.373, 0.282, 0.295, -0.04, -0.094, -0.048, -0.017, -0.005]
-
     """
     return _generic_dispersion_derivative(
         t_r, oversampling=oversampling, time_length=time_length, onset=onset
@@ -386,7 +392,7 @@ def spm_dispersion_derivative(
 
 def glover_dispersion_derivative(
     t_r, oversampling=50, time_length=32.0, onset=0.0
-):
+) -> np.ndarray:
     """Implement the Glover dispersion derivative :term:`HRF` model.
 
     Parameters
@@ -410,7 +416,8 @@ def glover_dispersion_derivative(
     Returns
     -------
     dhrf : array of shape (length / t_r * oversampling), dtype=float
-          dhrf sampling on the oversampled time grid
+          Derivative of the :term:`HRF` sampled on the oversampled
+          time grid.
 
     Examples
     --------
@@ -421,7 +428,6 @@ def glover_dispersion_derivative(
     ... )
     >>> np.round(ddhrf, 3).tolist()
     [0.0, -0.0, -0.373, 0.282, 0.295, -0.04, -0.094, -0.048, -0.017, -0.005]
-
     """
     return _generic_dispersion_derivative(
         t_r,
@@ -462,7 +468,6 @@ def _sample_condition(
 
     frame_times_high_res : array of shape(over_sampling * n_scans)
         Time points used for regressor sampling.
-
     """
     # Find the high-resolution frame_times
     n_frames = frame_times.size
@@ -493,13 +498,17 @@ def _sample_condition(
     # Set up the regressor timecourse
     tmax = len(frame_times_high_res)
     regressor = np.zeros_like(frame_times_high_res).astype(np.float64)
+
+    # Tolerate floating point errors so on-grid times match their own grid pts
+    tolerance = 1e-6 * (frame_times_high_res[1] - frame_times_high_res[0])
     t_onset = np.minimum(
-        np.searchsorted(frame_times_high_res, onsets), tmax - 1
+        np.searchsorted(frame_times_high_res, onsets - tolerance), tmax - 1
     )
     for t, v in zip(t_onset, values, strict=False):
         regressor[t] += v
     t_offset = np.minimum(
-        np.searchsorted(frame_times_high_res, onsets + durations), tmax - 1
+        np.searchsorted(frame_times_high_res, onsets + durations - tolerance),
+        tmax - 1,
     )
 
     # Handle the case where duration is 0 by offsetting at t + 1
@@ -548,7 +557,6 @@ def _resample_regressor(hr_regressor, frame_times_high_res, frame_times):
     -------
     regressor : array of shape(n_scans)
          The resampled regressor.
-
     """
     f = interp1d(frame_times_high_res, hr_regressor)
     return f(frame_times).T
@@ -570,7 +578,6 @@ def orthogonalize(X):
     Notes
     -----
     X is changed in place. The columns are not normalized.
-
     """
     if X.size == X.shape[0]:
         return X
@@ -601,8 +608,7 @@ def _regressor_names(con_name, hrf_model, fir_delays=None):
     Returns
     -------
     names : :obj:`list` of strings,
-        regressor names
-
+        Regressor names.
     """
     check_params(locals())
     # Default value
@@ -636,6 +642,7 @@ def _regressor_names(con_name, hrf_model, fir_delays=None):
     return names
 
 
+@fill_doc
 def _hrf_kernel(hrf_model, t_r, oversampling=50, fir_delays=None):
     """Return the list of matching kernels \
     given the specification of the hemodynamic model and time parameters.
@@ -657,7 +664,6 @@ def _hrf_kernel(hrf_model, t_r, oversampling=50, fir_delays=None):
     -------
     hkernel : :obj:`list` of arrays
         Samples of the hrf (the number depends on the hrf_model used).
-
     """
     check_params(locals())
     acceptable_hrfs = [
@@ -736,13 +742,13 @@ def _hrf_kernel(hrf_model, t_r, oversampling=50, fir_delays=None):
 @fill_doc
 def compute_regressor(
     exp_condition,
-    hrf_model,
+    hrf_model: HrfModel,
     frame_times,
-    con_id="cond",
-    oversampling=50,
+    con_id: str = "cond",
+    oversampling: int = 50,
     fir_delays=None,
-    min_onset=-24,
-):
+    min_onset: float = -24.0,
+) -> tuple[np.ndarray, list[str]]:
     """Convolve regressors with :term:`HRF` model.
 
     Parameters
@@ -750,7 +756,9 @@ def compute_regressor(
     exp_condition : array-like of shape (3, n_events)
         yields description of events for this condition as a
         (onsets, durations, amplitudes) triplet
+
     %(hrf_model)s
+
     frame_times : array of shape (n_scans)
         the desired sampling times
 
@@ -775,6 +783,33 @@ def compute_regressor(
     reg_names : :obj:`list` of strings
         Corresponding regressor names.
 
+    Examples
+    --------
+
+    .. plot::
+
+        >>> import numpy as np
+        >>> import pandas as pd
+        >>>
+        >>> from nilearn.glm.first_level import compute_regressor
+        >>> from nilearn.plotting import plot_design_matrix, show
+        >>>
+        >>> onset = [1, 20, 36.5]
+        >>> duration = [2, 2, 2]
+        >>> amplitude = [1, 1, 1]
+        >>> exp_condition = (onset, duration, amplitude)
+        >>>
+        >>> frame_times = np.linspace(0, 69, 70)
+        >>>
+        >>> hrf_model = "spm + derivative"
+        >>>
+        >>> reg, reg_names = compute_regressor(
+        ...     exp_condition, hrf_model, frame_times
+        ... )
+        >>>
+        >>> ax = plot_design_matrix(pd.DataFrame(reg, columns=reg_names))
+        >>>
+        >>> show()
     """
     check_params(locals())
     # fir_delays should be integers
@@ -829,6 +864,6 @@ def _calculate_tr(frame_times):
     Returns
     -------
     :obj:`float`
-        repetition time
+        Repetition time.
     """
     return float(np.min(np.diff(frame_times)))

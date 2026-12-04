@@ -8,7 +8,7 @@ import pytest
 import scipy.signal
 from numpy import array_equal
 from numpy.testing import assert_almost_equal, assert_array_equal, assert_equal
-from pandas import read_csv
+from pandas import DataFrame, read_csv
 
 from nilearn.conftest import _rng
 from nilearn.exceptions import AllVolumesRemovedError
@@ -17,6 +17,7 @@ from nilearn.signal import (
     _create_cosine_drift_terms,
     _detrend,
     _handle_scrubbed_volumes,
+    _interpolate_volumes,
     _mean_of_squares,
     butterworth,
     clean,
@@ -49,7 +50,7 @@ def generate_signals(
     length : int, optional
         number of samples for every signal.
 
-    same_variance : bool, optional
+    same_variance : :obj:`bool`, optional
         if True, every column of "signals" have a unit variance. Otherwise,
         a random amplitude is applied.
 
@@ -59,15 +60,15 @@ def generate_signals(
     Returns
     -------
     signals : numpy.ndarray, shape (length, n_features)
-        unperturbed signals.
+        Unperturbed signals.
 
     noises : numpy.ndarray, shape (length, n_features)
-        confound-based noises. Each column is a signal obtained by linear
+        Confound-based noises. Each column is a signal obtained by linear
         combination of all confounds signals (below). The coefficients in
         the linear combination are also random.
 
     confounds : numpy.ndarray, shape (length, n_confounds)
-        random signals used as confounds.
+        Random signals used as confounds.
     """
     rng = _rng()
 
@@ -109,7 +110,7 @@ def generate_trends(n_features=17, length=41):
     Returns
     -------
     trends : numpy.ndarray, shape (length, n_features)
-        output signals, one per column.
+        Output signals, one per column.
     """
     rng = _rng()
     trends = scipy.signal.detrend(np.linspace(0, 1.0, length), type="constant")
@@ -136,7 +137,7 @@ def data_butterworth_single_timeseries(rng) -> np.ndarray:
 def data_butterworth_multiple_timeseries(
     rng, data_butterworth_single_timeseries
 ) -> np.ndarray:
-    """Generate mutltiple timeseries for butterworth tests."""
+    """Generate multiple timeseries for butterworth tests."""
     n_features = 20000
     n_samples = 100
     data = rng.standard_normal(size=(n_samples, n_features))
@@ -340,7 +341,6 @@ def test_standardize_error(rng):
         standardize_signal(a, standardize="foo")
 
 
-@pytest.mark.thread_unsafe
 def test_standardize(rng):
     """Test standardize_signal with several options."""
     n_features = 10
@@ -385,27 +385,6 @@ def test_standardize(rng):
         standardize_signal(
             length_1_signal,
         ),
-    )
-
-
-def test_standardize_boolean(rng):
-    """Test standardize_signal with standardize as boolean.
-
-    TODO (nilearn >= 0.15) remove this test
-    """
-    n_features = 10
-    n_samples = 17
-
-    # Create random signals with offsets and and negative mean
-    a = rng.random((n_samples, n_features))
-    a += np.linspace(0, 2.0, n_features)
-
-    assert_array_equal(
-        standardize_signal(a), standardize_signal(a, standardize=True)
-    )
-    assert_array_equal(
-        standardize_signal(a, standardize=None),
-        standardize_signal(a, standardize=False),
     )
 
 
@@ -494,7 +473,7 @@ def test_clean_detrending():
     This test is inspired from Scipy docstring of detrend function.
 
     - clean should not modify inputs
-    - check effect when fintie results requested
+    - check effect when finite results requested
     """
     n_samples = 21
     n_features = 501  # Must be higher than 500
@@ -517,10 +496,7 @@ def test_clean_detrending():
     # using assert_almost_equal instead of array_equal due to NaNs
     assert_almost_equal(y_orig, y, decimal=13)
 
-    # This should remove trends as detrend is True by default
-    match = "boolean values for 'standardize' will be deprecated"
-    with pytest.warns(FutureWarning, match=match):
-        x_detrended = clean(x, standardize=False)
+    x_detrended = clean(x, standardize=None)
 
     assert_almost_equal(x_detrended, signals, decimal=13)
     # clean should not modify inputs
@@ -660,7 +636,7 @@ def test_clean_frequencies():
     assert cleaned_signal.max() > 0.1
 
     cleaned_signal = clean(
-        sx, standardize=standardize, high_pass=0.2, low_pass=None, t_r=t_r
+        sx, standardize=standardize, high_pass=0.19, low_pass=None, t_r=t_r
     )
     assert cleaned_signal.max() < 0.01
 
@@ -684,7 +660,7 @@ def test_clean_leaves_input_untouched():
     standardize = None
 
     _ = clean(
-        sx, standardize=standardize, detrend=False, low_pass=0.2, t_r=t_r
+        sx, standardize=standardize, detrend=False, low_pass=0.18, t_r=t_r
     )
 
     assert array_equal(sx_orig, sx)
@@ -730,13 +706,13 @@ def test_clean_runs():
 
 
 @pytest.fixture
-def signals():
+def signals() -> np.ndarray:
     """Return generic signal."""
     return generate_signals(n_features=41, n_confounds=5, length=45)[0]
 
 
 @pytest.fixture
-def confounds():
+def confounds() -> np.ndarray:
     """Return generic condounds."""
     return generate_signals(n_features=41, n_confounds=5, length=45)[2]
 
@@ -760,7 +736,7 @@ def test_clean_confounds_errors(signals):
         clean(signals[:-1, :], confounds=filename1)
 
 
-def test_clean_errros(signals):
+def test_clean_errors(signals):
     """Test error handling."""
     with pytest.raises(
         ValueError,
@@ -866,8 +842,8 @@ def test_clean_confounds_detrending():
 
 
 @pytest.mark.thread_unsafe
-def test_clean_standardize_true_false():
-    """Check difference between standardize False and True."""
+def test_clean_standardize_none_zscore():
+    """Check difference between standardize None and zscore_sample."""
     signals, _, _ = generate_signals(n_features=41, n_confounds=5, length=45)
 
     input_signals = 10 * signals
@@ -875,12 +851,7 @@ def test_clean_standardize_true_false():
 
     assert_almost_equal(cleaned_signals, input_signals)
 
-    # TODO (nilearn >= 0.15) remove catch_warnings
-    with pytest.warns(
-        FutureWarning,
-        match="boolean values for 'standardize' will be deprecated",
-    ):
-        clean(input_signals, detrend=False, standardize=True)
+    clean(input_signals, detrend=False)
 
 
 def test_clean_confounds_inputs():
@@ -933,6 +904,83 @@ def test_clean_confounds_inputs():
     )
 
 
+def _confound_as(kind: str, block: np.ndarray, filename: Path):
+    """Convert a block of confounds to the requested input type."""
+    if kind == "dataframe":
+        return DataFrame(block)
+    if kind in ("str", "path"):
+        np.savetxt(filename, block, delimiter=",")
+        return str(filename) if kind == "str" else filename
+    return block
+
+
+@pytest.mark.parametrize("container", [list, tuple])
+@pytest.mark.parametrize(
+    "kinds",
+    [
+        ("array", "array"),
+        ("array_1d", "array"),
+        ("dataframe", "dataframe"),
+        ("str", "str"),
+        ("path", "path"),
+        ("dataframe", "array", "array_1d", "str", "path"),
+    ],
+)
+def test_clean_confounds_collection(signals, tmp_path, container, kinds):
+    """Check that a list or tuple of confounds of mixed types \
+    is equivalent to passing all confounds stacked in a single array.
+    """
+    rng = _rng()
+    blocks = [
+        rng.standard_normal(signals.shape[0])
+        if kind == "array_1d"
+        else rng.standard_normal((signals.shape[0], 2))
+        for kind in kinds
+    ]
+
+    confounds = container(
+        _confound_as(kind, block, tmp_path / f"confounds_{i}.csv")
+        for i, (kind, block) in enumerate(zip(kinds, blocks, strict=True))
+    )
+    stacked = np.hstack([np.atleast_2d(b.T).T for b in blocks])
+
+    expected = clean(
+        signals, detrend=False, standardize=None, confounds=stacked
+    )
+    result = clean(
+        signals, detrend=False, standardize=None, confounds=confounds
+    )
+
+    assert_almost_equal(result, expected)
+
+
+@pytest.mark.parametrize("as_str", [True, False])
+@pytest.mark.parametrize("in_list", [True, False])
+def test_clean_confounds_single_column_file(
+    signals, tmp_path, as_str, in_list
+):
+    """Check that a confounds file with a single column can be used.
+
+    Regression test: such a file is loaded as a 1D array,
+    which used to make clean fail.
+    """
+    confound = _rng().standard_normal((signals.shape[0], 1))
+    filename = tmp_path / "confounds.csv"
+    np.savetxt(filename, confound)
+    confounds = str(filename) if as_str else filename
+    if in_list:
+        confounds = [confounds]
+
+    expected = clean(
+        signals, detrend=False, standardize=None, confounds=confound
+    )
+    result = clean(
+        signals, detrend=False, standardize=None, confounds=confounds
+    )
+
+    assert_almost_equal(result, expected)
+
+
 def test_clean_warning(signals):
     """Check warnings are thrown."""
     # Check warning message when no confound methods were specified,
@@ -960,6 +1008,49 @@ def test_clean_warning(signals):
             ).mean(),
             np.zeros((20, 2)),
         )
+
+
+def test_clean_confounds_dataframe(signals, confounds, to_dataframe_backend):
+    """Check confounds as a dataframe of each library (polars, pandas, ...) \
+    give the same result as an array.
+    """
+    confounds_df = to_dataframe_backend(
+        DataFrame(
+            confounds, columns=[f"c{i}" for i in range(confounds.shape[1])]
+        )
+    )
+
+    expected = clean(
+        signals, detrend=False, standardize=None, confounds=confounds
+    )
+    result = clean(
+        signals, detrend=False, standardize=None, confounds=confounds_df
+    )
+
+    assert_almost_equal(result, expected)
+
+
+@pytest.mark.parametrize("container", [list, tuple])
+def test_clean_confounds_collection_of_dataframes(
+    signals, confounds, to_dataframe_backend, container
+):
+    """Check a list or tuple of dataframes \
+        of each library (polars, pandas, ...) \
+    gives the same result as all confounds in a single array.
+    """
+    confounds_dfs = container(
+        to_dataframe_backend(DataFrame(block, columns=["a", "b"]))
+        for block in (confounds[:, :2], confounds[:, 2:4])
+    )
+
+    expected = clean(
+        signals, detrend=False, standardize=None, confounds=confounds[:, :4]
+    )
+    result = clean(
+        signals, detrend=False, standardize=None, confounds=confounds_dfs
+    )
+
+    assert_almost_equal(result, expected)
 
 
 def test_clean_confounds_are_removed(signals, confounds):
@@ -1106,14 +1197,14 @@ def test_clean_finite_no_inplace_mod():
     # n_features  Must be higher than 500
     n_features = 501
     x_orig, _, _ = generate_signals(n_features=n_features, length=n_samples)
-    x_orig_inital_copy = x_orig.copy()
+    x_orig_initial_copy = x_orig.copy()
 
     x_orig_with_nans = x_orig.copy()
     x_orig_with_nans[0, 0] = np.nan
     x_orig_with_nans_initial_copy = x_orig_with_nans.copy()
 
     _ = clean(x_orig)
-    assert array_equal(x_orig, x_orig_inital_copy)
+    assert array_equal(x_orig, x_orig_initial_copy)
 
     _ = clean(x_orig_with_nans, ensure_finite=True)
     assert np.isnan(x_orig_with_nans_initial_copy[0, 0])
@@ -1359,7 +1450,7 @@ def test_clean_psc_butterworth(rng):
         )
 
 
-def _assert_correlation_almost_1(signal_1, signal_2):
+def _assert_correlation_almost_1(signal_1, signal_2) -> None:
     """Check that correlation between 2 signals equal to 1."""
     assert_almost_equal(
         np.corrcoef(signal_1[:, 0], signal_2[:, 0])[0, 1],
@@ -1412,8 +1503,12 @@ def test_clean_zscore(rng):
     assert_almost_equal(cleaned_signals.std(0), 1, decimal=3)
 
 
-def test_clean_sample_mask():
-    """Test sample_mask related feature."""
+@pytest.mark.parametrize("filter_type", ["butterworth", "cosine", False])
+def test_clean_sample_mask(filter_type):
+    """Test sample_mask related feature.
+
+    Setting high_pass to some specific values to avoid warnings.
+    """
     signals, _, confounds = generate_signals(
         n_features=11, n_confounds=5, length=40
     )
@@ -1425,13 +1520,23 @@ def test_clean_sample_mask():
     sample_mask_binary = np.full(signals.shape[0], True)
     sample_mask_binary[scrub_index] = False
 
-    scrub_clean = clean(signals, confounds=confounds, sample_mask=sample_mask)
+    scrub_clean = clean(
+        signals,
+        confounds=confounds,
+        sample_mask=sample_mask,
+        filter=filter_type,
+        high_pass=0.05 if filter_type else None,
+    )
 
     assert scrub_clean.shape[0] == sample_mask.shape[0]
 
     # test the binary mask
     scrub_clean_bin = clean(
-        signals, confounds=confounds, sample_mask=sample_mask_binary
+        signals,
+        confounds=confounds,
+        sample_mask=sample_mask_binary,
+        filter=filter_type,
+        high_pass=0.05 if filter_type else None,
     )
     assert_equal(scrub_clean_bin, scrub_clean)
 
@@ -1625,6 +1730,66 @@ def test_handle_scrubbed_volumes_without_extrapolation():
     assert_equal(
         confounds.shape[0], censored_confounds.shape[0] + total_samples
     )
+
+
+@pytest.mark.parametrize("extrapolate", [True, False])
+@pytest.mark.parametrize(
+    "scrub_index",
+    [[0, 1, 38, 39], [0, 1, 2, 20], [20, 21], [37, 38, 39]],
+    ids=["both-ends", "head-and-interior", "interior", "tail"],
+)
+def test_clean_butterworth_ignores_censored_volumes(
+    scrub_index, extrapolate, rng
+):
+    """Censored volumes must not leak into the cleaned signal.
+
+    With a butterworth filter the censored volumes are replaced by an
+    interpolation of the kept ones before filtering, so the output must not
+    depend on their original values, and it must hold one row per kept
+    volume that lies within the interpolated range.
+
+    Regression test for:
+    https://github.com/nilearn/nilearn/issues/6768
+    """
+    signals = rng.standard_normal((40, 3))
+    sample_mask = np.delete(np.arange(40), scrub_index)
+    spiked = signals.copy()
+    spiked[scrub_index] += 50.0
+
+    kwargs = {
+        "sample_mask": sample_mask,
+        "filter": "butterworth",
+        "low_pass": 0.1,
+        "t_r": 2.0,
+        "detrend": False,
+        "standardize": None,
+        "extrapolate": extrapolate,
+    }
+    cleaned = clean(signals.copy(), **kwargs)
+    cleaned_spiked = clean(spiked.copy(), **kwargs)
+
+    assert cleaned.shape == (len(sample_mask), signals.shape[1])
+    assert_almost_equal(cleaned, cleaned_spiked)
+
+
+def test_interpolate_volumes_fills_only_censored_volumes():
+    """Kept volumes are untouched and every censored volume is filled.
+
+    Regression test for:
+    https://github.com/nilearn/nilearn/issues/6768
+    """
+    signals = np.arange(20, dtype=float)[:, None] * np.ones((1, 2))
+    signals_with_spikes = signals.copy()
+    scrub_index = [0, 1, 9, 18, 19]
+    signals_with_spikes[scrub_index] = 100.0
+    sample_mask = np.delete(np.arange(20), scrub_index)
+
+    interpolated = _interpolate_volumes(
+        signals_with_spikes.copy(), sample_mask, 1.0, True
+    )
+
+    # a linear signal is reproduced exactly by the cubic spline
+    assert_almost_equal(interpolated, signals)
 
 
 def test_handle_scrubbed_volumes_exception():

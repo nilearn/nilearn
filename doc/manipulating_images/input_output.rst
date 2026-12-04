@@ -10,8 +10,8 @@ Input and output: neuroimaging data representation
 
 .. _loading_data:
 
-Inputing data: file names or image objects
-===========================================
+Inputting data: file names or image objects
+============================================
 
 File names and objects, 3D and 4D images
 -----------------------------------------
@@ -182,8 +182,7 @@ Nifti and Analyze data
 For volumetric data, nilearn works with data stored as in the Nifti
 structure (via the nibabel_ package).
 
-The `NifTi <https://nifti.nimh.nih.gov/>`_ data structure (also used in
-Analyze files) is the standard way of sharing data in neuroimaging
+The NIfTI data structure (also used in Analyze files) is the standard way of sharing data in neuroimaging
 research. Three main components are:
 
 :data:

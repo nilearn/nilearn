@@ -4,9 +4,13 @@
     please edit CITATION.cff and run maint_tools/citation_cff_maint.py.
 
 
+.. _Achintya Singh: https://github.com/Achintyasingh412
+
 .. _Ahmad Chamma: https://github.com/achamma723
 
 .. _Aina Frau-Pascual: https://github.com/ainafp
+
+.. _Akaash P: https://github.com/theknuckle
 
 .. _Alex Rothberg: https://github.com/cancan101
 
@@ -24,6 +28,8 @@
 
 .. _Alexis Thual: https://github.com/alexisthual
 
+.. _Alice Schiavone: https://aliswh.github.io
+
 .. _Alisha Kodibagkar: https://github.com/alishakodibagkar/
 
 
@@ -31,9 +37,15 @@
 
 .. _Anand Joshi: https://github.com/ajoshiusc
 
+.. _Andrew Chen: https://github.com/chuenchen309
+
 .. _Andrés Hoyos Idrobo: https://github.com/ahoyosid
 
+.. _Aniket Singh Yadav: https://github.com/Aniketsy
+
 .. _Anne-Sophie Kieslinger: https://github.com/askieslinger
+
+.. _Anton Karpov: https://github.com/karpovantonme
 
 .. _Anupriya Kumari: https://github.com/anupriyakkumari
 
@@ -55,7 +67,11 @@
 
 .. _Binh Nguyen: https://tbng.github.io/
 
+.. _Brent McPherson: https://github.com/bcmcpher
+
 .. _Caglar Cakan: https://github.com/caglorithm
+
+.. _Cedric Conday: https://github.com/CedricConday
 
 .. _Chloe Hampson: https://github.com/chlohamp
 
@@ -93,15 +109,21 @@
 
 .. _Dimitri Papadopoulos Orfanos: https://github.com/DimitriPapadopoulos
 
+.. _Donncha O'Toole: https://github.com/dnncha
+
 .. _Elizabeth DuPre: https://elizabeth-dupre.com/
 
 .. _Elvis Dohmatob: https://dohmatob.github.io/
 
 .. _Eric Larson: https://larsoner.com/
 
+.. _Eva B: https://github.com/evadiva3
+
 .. _Evan Edmond: https://evan.science/
 
 .. _Fabian Pedregosa: https://github.com/fabianp
+
+.. _Fabricio Cravo: https://fabriciocravo.github.io/
 
 .. _Fernanda Ponce: https://github.com/ferponcem
 
@@ -129,11 +151,17 @@
 
 .. _Hao-Ting Wang: https://wanghaoting.com/
 
+.. _Hariom Patidar: https://github.com/HariomPtdr
+
 .. _Himanshu Aggarwal: https://github.com/man-shu
+
+.. _Hugo Delhaye: https://github.com/HugoDelhaye
 
 .. _Ian Abenes: https://github.com/boredStats
 
 .. _Idrissa Traore: https://github.com/badrinini
+
+.. _Ishaan Gupta: https://github.com/guptaishaan
 
 .. _Jake Vogel: https://github.com/illdopejake
 
@@ -152,6 +180,8 @@
 .. _Jean Kossaifi: https://jeankossaifi.com/
 
 .. _Jean-Rémi King: https://github.com/kingjr
+
+.. _Jeffrey Cooney: https://github.com/jdotc1
 
 .. _Jelle Roelof Dalenberg: https://github.com/jrdalenberg
 
@@ -293,6 +323,8 @@
 
 .. _Pierre-Olivier Quirion: https://github.com/poquirion
 
+.. _Plato Ism: https://github.com/aplatogg
+
 .. _Pradeep Reddy Raamana: https://github.com/raamana
 
 .. _Prakhar Jain: https://github.com/PrakharJain1509
@@ -301,7 +333,11 @@
 
 .. _Raphael Meudec: https://github.com/RaphaelMeudec
 
+.. _Reyyi Shreyas: https://github.com/reyyishreyas
+
 .. _Rishika Kapil: https://github.com/RishikaKaps
+
+.. _Rishit Garg: https://github.com/Rishit412
 
 .. _Robert Luke: https://github.com/rob-luke
 
@@ -332,6 +368,8 @@
 .. _Sami Jawhar: https://github.com/sjawhar
 
 .. _Sanjana Soni: https://github.com/isha822
+
+.. _Siddhardha Nanda: https://github.com/SID-6921
 
 .. _Simon Steinkamp: https://github.com/SRSteinkamp
 
@@ -367,6 +405,8 @@
 
 .. _Vasco Diogo: https://github.com/vascosa
 
+.. _Venish Paneliya: https://github.com/VenishPaneliya
+
 .. _Victoria Shevchenko: https://github.com/victoris93
 
 .. _Victoria McCray: https://github.com/victoriamccray
@@ -375,6 +415,8 @@
 
 .. _Virgile Fritsch: https://github.com/VirgileFritsch
 
+.. _Wolfgang Aura: https://github.com/wolfgang-aura
+
 .. _Xichun Xu: https://github.com/XichunXu
 
 .. _Yaroslav Halchenko: https://github.com/yarikoptic
@@ -382,6 +424,10 @@
 .. _Yasmin Mzayek: https://github.com/ymzayek
 
 .. _Yichun Huang: https://github.com/YCHuang0610
+
+.. _Yuvraj Lamba: https://github.com/uvcode01-max
+
+.. _Zachary Nudelman: https://github.com/zachnudels
 
 .. _Zvi Baratz: https://github.com/ZviBaratz
 

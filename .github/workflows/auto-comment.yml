@@ -1,60 +1,39 @@
 ---
-# Automatically comments on a newly open pull request to provide some guidelines, useful links and a checklist.
+# Collects the number of a newly opened pull request,
+# so that the "Auto Comment" workflow (auto-comment-post.yml)
+# can post a comment with guidelines, useful links and a checklist.
 #
-# The checklist is only editable by maintainers at the moment.
+# This must be split in 2 workflows:
+# pull requests opened from a fork only get a read-only GITHUB_TOKEN,
+# so they cannot comment on the PR.
+# The "workflow_run" workflow runs in the context of the base repository
+# and does have the permission to comment.
+#
+# .. seealso::
+#
+#   https://securitylab.github.com/research/github-actions-preventing-pwn-requests/
+#
 ###
-name: Auto Comment
-on: [pull_request_target]
+name: Auto Comment trigger
+on:
+    pull_request:
+        types: [opened]
+
+permissions: {}
+
 jobs:
-    run:
+    save-pr-number:
         runs-on: ubuntu-latest
         steps:
-        -   name: Auto comment pull request
-            uses: bubkoo/auto-comment@v1.1.2
+        -   name: Save pull request number
+            run: |
+                mkdir -p pr
+                echo "${PR_NUMBER}" > pr/number
+            env:
+                PR_NUMBER: ${{ github.event.pull_request.number }}
+        -   name: Upload pull request number
+            uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
             with:
-                GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-          # TODO after next release:
-          # - update the link to changelog item in the checklist to this:
-          #
-          #       (see our documentation on [changelogs](https://nilearn.github.io/stable/development.html#changelog))
-                pullRequestOpened: >
-                    👋 @{{ author }} Thanks for creating a PR!
-
-
-                    Until this PR is ready for review, you can include the [WIP] tag
-                    in its title, or leave it as a github draft.
-
-
-                    Please make sure it is compliant
-                    with our [contributing guidelines](https://nilearn.github.io/stable/development.html#contribution-guidelines).
-                    In particular, be sure it checks the boxes listed below.
-
-                    - [ ] PR has an interpretable title.
-
-                    - [ ] PR links to Github issue with mention `Closes #XXXX`
-                    (see our documentation on [PR structure](https://nilearn.github.io/stable/development.html#pr-structure))
-
-                    - [ ] Code is PEP8-compliant
-                    (see our documentation on [coding style](https://nilearn.github.io/stable/development.html#coding-style))
-
-                    - [ ] Changelog or what's new entry in `doc/changes/latest.rst`
-                    (see our documentation on [PR structure](https://nilearn.github.io/stable/development.html#pr-structure))
-
-
-                    For new features:
-
-                    - [ ] There is at least one unit test per new function / class
-                    (see our documentation on [testing](https://nilearn.github.io/stable/development.html#tests))
-
-                    - [ ] The new feature is demoed in at least one relevant example.
-
-
-                    For bug fixes:
-
-                    - [ ] There is at least one test that would fail
-                    under the original bug conditions.
-
-
-                    We will review it as quick as possible, feel free to ping us with
-                    questions if needed.
+                name: pr-number
+                path: pr/
+                retention-days: 1

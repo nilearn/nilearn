@@ -8,9 +8,11 @@ from warnings import warn
 import numpy as np
 from nibabel import Nifti1Image, is_proxy, load, spatialimages
 
+from nilearn._utils.docs import fill_doc
 from nilearn._utils.helpers import stringify_path
 from nilearn._utils.logger import find_stack_level
 from nilearn._utils.numpy_conversions import get_target_dtype
+from nilearn.nilearn_typing import Verbose
 
 
 def _get_data(img: Nifti1Image) -> np.ndarray:
@@ -46,17 +48,17 @@ def safe_get_data(
     img : Nifti image/object
         Image to get data.
 
-    ensure_finite : bool
+    ensure_finite : :obj:`bool`
         If True, non-finite values such as (NaNs and infs) found in the
         image will be replaced by zeros.
 
-    copy_data : bool, default=False
+    copy_data : :obj:`bool`, default=False
         If true, the returned data is a copy of the img data.
 
     Returns
     -------
     data : numpy array
-        nilearn.image.get_data return from Nifti image.
+        Data returned by nilearn.image.get_data from a Nifti image.
     """
     if not img.in_memory or copy_data:
         img = deepcopy(img)
@@ -75,28 +77,48 @@ def has_non_finite(data: np.ndarray) -> tuple[bool, np.ndarray]:
     Besides boolean value, return the mask.
     """
     non_finite_mask = ~np.isfinite(data)
-    has_not_finite = non_finite_mask.any()
+    has_not_finite = bool(non_finite_mask.any())
     return has_not_finite, non_finite_mask
 
 
+@fill_doc
 def ensure_finite_data(
-    data: np.ndarray, raise_warning: bool = True
+    data: np.ndarray, verbose: Verbose = 1, copy: bool = False
 ) -> np.ndarray:
-    """Check if data contains NaN or inf values, set infinite values
-    to 0 inplace if exists and return data.
+    """Replace NaN and inf values in data by zeros.
+
+    Parameters
+    ----------
+    data : :class:`numpy.ndarray`
+        Array to check.
+    %(verbose)s
+        Whether to warn when values are replaced.
+
+    copy : :obj:`bool`, default=False
+        If True, the input is left untouched and a cleaned copy is returned.
+        Nothing is copied when there is nothing to replace.
+
+    Returns
+    -------
+    :class:`numpy.ndarray`
+        ``data`` with non-finite values set to 0.
     """
     has_not_finite, non_finite_mask = has_non_finite(data)
     if has_not_finite:
-        if raise_warning:
+        if copy:
+            data = data.copy()
+        if verbose:
             warn(
                 "Non-finite values detected. "
                 "These values will be replaced with zeros.",
+                RuntimeWarning,
                 stacklevel=find_stack_level(),
             )
         data[non_finite_mask] = 0
     return data
 
 
+@fill_doc
 def load_niimg(niimg, dtype=None):
     """Load a niimg, check if it is a nibabel SpatialImage and cast if needed.
 
@@ -155,11 +177,14 @@ def is_binary_niimg(
         See :ref:`extracting_data`.
         Image to test.
 
+    block_size : :obj:`int`, default = 1_000_000
+
+    accept_non_finite : :obj:`bool`, default = True
+
     Returns
     -------
-    is_binary : Boolean
+    is_binary : :obj:`bool`
         True if binary, False otherwise.
-
     """
     niimg = load_niimg(niimg)
     data = niimg.dataobj
@@ -202,40 +227,48 @@ def repr_niimgs(niimgs, shorten=True):
     Parameters
     ----------
     niimgs : image or collection of images
-        nibabel SpatialImage to repr.
+        nibabel SpatialImage or SurfaceImage to repr.
 
-    shorten : boolean, default=True
+    shorten : :obj:`bool`, default=True
         If True, filenames with more than 20 characters will be
         truncated, and lists of more than 3 file names will be
         printed with only first and last element.
 
     Returns
     -------
-    repr : str
+    repr : :obj:`str`
         String representation of the image.
     """
     # Simple string case
     if isinstance(niimgs, (str, Path)):
         return _short_repr(niimgs, shorten=shorten)
+
+    # SurfaceImage imports repr_niimgs, so import locally to avoid a cycle.
+    from nilearn.surface.surface import SurfaceImage
+
+    if isinstance(niimgs, SurfaceImage):
+        return repr(niimgs)
+
     # Collection case
     if isinstance(niimgs, collections.abc.Iterable):
         # Maximum number of elements to be displayed
         # Note: should be >= 3 to make sense...
         list_max_display = 3
-        if shorten and len(niimgs) > list_max_display:
-            tmp = ",\n         ...\n ".join(
-                repr_niimgs(niimg, shorten=shorten)
-                for niimg in [niimgs[0], niimgs[-1]]
-            )
-            return f"[{tmp}]"
-        elif len(niimgs) > list_max_display:
-            tmp = ",\n ".join(
-                repr_niimgs(niimg, shorten=shorten) for niimg in niimgs
-            )
-            return f"[{tmp}]"
+        if len(niimgs) > list_max_display:
+            if shorten:
+                tmp = ",\n         ...\n ".join(
+                    repr_niimgs(niimg, shorten=shorten)
+                    for niimg in [niimgs[0], niimgs[-1]]
+                )
+            else:
+                tmp = ",\n ".join(
+                    repr_niimgs(niimg, shorten=shorten) for niimg in niimgs
+                )
+            return f"[\n {tmp},\n]"
         else:
             tmp = [repr_niimgs(niimg, shorten=shorten) for niimg in niimgs]
-            return f"[{', '.join(tmp)}]"
+            return f"[\n {', '.join(tmp)},\n]"
+
     # Nibabel objects have a 'get_filename'
     try:
         filename = niimgs.get_filename()

@@ -7,10 +7,7 @@ Order of tests from top to bottom:
 - classification
 - regression
 - multiclass
-
 """
-
-# ruff: noqa: ARG001
 
 import collections
 import numbers
@@ -24,13 +21,13 @@ from sklearn import __version__ as sklearn_version
 from sklearn import clone
 from sklearn.datasets import load_iris, make_classification, make_regression
 from sklearn.dummy import DummyClassifier, DummyRegressor
-from sklearn.ensemble import RandomForestClassifier
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import (
     LassoCV,
     LogisticRegressionCV,
     RidgeClassifierCV,
     RidgeCV,
+    SGDClassifier,
 )
 from sklearn.metrics import (
     accuracy_score,
@@ -48,16 +45,10 @@ from sklearn.model_selection import (
 from sklearn.preprocessing import LabelBinarizer, StandardScaler
 from sklearn.svm import SVR, LinearSVC
 from sklearn.utils._testing import ignore_warnings
-from sklearn.utils.estimator_checks import parametrize_with_checks
 
-from nilearn._utils.estimator_checks import (
-    check_estimator,
-    nilearn_check_estimator,
-    return_expected_failed_checks,
-)
 from nilearn._utils.versions import (
+    SKLEARN_GT_1_9,
     SKLEARN_GTE_1_7,
-    SKLEARN_LT_1_6,
     compare_version,
 )
 from nilearn.conftest import _rng
@@ -83,63 +74,20 @@ from nilearn.maskers import NiftiMasker, SurfaceMasker
 
 N_SAMPLES = 80
 
+_CUSTOM_ESTIMATOR_WARNING = (
+    "Use a custom estimator at your own risk "
+    "of the process not working as intended."
+)
+_CUSTOM_PARAM_GRID_WARNING = (
+    "Nilearn cannot define a default tuning 'param_grid' for custom "
+    "estimators. Provide 'param_grid' to tune its hyperparameters."
+)
+
 ESTIMATOR_REGRESSION = ("ridge", "svr")
 
-
-ESTIMATORS_TO_CHECK = [
-    Decoder(
-        standardize="zscore_sample",
-        screening_percentile=100,
-        estimator_args={"random_state": 0},
-    ),
-    DecoderRegressor(standardize="zscore_sample", screening_percentile=100),
-    FREMClassifier(
-        standardize="zscore_sample",
-        screening_percentile=100,
-        estimator_args={"random_state": 0},
-    ),
-    FREMRegressor(standardize="zscore_sample", screening_percentile=100),
-]
-
-if SKLEARN_LT_1_6:
-
-    @pytest.mark.parametrize(
-        "estimator, check, name",
-        check_estimator(estimators=ESTIMATORS_TO_CHECK),
-    )
-    def test_check_estimator_sklearn_valid(estimator, check, name):
-        """Check compliance with sklearn estimators."""
-        check(estimator)
-
-    @pytest.mark.xfail(reason="invalid checks should fail")
-    @pytest.mark.parametrize(
-        "estimator, check, name",
-        check_estimator(estimators=ESTIMATORS_TO_CHECK, valid=False),
-    )
-    def test_check_estimator_sklearn_invalid(estimator, check, name):
-        """Check compliance with sklearn estimators."""
-        check(estimator)
-
-else:
-
-    @parametrize_with_checks(
-        estimators=ESTIMATORS_TO_CHECK,
-        expected_failed_checks=return_expected_failed_checks,
-    )
-    def test_check_estimator_sklearn(estimator, check):
-        """Check compliance with sklearn estimators."""
-        check(estimator)
-
-
-@pytest.mark.slow
-@ignore_warnings(category=ConvergenceWarning)
-@pytest.mark.parametrize(
-    "estimator, check, name",
-    nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
-)
-def test_check_estimator_nilearn(estimator, check, name):
-    """Check compliance with nilearn estimators rules."""
-    check(estimator)
+# TODO (sklearn >= 1.10)
+# simplify
+PARAM_CS = "alphas" if SKLEARN_GT_1_9 else "Cs"
 
 
 def _make_binary_classification_test_data(
@@ -265,13 +213,13 @@ def test_check_param_grid_regression(regressor, param, rng):
             LogisticRegressionCV(
                 l1_ratios=(1,), **kwarg_logistic_regression_cv
             ),
-            ["Cs"],
+            [PARAM_CS],
         ),
         (
             LogisticRegressionCV(
                 l1_ratios=(0,), **kwarg_logistic_regression_cv
             ),
-            ["Cs"],
+            [PARAM_CS],
         ),
         (RidgeClassifierCV(), ["alphas"]),
     ],
@@ -297,6 +245,7 @@ def test_check_param_grid_classification(rand_x_y, classifier, param):
     ],
 )
 def test_check_param_grid_replacement(rand_x_y, param_grid_input):
+    """Check 'C' is replaced by 'Cs' for LogisticRegressionCV."""
     X, Y = rand_x_y
     param_to_replace = "C"
     param_replaced = "Cs"
@@ -331,18 +280,64 @@ def test_check_param_grid_replacement(rand_x_y, param_grid_input):
             assert params in ParameterGrid(param_grid_input)
 
 
-@pytest.mark.parametrize("estimator", ["log_l1", RandomForestClassifier()])
-def test_check_param_grid_non_supported_estimator_error(rand_x_y, estimator):
-    """Raise the error when using a non supported estimator."""
+@pytest.mark.parametrize("param_grid", [None, {"alpha": [0.0001, 0.001]}])
+def test_check_param_grid_custom_estimator(rand_x_y, param_grid):
+    """Use an empty or user-provided grid for a custom estimator."""
     X, Y = rand_x_y
 
-    with pytest.raises(
-        TypeError, match=r"Invalid estimator. The supported estimators are:"
-    ):
-        _check_param_grid(estimator, X, Y, None)
+    estimator = SGDClassifier(random_state=0)
+    if param_grid is None:
+        with pytest.warns(UserWarning, match=_CUSTOM_PARAM_GRID_WARNING):
+            checked_param_grid = _check_param_grid(estimator, X, Y, param_grid)
+    else:
+        checked_param_grid = _check_param_grid(estimator, X, Y, param_grid)
+
+    assert checked_param_grid == ({} if param_grid is None else param_grid)
+
+
+@pytest.mark.parametrize("param_grid", [None, {"alpha": [0.0001, 0.001]}])
+def test_decoder_custom_estimator_param_grid(
+    binary_classification_data, param_grid
+):
+    """Fit a Decoder with a custom classifier and optional parameter grid."""
+    X, y, mask = binary_classification_data
+    decoder = Decoder(
+        estimator=SGDClassifier(loss="log_loss", random_state=0),
+        mask=mask,
+        param_grid=param_grid,
+        cv=2,
+        screening_percentile=100,
+    )
+
+    expected_warning = (
+        _CUSTOM_PARAM_GRID_WARNING
+        if param_grid is None
+        else _CUSTOM_ESTIMATOR_WARNING
+    )
+    with pytest.warns(UserWarning, match=expected_warning):
+        decoder.fit(X, y)
+
+    assert hasattr(decoder, "coef_")
+
+
+def test_decoder_fit_logs_training_message_once(
+    binary_classification_data, capsys
+):
+    """Check that Decoder.fit logs the training message only once.
+
+    Regression test for the duplicated log call
+    https://github.com/nilearn/nilearn/issues/6613.
+    """
+    X, y, mask = binary_classification_data
+    decoder = Decoder(mask=mask, cv=2, screening_percentile=100, verbose=1)
+    decoder.fit(X, y)
+
+    captured = capsys.readouterr().out
+    assert captured.count("The decoding model will be trained on") == 1
 
 
 def test_check_parameter_grid_is_empty(rand_x_y):
+    """Check that param grid is empty for a dummy classifier."""
     X, Y = rand_x_y
     dummy_classifier = DummyClassifier(random_state=0)
 
@@ -368,6 +363,7 @@ def test_check_parameter_grid_is_empty(rand_x_y):
     ],
 )
 def test_wrap_param_grid(param_grid):
+    """Check that wrapped param grid values are iterables of numbers."""
     param_name = "alphas"
     original_grid = ParameterGrid(param_grid)
     wrapped_grid = ParameterGrid(_wrap_param_grid(param_grid, param_name))
@@ -390,6 +386,7 @@ def test_wrap_param_grid(param_grid):
     ],
 )
 def test_wrap_param_grid_warning(param_grid, need_wrap):
+    """Check warning is only thrown when param grid needs wrapping."""
     expected_warning_substring = "should be a sequence of iterables"
 
     if need_wrap:
@@ -411,25 +408,8 @@ def test_wrap_param_grid_warning(param_grid, need_wrap):
 
 
 def test_wrap_param_grid_is_none():
+    """Check that wrapping a None param grid returns None."""
     assert _wrap_param_grid(None, "alphas") is None
-
-
-@pytest.mark.parametrize(
-    "model", [DecoderRegressor, Decoder, FREMRegressor, FREMClassifier]
-)
-def test_check_inputs_length(model):
-    iris = load_iris()
-    X, y = iris.data, iris.target
-    y = 2 * (y > 0) - 1
-    X_, mask = to_niimgs(X, (2, 2, 2))
-
-    # Remove ten samples from y
-    y = y[:-10]
-
-    with pytest.raises(ValueError, match="inconsistent numbers of samples"):
-        model(
-            mask=mask, screening_percentile=100.0, standardize="zscore_sample"
-        ).fit(X_, y)
 
 
 def test_parallel_fit(rand_x_y):
@@ -487,10 +467,13 @@ def test_parallel_fit(rand_x_y):
             assert a == b
 
 
+# TODO (sklearn >= 1.10)
+# fitted_param_name can be simplified as it will be "best_alpha"
+# for all parametrizations
 @pytest.mark.parametrize(
     "param_values",
     (
-        [0.001, 0.01, 0.1, 1, 10, 100, 1000],
+        [1, 10, 100, 1000],
         [[0.001, 0.01, 0.1, 1, 10, 100, 1000]],
     ),
 )
@@ -503,8 +486,8 @@ def test_parallel_fit(rand_x_y):
             LogisticRegressionCV(
                 l1_ratios=(0,), **kwarg_logistic_regression_cv
             ),
-            "Cs",
-            "best_C",
+            PARAM_CS,
+            "best_alpha" if SKLEARN_GT_1_9 else "best_C",
             True,
         ),
         (LassoCV(), "alphas", "best_alpha", False),
@@ -567,6 +550,7 @@ def test_parallel_fit_builtin_cv(
 
 
 def test_decoder_param_grid_sequence(binary_classification_data):
+    """Check decoder with param grid passed as a sequence of dicts."""
     X, y, _ = binary_classification_data
     n_cv_folds = 10
     param_grid = [
@@ -583,9 +567,7 @@ def test_decoder_param_grid_sequence(binary_classification_data):
         },
     ]
 
-    model = Decoder(
-        param_grid=param_grid, cv=n_cv_folds, standardize="zscore_sample"
-    )
+    model = Decoder(param_grid=param_grid, cv=n_cv_folds)
     model.fit(X, y)
 
     for best_params in model.cv_params_.values():
@@ -596,9 +578,10 @@ def test_decoder_param_grid_sequence(binary_classification_data):
 def test_decoder_binary_classification_with_masker_object(
     binary_classification_data,
 ):
+    """Check binary classification with a masker object as mask."""
     X, y, _ = binary_classification_data
 
-    model = Decoder(mask=NiftiMasker(), standardize="zscore_sample")
+    model = Decoder(mask=NiftiMasker())
     model.fit(X, y)
     y_pred = model.predict(X)
 
@@ -613,9 +596,7 @@ def test_decoder_binary_classification_with_logistic_model(
     """Check decoder with predict_proba for scoring with logistic model."""
     X, y, mask = binary_classification_data
 
-    model = Decoder(
-        estimator="logistic_l2", mask=mask, standardize="zscore_sample"
-    )
+    model = Decoder(estimator="logistic_l2", mask=mask)
     model.fit(X, y)
     y_pred = model.predict(X)
 
@@ -627,13 +608,10 @@ def test_decoder_binary_classification_with_logistic_model(
 def test_decoder_binary_classification_screening(
     binary_classification_data, screening_percentile
 ):
+    """Check binary classification with several screening percentiles."""
     X, y, mask = binary_classification_data
 
-    model = Decoder(
-        mask=mask,
-        screening_percentile=screening_percentile,
-        standardize="zscore_sample",
-    )
+    model = Decoder(mask=mask, screening_percentile=screening_percentile)
     model.fit(X, y)
     y_pred = model.predict(X)
 
@@ -645,6 +623,7 @@ def test_decoder_binary_classification_screening(
 def test_decoder_binary_classification_clustering(
     binary_classification_data, clustering_percentile
 ):
+    """Check FREM binary classification with clustering."""
     X, y, mask = binary_classification_data
 
     model = FREMClassifier(
@@ -653,7 +632,6 @@ def test_decoder_binary_classification_clustering(
         clustering_percentile=clustering_percentile,
         screening_percentile=90,
         cv=5,
-        standardize="zscore_sample",
     )
     model.fit(X, y)
     y_pred = model.predict(X)
@@ -720,6 +698,7 @@ def test_cross_validation(estimator, data, cv):
 
 @pytest.mark.slow
 def test_decoder_dummy_classifier(binary_classification_data):
+    """Check dummy classifier predictions follow class proportions."""
     n_samples = N_SAMPLES
     X, y, mask = binary_classification_data
 
@@ -729,9 +708,7 @@ def test_decoder_dummy_classifier(binary_classification_data):
     y = np.zeros(n_samples)
     y[: int(proportion * n_samples)] = 1.0
 
-    model = Decoder(
-        estimator="dummy_classifier", mask=mask, standardize="zscore_sample"
-    )
+    model = Decoder(estimator="dummy_classifier", mask=mask)
     model.fit(X, y)
     y_pred = model.predict(X)
 
@@ -740,14 +717,12 @@ def test_decoder_dummy_classifier(binary_classification_data):
 
 @pytest.mark.slow
 def test_decoder_dummy_classifier_with_callable(binary_classification_data):
+    """Check dummy classifier with a callable scorer."""
     X, y, mask = binary_classification_data
 
     accuracy_scorer = get_scorer("accuracy")
     model = Decoder(
-        estimator="dummy_classifier",
-        mask=mask,
-        scoring=accuracy_scorer,
-        standardize="zscore_sample",
+        estimator="dummy_classifier", mask=mask, scoring=accuracy_scorer
     )
     model.fit(X, y)
     y_pred = model.predict(X)
@@ -757,14 +732,13 @@ def test_decoder_dummy_classifier_with_callable(binary_classification_data):
 
 
 def test_decoder_dummy_classifier_strategy_prior():
+    """Check dummy classifier with 'prior' strategy."""
     X, y, mask = _make_binary_classification_test_data(n_samples=300)
 
     param = {"strategy": "prior"}
     dummy_classifier = DummyClassifier(random_state=0)
     dummy_classifier.set_params(**param)
-    model = Decoder(
-        estimator=dummy_classifier, mask=mask, standardize="zscore_sample"
-    )
+    model = Decoder(estimator=dummy_classifier, mask=mask)
     model.fit(X, y)
     y_pred = model.predict(X)
 
@@ -773,15 +747,14 @@ def test_decoder_dummy_classifier_strategy_prior():
 
 
 def test_decoder_dummy_classifier_strategy_most_frequent():
+    """Check dummy classifier with 'most_frequent' strategy."""
     X, y, mask = _make_binary_classification_test_data(n_samples=300)
 
     param = {"strategy": "most_frequent"}
     dummy_classifier = DummyClassifier(random_state=0)
     dummy_classifier.set_params(**param)
 
-    model = Decoder(
-        estimator=dummy_classifier, mask=mask, standardize="zscore_sample"
-    )
+    model = Decoder(estimator=dummy_classifier, mask=mask)
     model.fit(X, y)
     y_pred = model.predict(X)
 
@@ -795,14 +768,10 @@ def test_decoder_dummy_classifier_strategy_most_frequent():
 
 
 def test_decoder_dummy_classifier_roc_scoring(binary_classification_data):
+    """Check dummy classifier with roc_auc scoring."""
     X, y, mask = binary_classification_data
 
-    model = Decoder(
-        estimator="dummy_classifier",
-        mask=mask,
-        scoring="roc_auc",
-        standardize="zscore_sample",
-    )
+    model = Decoder(estimator="dummy_classifier", mask=mask, scoring="roc_auc")
     model.fit(X, y)
 
     assert np.mean(model.cv_scores_[0]) >= 0.45
@@ -810,15 +779,14 @@ def test_decoder_dummy_classifier_roc_scoring(binary_classification_data):
 
 @pytest.mark.slow
 def test_decoder_error_not_implemented(tiny_binary_classification_data):
+    """Check error for unsupported dummy classifier strategy."""
     X, y, mask = tiny_binary_classification_data
 
     param = {"strategy": "constant"}
     dummy_classifier = DummyClassifier(random_state=0)
     dummy_classifier.set_params(**param)
 
-    model = Decoder(
-        estimator=dummy_classifier, mask=mask, standardize="zscore_sample"
-    )
+    model = Decoder(estimator=dummy_classifier, mask=mask)
 
     with pytest.raises(NotImplementedError):
         model.fit(X, y)
@@ -827,16 +795,12 @@ def test_decoder_error_not_implemented(tiny_binary_classification_data):
 def test_decoder_error_unknown_scoring_metrics(
     tiny_binary_classification_data,
 ):
+    """Check error for unknown scoring metric."""
     X, y, mask = tiny_binary_classification_data
 
     dummy_classifier = DummyClassifier(random_state=0)
 
-    model = Decoder(
-        estimator=dummy_classifier,
-        mask=mask,
-        scoring="foo",
-        standardize="zscore_sample",
-    )
+    model = Decoder(estimator=dummy_classifier, mask=mask, scoring="foo")
 
     with pytest.raises(
         ValueError,
@@ -846,11 +810,10 @@ def test_decoder_error_unknown_scoring_metrics(
 
 
 def test_decoder_dummy_classifier_default_scoring():
+    """Check dummy classifier defaults to accuracy scoring."""
     X, y, _ = _make_binary_classification_test_data()
 
-    model = Decoder(
-        estimator="dummy_classifier", scoring=None, standardize="zscore_sample"
-    )
+    model = Decoder(estimator="dummy_classifier", scoring=None)
 
     assert model.scoring is None
 
@@ -864,13 +827,14 @@ def test_decoder_dummy_classifier_default_scoring():
 @ignore_warnings(category=ConvergenceWarning)
 @pytest.mark.slow
 def test_decoder_classification_string_label():
+    """Check classification with string labels."""
     iris = load_iris()
     X, y = iris.data, iris.target
     X, mask = to_niimgs(X, [2, 2, 2])
     labels = ["red", "blue", "green"]
     y_str = [labels[y[i]] for i in range(len(y))]
 
-    model = Decoder(mask=mask, standardize="zscore_sample")
+    model = Decoder(mask=mask)
     model.fit(X, y_str)
     y_pred = model.predict(X)
 
@@ -883,13 +847,13 @@ def test_decoder_classification_string_label():
 def test_decoder_regression_screening(
     regression_data, screening_percentile, estimator
 ):
+    """Check regression with several screening percentiles."""
     X, y, mask = regression_data
 
     model = DecoderRegressor(
         estimator=estimator,
         mask=mask,
         screening_percentile=screening_percentile,
-        standardize="zscore_sample",
     )
     model.fit(X, y)
     y_pred = model.predict(X)
@@ -903,6 +867,7 @@ def test_decoder_regression_screening(
 def test_decoder_regression_clustering(
     regression_data, clustering_percentile, estimator
 ):
+    """Check FREM regression with clustering."""
     X, y, mask = regression_data
 
     model = FREMRegressor(
@@ -911,7 +876,6 @@ def test_decoder_regression_clustering(
         clustering_percentile=clustering_percentile,
         screening_percentile=90,
         cv=10,
-        standardize="zscore_sample",
     )
     model.fit(X, y)
     y_pred = model.predict(X)
@@ -923,6 +887,7 @@ def test_decoder_regression_clustering(
 
 @pytest.mark.slow
 def test_decoder_dummy_regression(regression_data):
+    """Check regression with dummy regressor."""
     X, y, mask = regression_data
 
     # Regression with dummy estimator
@@ -931,7 +896,6 @@ def test_decoder_dummy_regression(regression_data):
         mask=mask,
         scoring="r2",
         screening_percentile=1,
-        standardize="zscore_sample",
     )
     model.fit(X, y)
     y_pred = model.predict(X)
@@ -948,10 +912,7 @@ def test_decoder_dummy_regression_default_scoring_metric_is_r2(
     X, y, mask = regression_data
 
     model = DecoderRegressor(
-        estimator="dummy_regressor",
-        mask=mask,
-        scoring=None,
-        standardize="zscore_sample",
+        estimator="dummy_regressor", mask=mask, scoring=None
     )
     model.fit(X, y)
     y_pred = model.predict(X)
@@ -968,9 +929,7 @@ def test_decoder_dummy_regression_other_strategy(regression_data):
     param = {"strategy": "median"}
     dummy_regressor.set_params(**param)
 
-    model = DecoderRegressor(
-        estimator=dummy_regressor, mask=mask, standardize="zscore_sample"
-    )
+    model = DecoderRegressor(estimator=dummy_regressor, mask=mask)
     model.fit(X, y)
     y_pred = model.predict(X)
 
@@ -984,9 +943,10 @@ def test_decoder_dummy_regression_other_strategy(regression_data):
 
 @pytest.mark.slow
 def test_decoder_multiclass_classification_masker(multiclass_data):
+    """Check multiclass classification with a masker object as mask."""
     X, y, _ = multiclass_data
 
-    model = Decoder(mask=NiftiMasker(), standardize="zscore_sample")
+    model = Decoder(mask=NiftiMasker())
     model.fit(X, y)
     y_pred = model.predict(X)
 
@@ -997,13 +957,11 @@ def test_decoder_multiclass_classification_masker(multiclass_data):
 def test_decoder_multiclass_classification_masker_dummy_classifier(
     multiclass_data,
 ):
+    """Check multiclass dummy classification with a masker object."""
     X, y, _ = multiclass_data
 
     model = Decoder(
-        estimator="dummy_classifier",
-        mask=NiftiMasker(),
-        scoring="accuracy",
-        standardize="zscore_sample",
+        estimator="dummy_classifier", mask=NiftiMasker(), scoring="accuracy"
     )
     model.fit(X, y)
     y_pred = model.predict(X)
@@ -1019,13 +977,10 @@ def test_decoder_multiclass_classification_masker_dummy_classifier(
 def test_decoder_multiclass_classification_screening(
     multiclass_data, screening_percentile
 ):
+    """Check multiclass classification with screening."""
     X, y, mask = multiclass_data
 
-    model = Decoder(
-        mask=mask,
-        screening_percentile=screening_percentile,
-        standardize="zscore_sample",
-    )
+    model = Decoder(mask=mask, screening_percentile=screening_percentile)
     model.fit(X, y)
     y_pred = model.predict(X)
 
@@ -1038,6 +993,7 @@ def test_decoder_multiclass_classification_screening(
 def test_decoder_multiclass_classification_clustering(
     multiclass_data, clustering_percentile, estimator
 ):
+    """Check FREM multiclass classification with clustering."""
     X, y, mask = multiclass_data
 
     model = FREMClassifier(
@@ -1046,7 +1002,6 @@ def test_decoder_multiclass_classification_clustering(
         clustering_percentile=clustering_percentile,
         screening_percentile=90,
         cv=5,
-        standardize="zscore_sample",
     )
     model.fit(X, y)
     y_pred = model.predict(X)
@@ -1071,7 +1026,7 @@ def test_decoder_multiclass_classification_apply_mask_shape():
     )
     X, _ = to_niimgs(X_init, [dim, dim, dim])
 
-    model = Decoder(mask=NiftiMasker(), standardize="zscore_sample")
+    model = Decoder(mask=NiftiMasker())
 
     X_masked = model._apply_mask(X)
 
@@ -1100,7 +1055,6 @@ def test_decoder_multiclass_classification_apply_mask_attributes(affine_eye):
         high_pass=high_pass,
         low_pass=low_pass,
         smoothing_fwhm=smoothing_fwhm,
-        standardize="zscore_sample",
     )
 
     model._apply_mask(X)
@@ -1119,7 +1073,7 @@ def test_decoder_multiclass_error_incorrect_cv(multiclass_data):
     X, y, _ = multiclass_data
 
     for cv in ["abc", LinearSVC(dual=True, random_state=0)]:
-        model = Decoder(mask=NiftiMasker(), cv=cv, standardize="zscore_sample")
+        model = Decoder(mask=NiftiMasker(), cv=cv)
         with pytest.raises(ValueError, match=r"Expected .* as an integer"):
             model.fit(X, y)
 
@@ -1138,7 +1092,7 @@ def test_decoder_multiclass_warnings_decoder(multiclass_data):
         "Using default object LeaveOneGroupOut()."
     )
     with pytest.warns(UserWarning, match=expected_warning):
-        model = Decoder(mask=NiftiMasker(), standardize="zscore_sample")
+        model = Decoder(mask=NiftiMasker())
         model.fit(X, y, groups=groups)
 
 
@@ -1157,29 +1111,20 @@ def test_decoder_multiclass_warnings_frem(multiclass_data):
             screening_percentile=10,
             mask=NiftiMasker(),
             cv=1,
-            standardize="zscore_sample",
         )
         model.fit(X, y)
 
 
 def test_decoder_tags_classification():
-    """Check value returned by _more_tags."""
+    """Check tags of Decoder."""
     model = Decoder()
-    # TODO (sklearn >= 1.6.0) remove if block
-    if SKLEARN_LT_1_6:
-        assert model.__sklearn_tags__()["require_y"] is True
-    else:
-        assert model.__sklearn_tags__().target_tags.required is True
+    assert model.__sklearn_tags__().target_tags.required is True
 
 
 def test_decoder_tags_regression():
-    """Check value returned by _more_tags."""
+    """Check tags of DecoderRegressor."""
     model = DecoderRegressor()
-    # remove if block when bumping sklearn_version to > 1.5
-    if SKLEARN_LT_1_6:
-        assert model.__sklearn_tags__()["multioutput"] is True
-    else:
-        assert model.__sklearn_tags__().target_tags.multi_output is True
+    assert model.__sklearn_tags__().target_tags.multi_output is True
 
 
 @pytest.mark.slow
@@ -1195,7 +1140,7 @@ def test_decoder_strings_filepaths_input(
     for i, nii_path in enumerate(X_paths):
         save(X.slicer[..., i], nii_path)
 
-    model = Decoder(mask=NiftiMasker(), standardize="zscore_sample")
+    model = Decoder(mask=NiftiMasker())
     model.fit(X_paths, y)
     model.predict(X_paths)
     model.score(X_paths, y)
@@ -1221,7 +1166,7 @@ def _make_surface_reg_data(rng, surf_img_2d, n_samples=50):
 def test_decoder_apply_mask_surface(_make_surface_class_data):
     """Test _apply_mask on surface image."""
     X, _ = _make_surface_class_data
-    model = Decoder(mask=SurfaceMasker(), standardize="zscore_sample")
+    model = Decoder(mask=SurfaceMasker())
     X_masked = model._apply_mask(X)
 
     assert X_masked.shape == X.shape[::-1]
@@ -1235,7 +1180,7 @@ def test_decoder_screening_percentile_surface_default(
     """Test default screening percentile with surface image."""
     X, y = _make_surface_class_data
 
-    model = Decoder(mask=SurfaceMasker(), standardize="zscore_sample")
+    model = Decoder(mask=SurfaceMasker())
     model.fit(X, y)
     assert model.screening_percentile_ == 20
 
@@ -1247,11 +1192,7 @@ def test_decoder_screening_percentile_surface(perc, _make_surface_class_data):
     """Test passing screening percentile with surface image."""
     X, y = _make_surface_class_data
 
-    model = Decoder(
-        mask=SurfaceMasker(),
-        screening_percentile=perc,
-        standardize="zscore_sample",
-    )
+    model = Decoder(mask=SurfaceMasker(), screening_percentile=perc)
     model.fit(X, y)
     if perc is None:
         assert model.screening_percentile_ == 100
@@ -1265,11 +1206,7 @@ def test_decoder_no_feature_left_error(_make_surface_class_data) -> None:
     """Raise error when no feature is left."""
     X, y = _make_surface_class_data
 
-    model = Decoder(
-        mask=SurfaceMasker(),
-        screening_percentile=0,
-        standardize="zscore_sample",
-    )
+    model = Decoder(mask=SurfaceMasker(), screening_percentile=0)
     with pytest.raises(RuntimeError, match="No feature left for training"):
         model.fit(X, y)
 
@@ -1297,7 +1234,6 @@ def test_decoder_adjust_screening_less_than_mask_surface(
         param_grid={"C": [0.01, 0.1]},
         cv=3,
         screening_percentile=screening_percentile,
-        standardize="zscore_sample",
     )
     decoder.fit(img, y)
     adjusted = decoder.screening_percentile_
@@ -1329,7 +1265,6 @@ def test_decoder_adjust_screening_greater_than_mask_surface(
         param_grid={"C": [0.01, 0.1]},
         cv=3,
         screening_percentile=screening_percentile,
-        standardize="zscore_sample",
     )
     decoder.fit(img, y)
     adjusted = decoder.screening_percentile_
@@ -1340,7 +1275,7 @@ def test_decoder_adjust_screening_greater_than_mask_surface(
 def test_decoder_predict_score_surface(_make_surface_class_data):
     """Test classification predict and scoring for surface image."""
     X, y = _make_surface_class_data
-    model = Decoder(mask=SurfaceMasker(), standardize="zscore_sample")
+    model = Decoder(mask=SurfaceMasker())
     model.fit(X, y)
     y_pred = model.predict(X)
 
@@ -1355,7 +1290,7 @@ def test_decoder_predict_score_surface(_make_surface_class_data):
 def test_decoder_regressor_predict_score_surface(_make_surface_reg_data):
     """Test regression predict and scoring for surface image."""
     X, y = _make_surface_reg_data
-    model = DecoderRegressor(mask=SurfaceMasker(), standardize="zscore_sample")
+    model = DecoderRegressor(mask=SurfaceMasker())
     model.fit(X, y)
     y_pred = model.predict(X)
 
@@ -1375,11 +1310,7 @@ def test_frem_decoder_fit_surface(
 ):
     """Test fit for using FREM decoding with surface image."""
     X, y = _make_surface_class_data
-    model = frem(
-        mask=surf_mask_1d,
-        clustering_percentile=90,
-        standardize="zscore_sample",
-    )
+    model = frem(mask=surf_mask_1d, clustering_percentile=90)
     model.fit(X, y)
 
 
@@ -1412,7 +1343,6 @@ def test_decoder_vs_sklearn(classifier_penalty):
     nilearn_decoder = Decoder(
         estimator=classifier_penalty,
         mask=mask,
-        standardize="zscore_sample",
         cv=cv,
         scoring=scorer,
         screening_percentile=100,  # disable screening
@@ -1471,14 +1401,22 @@ def _set_best_hyperparameters(
         sklearn_classifier = clone(sklearn_classifier).set_params(
             C=nilearn_decoder.cv_params_[klass]["C"][count]
         )
-    elif classifier_penalty in ["logistic_l1", "logistic_l2"]:
+    # TODO (sklearn >= 1.10)
+    # merge all conditions that apply to "logistic_l1", "logistic_l2",
+    # or "ridge_classifier"
+    elif not SKLEARN_GT_1_9 and classifier_penalty in [
+        "logistic_l1",
+        "logistic_l2",
+    ]:
         # this sets the list of Cs as coded within nilearn and
         # LogisticRegressionCV will select the best one using
         # cross-validation
         sklearn_classifier = clone(sklearn_classifier).set_params(
             Cs=nilearn_decoder.cv_params_[klass]["Cs"][count],
         )
-    elif classifier_penalty == "ridge_classifier":
+    elif classifier_penalty == "ridge_classifier" or (
+        SKLEARN_GT_1_9 and classifier_penalty in ["logistic_l1", "logistic_l2"]
+    ):
         # same as logistic regression
         sklearn_classifier = clone(sklearn_classifier).set_params(
             alphas=nilearn_decoder.cv_params_[klass]["alphas"][count]
@@ -1512,7 +1450,6 @@ def test_regressor_vs_sklearn(regressor):
     nilearn_regressor = DecoderRegressor(
         estimator=regressor,
         mask=mask,
-        standardize="zscore_sample",
         cv=cv,
         scoring=scorer,
         screening_percentile=100,  # disable screening

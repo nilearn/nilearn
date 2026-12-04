@@ -5,7 +5,10 @@ import os
 import re
 import shutil
 import tarfile
+import threading
+import time
 import urllib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import MagicMock
 from zipfile import ZipFile
@@ -19,57 +22,59 @@ from nilearn.datasets.tests.conftest import Response
 
 datadir = _utils.PACKAGE_DIRECTORY / "data"
 
-DATASET_NAMES = {
-    "ABIDE_pcp",
-    "adhd",
-    "brainomics_localizer",
-    "development_fmri",
-    "dosenbach_2010",
-    "fiac",
-    "fsaverage3",
-    "fsaverage4",
-    "fsaverage5",
-    "fsaverage6",
-    "fsaverage",
-    "haxby2001",
-    "icbm152_2009",
-    "language_localizer_demo",
-    "localizer_first_level",
-    "Megatrawls",
-    "mixed_gambles",
-    "miyawaki2008",
-    "neurovault",
-    "nki_enhanced_surface",
-    "oasis1",
-    "power_2011",
-    "spm_auditory",
-    "spm_multimodal",
-}
+
+@pytest.mark.parametrize(
+    ("n_subjects", "expected"),
+    [
+        (None, (0, 1, 2, 3, 4, 5)),
+        (2, (0, 1)),
+        ([1, 3], (0, 2)),
+        ((1, 3), (0, 2)),
+    ],
+)
+def test_validate_subjects(n_subjects, expected):
+    """Check valid subject selections."""
+    assert _utils._validate_subjects(n_subjects, 6) == expected
 
 
-@pytest.mark.parametrize("name", DATASET_NAMES)
-def test_get_dataset_descr(name):
-    """Test function ``get_dataset_descr()``.
+def test_validate_subjects_above_maximum_uses_max():
+    """Use the maximum when a subject count exceeds it."""
+    with pytest.warns(UserWarning, match="Only 6 subjects are available"):
+        result = _utils._validate_subjects(
+            7,
+            max_subjects=6,
+            warning_message="Only 6 subjects are available.",
+        )
 
-    Not needed for atlas datasets as this is checked in
-    nilearn/datasets/tests/test_atlas.py
-    """
-    descr = _utils.get_dataset_descr(name)
-
-    assert isinstance(descr, str)
-    assert len(descr) > 0
+    assert result == (0, 1, 2, 3, 4, 5)
 
 
-def test_get_dataset_descr_warning():
-    """Tests that function ``get_dataset_descr()`` gives a warning \
-       when no description is available.
-    """
-    with pytest.warns(
-        UserWarning, match="Could not find dataset description."
-    ):
-        descr = _utils.get_dataset_descr("")
+@pytest.mark.parametrize("n_subjects", [[], (), [0], [7]])
+def test_validate_subjects_invalid_selection(n_subjects):
+    """Reject empty and out-of-range subject selections."""
+    with pytest.raises(ValueError):
+        _utils._validate_subjects(n_subjects, max_subjects=6)
 
-    assert descr == ""
+
+@pytest.mark.parametrize("n_subjects", [True, 1.0, "1", {1}])
+def test_validate_subjects_invalid_type(n_subjects):
+    """Reject unsupported subject selection types."""
+    with pytest.raises(TypeError, match="'n_subjects' must be of type"):
+        _utils._validate_subjects(n_subjects, max_subjects=6)
+
+
+@pytest.mark.parametrize("n_subjects", [["1"], [True]])
+def test_validate_subjects_invalid_subject_id_type(n_subjects):
+    """Reject non-integer subject IDs."""
+    with pytest.raises(TypeError, match="'subject id' must be of type"):
+        _utils._validate_subjects(n_subjects, max_subjects=6)
+
+
+@pytest.mark.parametrize("n_subjects", [0, -1])
+def test_validate_subjects_invalid_count(n_subjects):
+    """Reject non-positive subject counts."""
+    with pytest.raises(ValueError, match="must be greater than zero"):
+        _utils._validate_subjects(n_subjects, max_subjects=6)
 
 
 def test_get_dataset_dir(tmp_path):
@@ -185,7 +190,7 @@ def test_get_dataset_dir_symlink(tmp_path):
 
 
 def test_md5_sum_file(tmp_path):
-    """Tests nilearn.dataset._utils._md5_sum_file."""
+    """Test nilearn.dataset._utils._md5_sum_file."""
     # Create dummy temporary file
     f = tmp_path / "test"
     f.write_bytes(b"abcfeg")
@@ -194,7 +199,7 @@ def test_md5_sum_file(tmp_path):
 
 
 def test_read_md5_sum_file(tmp_path):
-    """Tests nilearn.dataset._utils.read_md5_sum_file."""
+    """Test nilearn.dataset._utils.read_md5_sum_file."""
     # Create dummy temporary file
     f = tmp_path / "test"
     f.write_bytes(
@@ -212,6 +217,7 @@ def test_read_md5_sum_file(tmp_path):
 
 @pytest.fixture
 def dir1(tmp_path) -> Path:
+    """Return a temporary 'dir1' directory."""
     dir1 = tmp_path / "dir1"
     dir1.mkdir()
     return dir1
@@ -219,13 +225,14 @@ def dir1(tmp_path) -> Path:
 
 @pytest.fixture
 def dir2(tmp_path) -> Path:
+    """Return a temporary 'dir2' directory."""
     dir2 = tmp_path / "dir2"
     dir2.mkdir()
     return dir2
 
 
 def test_tree(dir1, dir2, tmp_path):
-    """Tests nilearn.dataset._utils.tree."""
+    """Test nilearn.dataset._utils.tree."""
     dir11 = dir1 / "dir11"
     dir12 = dir1 / "dir12"
 
@@ -258,7 +265,7 @@ def test_tree(dir1, dir2, tmp_path):
 
 
 def test_tree_dictionary(dir1, dir2, tmp_path):
-    """Tests nilearn.dataset._utils.tree with dictionary return value."""
+    """Test nilearn.dataset._utils.tree with dictionary return value."""
     dir11 = dir1 / "dir11"
     dir12 = dir1 / "dir12"
 
@@ -288,7 +295,7 @@ def test_tree_dictionary(dir1, dir2, tmp_path):
 
 
 def test_movetree(dir1, dir2):
-    """Tests nilearn.dataset._utils.movetree."""
+    """Test nilearn.dataset._utils.movetree."""
     dir111 = dir1 / "dir11"
     dir112 = dir1 / "dir12"
     dir212 = dir2 / "dir12"
@@ -384,7 +391,7 @@ def test_filter_columns():
     "ext, mode", [("tar", "w"), ("tar.gz", "w:gz"), ("tgz", "w:gz")]
 )
 def test_uncompress_tar(tmp_path, ext, mode):
-    """Tests nilearn.dataset._utils.uncompress_file for tar files.
+    """Test nilearn.dataset._utils.uncompress_file for tar files.
 
     For each kind of compression, we create:
     - a compressed object (ztemp)
@@ -405,7 +412,7 @@ def test_uncompress_tar(tmp_path, ext, mode):
 
 
 def test_uncompress_zip(tmp_path):
-    """Tests nilearn.dataset._utils.uncompress_file for zip files.
+    """Test nilearn.dataset._utils.uncompress_file for zip files.
 
     For each kind of compression, we create:
     - a compressed object (ztemp)
@@ -425,7 +432,7 @@ def test_uncompress_zip(tmp_path):
 
 @pytest.mark.parametrize("ext", [".gz", ""])
 def test_uncompress_gzip(tmp_path, ext):
-    """Tests nilearn.dataset._utils.uncompress_file for gzip files.
+    """Test nilearn.dataset._utils.uncompress_file for gzip files.
 
     For each kind of compression, we create:
     - a compressed object (ztemp)
@@ -442,6 +449,18 @@ def test_uncompress_gzip(tmp_path, ext):
     _utils.uncompress_file(ztemp, verbose=0)
 
     assert (tmp_path / ftemp).exists()
+
+
+@pytest.mark.parametrize(
+    "target, expected",
+    [("data/file.txt", True), ("data-other/file.txt", False)],
+)
+def test_is_within_directory_path_components(tmp_path, target, expected):
+    """Check containment by directory components, not character prefixes."""
+    assert (
+        _utils._is_within_directory(tmp_path / "data", tmp_path / target)
+        is expected
+    )
 
 
 def test_safe_extract(tmp_path):
@@ -600,10 +619,10 @@ def test_fetch_files_overwrite(
 
     assert request_mocker.url_count == 1
     assert fil.exists()
-    assert not fil.read_text()
+    assert not fil.read_text(encoding="utf-8")
 
     # Modify content
-    fil.write_text("some content")
+    fil.write_text("some content", encoding="utf-8")
 
     # Don't overwrite existing file.
     fil = Path(
@@ -645,3 +664,214 @@ def test_naive_ftp_adapter():
         resp = sender.send(
             requests.Request("GET", "ftp://example.com").prepare()
         )
+
+
+@pytest.mark.parametrize("headers", [{}, {"Content-Length": "13"}])
+def test_chunk_read_rich(tmp_path, headers, monkeypatch):
+    """Check download with a rich progress bar with known or unknown size."""
+    pytest.importorskip("rich")
+    monkeypatch.setattr(_utils, "_use_rich_progress", lambda: True)
+
+    resp = Response(b"dummy content", "http://foo")
+    resp.headers = headers
+
+    with (tmp_path / "foo.txt").open("wb") as f:
+        _utils._chunk_read_(resp, f, report_hook=True)
+
+    assert (tmp_path / "foo.txt").read_bytes() == b"dummy content"
+
+
+def test_chunk_read_progress_stopped_if_start_fails(tmp_path, monkeypatch):
+    """Check the progress bar is stopped even if it fails to start.
+
+    Older versions of rich register the live display
+    before failing to render it.
+    If the progress bar is not stopped,
+    it remains the active live display of the rich console
+    and all subsequent downloads fail with a rich.errors.LiveError.
+    """
+    progress = pytest.importorskip("rich.progress")
+    monkeypatch.setattr(_utils, "_use_rich_progress", lambda: True)
+    original_start = progress.Progress.start
+    original_stop = progress.Progress.stop
+    stop_calls = []
+
+    def failing_start(self):
+        original_start(self)
+        raise TypeError("failed to render")
+
+    def recording_stop(self):
+        stop_calls.append(self)
+        original_stop(self)
+
+    monkeypatch.setattr(progress.Progress, "start", failing_start)
+    monkeypatch.setattr(progress.Progress, "stop", recording_stop)
+
+    resp = Response(b"dummy content", "http://foo")
+    resp.headers = {"Content-Length": "13"}
+    with (
+        (tmp_path / "foo.txt").open("wb") as f,
+        pytest.raises(TypeError, match="failed to render"),
+    ):
+        _utils._chunk_read_(resp, f, report_hook=True)
+
+    assert len(stop_calls) == 1
+
+
+def test_chunk_read_no_rich_when_not_a_terminal(tmp_path, monkeypatch):
+    """Check that no rich progress bar is used when not in a terminal.
+
+    Otherwise terminal control sequences (like hide / show cursor)
+    end up as stray characters in non-interactive logs (e.g. in CI)
+    and every refresh of the bar becomes a new line.
+    """
+    progress = pytest.importorskip("rich.progress")
+
+    def fail_start(_):
+        raise AssertionError("rich progress bar should not be used")
+
+    monkeypatch.setattr(progress.Progress, "start", fail_start)
+    monkeypatch.setattr(_utils.sys.stdout, "isatty", lambda: False)
+    monkeypatch.setattr(_utils, "is_notebook", lambda: False)
+
+    assert not _utils._use_rich_progress()
+
+    resp = Response(b"dummy content", "http://foo")
+    resp.headers = {"Content-Length": "13"}
+    with (tmp_path / "foo.txt").open("wb") as f:
+        _utils._chunk_read_(resp, f, report_hook=True)
+
+    assert (tmp_path / "foo.txt").read_bytes() == b"dummy content"
+
+
+def test_use_rich_progress_in_terminal(monkeypatch):
+    """Check that rich progress bar is used in an interactive terminal."""
+    pytest.importorskip("rich")
+    monkeypatch.setattr(_utils.sys.stdout, "isatty", lambda: True)
+
+    assert _utils._use_rich_progress()
+
+
+def test_use_rich_progress_in_notebook(monkeypatch):
+    """Check that rich progress bar is used in notebooks.
+
+    In Jupyter or marimo notebooks stdout is not a terminal.
+    """
+    pytest.importorskip("rich")
+    monkeypatch.setattr(_utils.sys.stdout, "isatty", lambda: False)
+    monkeypatch.setattr(_utils, "is_notebook", lambda: True)
+
+    assert _utils._use_rich_progress()
+
+
+def test_use_rich_progress_without_rich(monkeypatch):
+    """Check that no rich progress bar is used if rich is not installed."""
+    monkeypatch.setattr(_utils, "_has_rich", lambda: False)
+    monkeypatch.setattr(_utils.sys.stdout, "isatty", lambda: True)
+
+    assert not _utils._use_rich_progress()
+
+
+def test_new_session_retry_config():
+    """Check HTTP(S) requests of download sessions are retried."""
+    with _utils._new_session() as session:
+        for url in ["http://example.com", "https://example.com"]:
+            retries = session.get_adapter(url).max_retries
+            assert retries.total == _utils._DOWNLOAD_RETRIES
+            assert retries.backoff_factor == _utils._DOWNLOAD_BACKOFF_FACTOR
+            assert set(retries.status_forcelist) == set(
+                _utils._RETRY_STATUS_CODES
+            )
+            assert retries.respect_retry_after_header
+        assert isinstance(
+            session.get_adapter("ftp://example.com"), _utils._NaiveFTPAdapter
+        )
+
+
+def _serve(statuses, n_slow=0, delay=0):
+    """Start a local HTTP server returning the given status codes in order.
+
+    The last status code is returned for any extra request.
+
+    The first ``n_slow`` requests wait ``delay`` seconds before responding.
+    """
+    calls = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            status = statuses[min(len(calls), len(statuses) - 1)]
+            calls.append(status)
+            if len(calls) <= n_slow:
+                time.sleep(delay)
+            body = b"dummy content"
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, calls
+
+
+@pytest.mark.parametrize(
+    "statuses, expected_status, expected_calls",
+    [
+        # transient errors are retried until success
+        ([500, 503, 200], 200, 3),
+        ([429, 200], 200, 2),
+        # client errors are not retried
+        ([404, 200], 404, 1),
+        # give up after all retries:
+        # the last response is returned
+        # and can be handled with raise_for_status
+        ([500], 500, _utils._DOWNLOAD_RETRIES + 1),
+    ],
+)
+def test_new_session_retries(
+    monkeypatch, statuses, expected_status, expected_calls
+):
+    """Check transient server errors are retried by download sessions.
+
+    Session.send is mocked for all tests,
+    so the transport adapter of the session is used directly.
+    """
+    # no need to wait between retries during tests
+    monkeypatch.setattr(_utils, "_DOWNLOAD_BACKOFF_FACTOR", 0)
+
+    server, calls = _serve(statuses)
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/file"
+        with _utils._new_session() as session:
+            prepped = session.prepare_request(requests.Request("GET", url))
+            resp = session.get_adapter(url).send(prepped, timeout=5)
+            assert resp.status_code == expected_status
+            resp.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    assert len(calls) == expected_calls
+
+
+def test_new_session_retries_read_timeout(monkeypatch):
+    """Check requests are retried when the server is too slow to respond."""
+    monkeypatch.setattr(_utils, "_DOWNLOAD_BACKOFF_FACTOR", 0)
+
+    server, calls = _serve([200], n_slow=1, delay=0.5)
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/file"
+        with _utils._new_session() as session:
+            prepped = session.prepare_request(requests.Request("GET", url))
+            resp = session.get_adapter(url).send(prepped, timeout=(5, 0.2))
+            assert resp.status_code == 200
+            resp.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    assert len(calls) == 2

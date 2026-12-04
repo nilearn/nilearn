@@ -22,6 +22,7 @@ from nilearn.masking import (
     compute_background_mask,
     compute_brain_mask,
     compute_epi_mask,
+    compute_multi_background_mask,
     compute_multi_brain_mask,
     compute_multi_epi_mask,
     extrapolate_out_mask,
@@ -51,7 +52,7 @@ def _simu_img():
     return img, mask, conf
 
 
-def _cov_conf(tseries, conf):
+def _cov_conf(tseries, conf) -> np.ndarray:
     conf_n = StandardScaler().fit_transform(conf)
     _ = StandardScaler().fit_transform(tseries)
     cov_mat = np.dot(tseries.T, conf_n)
@@ -89,7 +90,6 @@ def test_load_mask_img_surface(surf_mask_1d):
         assert hemi.dtype == "bool"
 
 
-@pytest.mark.slow
 def test_high_variance_confounds():
     """Test high_variance_confounds."""
     img, mask, conf = _simu_img()
@@ -151,7 +151,7 @@ def _confounds_regression(
 def test_confounds_standardization(
     standardize_signal, standardize_confounds, expected
 ):
-    """Tests for confounds standardization.
+    """Test for confounds standardization.
 
     Explicit standardization of confounds
 
@@ -179,7 +179,7 @@ def test_confounds_standardization(
     ],
 )
 def test_confounds_not_standardized(standardize_signal):
-    """Tests for confounds standardization.
+    """Test for confounds standardization.
 
     Confounds are not standardized
     In this case, the regression should fail...
@@ -209,6 +209,25 @@ def test_compute_mask_error(fn):
     """Check that an empty list of images creates a meaningful error."""
     with pytest.raises(TypeError, match="Cannot concatenate empty objects"):
         fn([])
+
+
+@pytest.mark.parametrize(
+    "fn",
+    [
+        compute_multi_background_mask,
+        compute_multi_brain_mask,
+        compute_multi_epi_mask,
+    ],
+)
+@pytest.mark.parametrize("imgs", [[], ()])
+def test_compute_multi_mask_empty_input(fn, imgs):
+    """Empty inputs should appear in the intended validation error."""
+    message = (
+        f"An empty object - {imgs!r} - was passed instead of an "
+        "image or a list of images"
+    )
+    with pytest.raises(TypeError, match=re.escape(message)):
+        fn(imgs)
 
 
 def test_compute_epi_mask(affine_eye):
@@ -298,7 +317,7 @@ def test_compute_background_mask_errors_warnings(affine_eye):
 
 def test_compute_brain_mask():
     """Test compute_brain_mask."""
-    img, _ = data_gen.generate_mni_space_img(res=8, random_state=0)
+    img, _ = data_gen.generate_mni_space_img(res=8, rand_gen=0)
 
     brain_mask = compute_brain_mask(img, threshold=0.2, verbose=1)
     gm_mask = compute_brain_mask(img, threshold=0.2, mask_type="gm")
@@ -326,7 +345,7 @@ def test_compute_brain_mask():
         compute_brain_mask(img, threshold=1)
 
     # Check that masks obtained from same FOV are the same
-    img1, _ = data_gen.generate_mni_space_img(res=8, random_state=1)
+    img1, _ = data_gen.generate_mni_space_img(res=8, rand_gen=1)
     mask_img1 = compute_brain_mask(img1, verbose=1, threshold=0.2)
 
     assert (brain_data == get_data(mask_img1)).all()
@@ -641,7 +660,7 @@ def test_unmask_error_shape(rng, affine_eye, shape_4d_default):
 
 
 @pytest.fixture
-def img_2d_mask_bottom_right(affine_eye):
+def img_2d_mask_bottom_right(affine_eye) -> Nifti1Image:
     """Return 3D nifti binary mask image with bottom right filled.
 
     +---+---+---+---+
@@ -653,7 +672,6 @@ def img_2d_mask_bottom_right(affine_eye):
     +---+---+---+---+
     |   |   | X | X |
     +---+---+---+---+
-
     """
     mask_a = np.zeros((4, 4, 1), dtype=bool)
     mask_a[2:4, 2:4] = 1
@@ -661,7 +679,7 @@ def img_2d_mask_bottom_right(affine_eye):
 
 
 @pytest.fixture
-def img_2d_mask_center(affine_eye):
+def img_2d_mask_center(affine_eye) -> Nifti1Image:
     """Return 3D nifti binary mask image with center filled.
 
     +---+---+---+---+
@@ -673,7 +691,6 @@ def img_2d_mask_center(affine_eye):
     +---+---+---+---+
     |   |   |   |   |
     +---+---+---+---+
-
     """
     mask_b = np.zeros((4, 4, 1), dtype=bool)
     mask_b[1:3, 1:3] = 1
@@ -723,7 +740,6 @@ def test_intersect_masks_f8(img_2d_mask_bottom_right, img_2d_mask_center):
     assert_array_equal(mask_ab, get_data(mask_ab_change_type))
 
 
-@pytest.mark.slow
 def test_intersect_masks(
     affine_eye, img_2d_mask_bottom_right, img_2d_mask_center
 ):
@@ -835,9 +851,7 @@ def test_compute_multi_epi_mask(affine_eye):
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", MaskWarning)
-        with pytest.raises(
-            ValueError, match="cannot convert float NaN to integer"
-        ):
+        with pytest.raises(ValueError, match="do not have the same shape"):
             compute_multi_epi_mask([mask_a_img, mask_b_img])
 
     mask_ab = np.zeros((4, 4, 1), dtype=bool)
@@ -854,7 +868,6 @@ def test_compute_multi_epi_mask(affine_eye):
     assert_array_equal(mask_ab, get_data(mask_ab_))
 
 
-@pytest.mark.slow
 def test_compute_multi_brain_mask_error():
     """Check error raised if images with different shapes given as input."""
     imgs = [
@@ -868,16 +881,15 @@ def test_compute_multi_brain_mask_error():
         compute_multi_brain_mask(imgs)
 
 
-@pytest.mark.slow
 def test_compute_multi_brain_mask():
     """Check results are the same if affine is the same."""
     imgs1 = [
-        data_gen.generate_mni_space_img(res=9, random_state=0)[0],
-        data_gen.generate_mni_space_img(res=9, random_state=1)[0],
+        data_gen.generate_mni_space_img(res=9, rand_gen=0)[0],
+        data_gen.generate_mni_space_img(res=9, rand_gen=1)[0],
     ]
     imgs2 = [
-        data_gen.generate_mni_space_img(res=9, random_state=2)[0],
-        data_gen.generate_mni_space_img(res=9, random_state=3)[0],
+        data_gen.generate_mni_space_img(res=9, rand_gen=2)[0],
+        data_gen.generate_mni_space_img(res=9, rand_gen=3)[0],
     ]
     mask1 = compute_multi_brain_mask(imgs1, threshold=0.2, verbose=1)
     mask2 = compute_multi_brain_mask(imgs2, threshold=0.2)

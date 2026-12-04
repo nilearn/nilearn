@@ -1,6 +1,6 @@
 """
-Analysis of an fMRI dataset with a Finite Impule Response (FIR) model
-=====================================================================
+Analysis of an fMRI dataset with a Finite Impulse Response (FIR) model
+======================================================================
 
 :term:`FIR` models are used to estimate
 the hemodyamic response non-parametrically.
@@ -11,10 +11,10 @@ Here, we demonstrate the use of a :term:`FIR` model with 3 lags,
 computing 4 contrasts
 from a single subject dataset from the "Neurospin Localizer".
 
-.. seealso::
+.. admonition:: dataset
 
-    For more information about the dataset
-    see its :ref:`description <localizer_first_level_dataset>`.
+    This example uses the :ref:`localizer first level dataset
+    <localizer_first_level>`.
 """
 
 # %%

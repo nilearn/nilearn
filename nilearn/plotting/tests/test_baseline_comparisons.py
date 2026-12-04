@@ -51,23 +51,28 @@ from nilearn.plotting.displays import OrthoSlicer
 from nilearn.plotting.image.utils import MNI152TEMPLATE
 from nilearn.surface import load_surf_data
 
-PLOTTING_FUNCS_3D = {
+# tests return figures for pytest-mpl,
+# which pytest warns about when run without --mpl
+pytestmark = pytest.mark.filterwarnings(
+    "ignore::pytest.PytestReturnNotNoneWarning"
+)
+
+PLOTTING_FUNCS_3D = (
     plot_img,
     plot_anat,
     plot_stat_map,
     plot_roi,
     plot_epi,
     plot_glass_brain,
-}
+)
 
-SURFACE_FUNCS = {
+SURFACE_FUNCS = (
     plot_surf,
     plot_surf_stat_map,
     plot_surf_roi,
-}
+)
 
 
-@pytest.mark.slow
 @pytest.mark.mpl_image_compare
 @pytest.mark.parametrize("plot_func", PLOTTING_FUNCS_3D)
 def test_plot_functions_black_bg(plot_func, img_3d_mni):
@@ -78,7 +83,6 @@ def test_plot_functions_black_bg(plot_func, img_3d_mni):
     return plot_func(img_3d_mni, black_bg=True)
 
 
-@pytest.mark.slow
 @pytest.mark.mpl_image_compare
 @pytest.mark.parametrize("plot_func", PLOTTING_FUNCS_3D)
 def test_plot_functions_title(plot_func, img_3d_mni):
@@ -89,7 +93,6 @@ def test_plot_functions_title(plot_func, img_3d_mni):
     return plot_func(img_3d_mni, title="foo")
 
 
-@pytest.mark.slow
 @pytest.mark.mpl_image_compare
 @pytest.mark.parametrize("plot_func", PLOTTING_FUNCS_3D)
 def test_plot_functions_annotate(plot_func, img_3d_mni):
@@ -100,7 +103,6 @@ def test_plot_functions_annotate(plot_func, img_3d_mni):
     return plot_func(img_3d_mni, annotate=False)
 
 
-@pytest.mark.slow
 @pytest.mark.mpl_image_compare
 @pytest.mark.parametrize(
     "display_mode", ["x", "y", "z", "yx", "xz", "yz", "ortho"]
@@ -150,7 +152,6 @@ def test_plot_roi_contour_colors(affine_mni):
     return fig
 
 
-@pytest.mark.slow
 @pytest.mark.mpl_image_compare
 @pytest.mark.parametrize("plot_func", PLOTTING_FUNCS_3D)
 def test_plot_functions_no_colorbar(plot_func, img_3d_mni):
@@ -165,7 +166,6 @@ def test_plot_functions_no_colorbar(plot_func, img_3d_mni):
 
 
 @pytest.mark.mpl_image_compare
-@pytest.mark.slow
 @pytest.mark.parametrize("plot_func", PLOTTING_FUNCS_3D)
 def test_plot_functions_colorbar_ticks(plot_func, img_3d_mni):
     """Test parameter for colorbar."""
@@ -175,7 +175,9 @@ def test_plot_functions_colorbar_ticks(plot_func, img_3d_mni):
     )
 
 
-@pytest.mark.slow
+@pytest.mark.filterwarnings(
+    "ignore:vmin is negative but plot_abs is True:UserWarning"
+)
 @pytest.mark.mpl_image_compare(tolerance=5)
 @pytest.mark.parametrize("plot_func", PLOTTING_FUNCS_3D)
 @pytest.mark.parametrize("vmin", [-1, 1])
@@ -184,7 +186,6 @@ def test_plot_functions_vmin(plot_func, vmin):
     return plot_func(load_sample_motor_activation_image(), vmin=vmin)
 
 
-@pytest.mark.slow
 @pytest.mark.mpl_image_compare(tolerance=5)
 @pytest.mark.parametrize("plot_func", PLOTTING_FUNCS_3D)
 @pytest.mark.parametrize("vmax", [2, 3])
@@ -193,7 +194,6 @@ def test_plot_functions_vmax(plot_func, vmax):
     return plot_func(load_sample_motor_activation_image(), vmax=vmax)
 
 
-@pytest.mark.slow
 @pytest.mark.mpl_image_compare(tolerance=5)
 @pytest.mark.parametrize("plotting_func", PLOTTING_FUNCS_3D)
 def test_plotting_functions_radiological_view(plotting_func):
@@ -225,8 +225,12 @@ def test_add_contours(levels, colors):
     return display
 
 
+@pytest.mark.filterwarnings(
+    "ignore:.*detected in parameters:UserWarning",
+    # single level case: matplotlib normalizes with vmin == vmax
+    "ignore:invalid value encountered in divide:RuntimeWarning",
+)
 @pytest.mark.mpl_image_compare
-@pytest.mark.slow
 @pytest.mark.parametrize(
     "kwargs",
     [
@@ -250,7 +254,7 @@ def test_add_contours(levels, colors):
     ],
 )
 def test_add_contours_filled(mni152_template_res_2, kwargs):
-    """Tests for add_contours with filled = true."""
+    """Test for add_contours with filled = true."""
     display = OrthoSlicer(cut_coords=(0, 0, 0))
     display.add_contours(mni152_template_res_2, filled=True, **kwargs)
     return display
@@ -262,17 +266,16 @@ def test_plot_carpet_default_params(img_4d_mni, img_3d_ones_mni):
     return plot_carpet(img_4d_mni, mask_img=img_3d_ones_mni)
 
 
-@pytest.mark.slow
 @pytest.mark.mpl_image_compare
 def test_plot_prob_atlas_default_params(img_3d_mni, img_4d_mni):
     """Smoke-test for plot_prob_atlas with default arguments."""
-    return plot_prob_atlas(img_4d_mni, bg_img=img_3d_mni)
+    return plot_prob_atlas(img_4d_mni, bg_img=img_3d_mni, black_bg=False)
 
 
 @pytest.mark.mpl_image_compare
 @pytest.mark.parametrize("anat_img", [False, MNI152TEMPLATE])
 def test_plot_anat_mni(anat_img):
-    """Tests for plot_anat with MNI template."""
+    """Test for plot_anat with MNI template."""
     return plot_anat(anat_img=anat_img)
 
 
@@ -400,7 +403,9 @@ def test_plot_surf_surface(plot_func, view, hemi):
     not (is_plotly_installed() and is_kaleido_installed()),
     reason="This test requires plotly and kaleido to be installed",
 )
-@pytest.mark.mpl_image_compare(tolerance=5)
+@pytest.mark.mpl_image_compare(
+    tolerance=5, savefig_kwargs={}, deterministic=False
+)
 @pytest.mark.parametrize("plot_func", SURFACE_FUNCS)
 @pytest.mark.parametrize(
     "view",
@@ -460,7 +465,9 @@ def test_plot_surf_surface_colorbar(plot_func, colorbar, cbar_tick_format):
     not (is_plotly_installed() and is_kaleido_installed()),
     reason="This test requires plotly and kaleido to be installed",
 )
-@pytest.mark.mpl_image_compare(tolerance=5)
+@pytest.mark.mpl_image_compare(
+    tolerance=5, savefig_kwargs={}, deterministic=False
+)
 @pytest.mark.parametrize("plot_func", SURFACE_FUNCS)
 @pytest.mark.parametrize("colorbar", [True, False])
 @pytest.mark.parametrize("cbar_tick_format", ["auto", "%f"])
@@ -485,11 +492,30 @@ def test_plot_surf_surface_colorbar_plotly(
 
 
 @pytest.mark.mpl_image_compare(tolerance=5)
+@mpl.rc_context({"axes.autolimit_mode": "data"})
+def test_plot_surf_colorbar_no_overlapping_ticks():
+    """Check colorbar tick labels do not overlap when 0 is close to vmin.
+
+    Regression test for https://github.com/nilearn/nilearn/issues/6595
+    """
+    surf_img = load_fsaverage_data(
+        mesh="fsaverage5",
+        mesh_type="inflated",
+        data_type="thickness",
+    )
+    return plot_surf(surf_map=surf_img, title="fsaverage thickness")
+
+
+@pytest.mark.mpl_image_compare(tolerance=5)
 @pytest.mark.parametrize("bg_on_data", [True, False])
 @pytest.mark.parametrize("symmetric_cmap", [True, False])
 @pytest.mark.parametrize("colorbar", [True, False])
+@pytest.mark.filterwarnings(
+    "ignore:'symmetric_cmap' is not implemented:UserWarning"
+)
 @pytest.mark.parametrize("title", [None, "Foo"])
 def test_plot_img_on_surf(bg_on_data, symmetric_cmap, colorbar, title):
+    """Test plot_img_on_surf with various display options."""
     stat_img = load_sample_motor_activation_image()
     fig, _ = plot_img_on_surf(
         stat_map=stat_img,
@@ -510,7 +536,6 @@ def test_plot_img_on_surf(bg_on_data, symmetric_cmap, colorbar, title):
     return fig
 
 
-@pytest.mark.slow
 @pytest.mark.mpl_image_compare(tolerance=5)
 @pytest.mark.parametrize(
     "resolution", ["fsaverage3", "fsaverage4", "fsaverage5"]
@@ -582,7 +607,6 @@ def test_surface_fs_data(hemi, resolution):
     return fig
 
 
-@pytest.mark.slow
 @pytest.mark.mpl_image_compare(tolerance=5)
 @pytest.mark.parametrize("hemi", ["left", "right"])
 def test_surface_fs_vertices_order(hemi):
@@ -664,7 +688,8 @@ def test_plot_event_x_lim(rng):
 
 
 @pytest.fixture
-def matrix_to_plot(rng):
+def matrix_to_plot(rng) -> np.ndarray:
+    """Return a random 50x50 matrix to plot."""
     return rng.random((50, 50)) * 10 - 5
 
 
@@ -782,7 +807,6 @@ def test_plot_with_transparency(fn):
     )
 
 
-@pytest.mark.slow
 @pytest.mark.mpl_image_compare
 @pytest.mark.parametrize("fn", [plot_stat_map, plot_img, plot_glass_brain])
 @pytest.mark.parametrize("transparency_range", [None, [0, 2], [2, 4]])
@@ -796,10 +820,10 @@ def test_plot_with_transparency_range(fn, transparency_range):
     )
 
 
-IMG_COMPARISON_FUNCS = {plot_img_comparison, plot_bland_altman}
+IMG_COMPARISON_FUNCS = (plot_img_comparison, plot_bland_altman)
 
 
-@pytest.mark.slow
+@pytest.mark.filterwarnings("ignore:imgs are being resampled:UserWarning")
 @pytest.mark.mpl_image_compare
 @pytest.mark.parametrize("plot_func", IMG_COMPARISON_FUNCS)
 def test_img_comparison_default(
@@ -811,7 +835,7 @@ def test_img_comparison_default(
     return plt.gcf()
 
 
-@pytest.mark.slow
+@pytest.mark.filterwarnings("ignore:imgs are being resampled:UserWarning")
 @pytest.mark.mpl_image_compare
 @pytest.mark.parametrize("plot_func", IMG_COMPARISON_FUNCS)
 @pytest.mark.parametrize("colorbar", [True, False])

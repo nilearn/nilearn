@@ -34,6 +34,7 @@ from nilearn.surface.utils import assert_surface_mesh_equal
     ],
 )
 def test_check_view_is_valid(view, is_valid):
+    """Test that _check_view_is_valid accepts or rejects the given view."""
     assert _check_view_is_valid(view) is is_valid
 
 
@@ -47,6 +48,7 @@ def test_check_view_is_valid(view, is_valid):
     ],
 )
 def test_check_hemisphere_is_valid(hemi, is_valid):
+    """Test that _check_hemisphere_is_valid accepts or rejects hemi."""
     assert _check_hemisphere_is_valid(hemi) is is_valid
 
 
@@ -234,6 +236,7 @@ def test_bg_data_error():
 
 
 def test_get_faces_on_edge_matplotlib(in_memory_mesh):
+    """Test that get_faces_on_edge raises on non-contiguous parcellation."""
     _, faces = load_surf_mesh(in_memory_mesh)
     with pytest.raises(
         ValueError, match=(r"Vertices in parcellation do not form region.")
@@ -242,7 +245,7 @@ def test_get_faces_on_edge_matplotlib(in_memory_mesh):
 
 
 def test_get_surface_backend_unknown_error():
-    """Tests to see if get_surface_backend raises error when the specified
+    """Test to see if get_surface_backend raises error when the specified
     backend is not implemented.
     """
     with pytest.raises(ValueError, match="'engine' must be one of"):
@@ -254,7 +257,7 @@ def test_get_surface_backend_unknown_error():
     reason="This test is run only if plotly is not installed.",
 )
 def test_get_surface_backend_plotly_not_installed():
-    """Tests to see if get_surface_backend raises error when plotly is not
+    """Test to see if get_surface_backend raises error when plotly is not
     installed.
     """
     with pytest.raises(ImportError, match="Using engine"):
