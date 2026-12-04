@@ -698,7 +698,7 @@ def permuted_ols(  # numpydoc ignore=RT05
         >>> plt.show()
     """
     check_params(locals())
-    _check_inputs_permuted_ols(n_jobs, target_vars)
+    _check_inputs_permuted_ols(masker, tfce, threshold, n_jobs, target_vars)
 
     n_jobs, target_vars, tested_vars = _sanitize_inputs_permuted_ols(
         n_jobs, target_vars, tested_vars
@@ -980,7 +980,9 @@ def _ensure_masker(
     return masker
 
 
-def _check_inputs_permuted_ols(n_jobs, target_vars) -> None:
+def _check_inputs_permuted_ols(
+    masker, tfce, threshold, n_jobs, target_vars
+) -> None:
     # invalid according to joblib's conventions
     if n_jobs == 0:
         raise ValueError(
@@ -1225,7 +1227,8 @@ def _prepare_output_permuted_ols(
                     # TODO : Add negative cluster labels
                     ...
 
-                # int32 avoids nifti int64 warnings when building images from sizes
+                # int32 avoids nifti int64 warnings
+                # when building images from sizes
                 cluster_dict["size_regressor"] = cluster_dict[
                     "size_regressor"
                 ].astype(np.int32)
