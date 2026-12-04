@@ -337,6 +337,41 @@ def plot_bland_altman(
     References
     ----------
     .. footbibliography::
+
+    Examples
+    --------
+    Let's compare what the plot looks like
+    when we pass twice the same image,
+    or one image an image and noisy copy of it.
+
+    .. plot::
+
+        >>> import numpy as np
+        >>> from nibabel import load
+        >>>
+        >>> from nilearn.datasets import load_sample_motor_activation_image
+        >>> from nilearn.image import new_img_like
+        >>> from nilearn.plotting import plot_bland_altman, show
+        >>>
+        >>> stat_img = load(load_sample_motor_activation_image())
+        >>>
+        >>> data = stat_img.get_fdata()
+        >>>
+        >>> rng = np.random.default_rng(42)
+        >>> noise = rng.normal(size=data.shape)
+        >>> noisy_stat_img = new_img_like(stat_img, data + noise)
+        >>>
+        >>> fig = plot_bland_altman(stat_img,
+        ...                         stat_img,
+        ...                         gridsize=25,
+        ...                         title="same image")
+        >>> fig = plot_bland_altman(stat_img,
+        ...                         noisy_stat_img,
+        ...                         gridsize=25,
+        ...                         title="image VS noisy image")
+        >>>
+        >>> show()
+        >>>
     """
     check_params(locals())
     data_ref, data_src = _extract_data_2_images(
