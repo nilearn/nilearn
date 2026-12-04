@@ -11,8 +11,8 @@ from nibabel import Nifti1Image
 from scipy import stats
 from scipy.ndimage import generate_binary_structure, label
 from sklearn.utils import check_random_state
+from sklearn.utils.estimator_checks import check_is_fitted
 
-from nilearn import image
 from nilearn._utils import logger
 from nilearn._utils.docs import fill_doc
 from nilearn._utils.logger import find_stack_level, readable_time
@@ -20,7 +20,9 @@ from nilearn._utils.param_validation import (
     check_is_of_allowed_type,
     check_params,
 )
-from nilearn.maskers import MultiNiftiMasker, NiftiMasker
+from nilearn.exceptions import NotImplementedWarning
+from nilearn.image import new_img_like
+from nilearn.maskers import MultiNiftiMasker, NiftiMasker, SurfaceMasker, MultiSurfaceMasker
 from nilearn.masking import apply_mask
 from nilearn.mass_univariate._utils import (
     calculate_cluster_measures,
@@ -30,6 +32,7 @@ from nilearn.mass_univariate._utils import (
     orthonormalize_matrix,
     t_score_with_covars_and_normalized_design,
 )
+from nilearn.surface.surface import find_surface_clusters
 
 
 def _sanitize_exchangeability_blocks(exchangeability_blocks, n_samples):
@@ -268,12 +271,14 @@ def _permuted_ols_on_chunk(  # numpydoc ignore=RT05
 
     # Preallocate null arrays for optional outputs
     # Any unselected outputs will just return a None
-    h0_tfce_part, tfce_scores_as_ranks_part = None, None
+    h0_tfce_part = None
+    tfce_scores_as_ranks_part = None
     if tfce:
         h0_tfce_part = np.empty((n_regressors, n_perm_chunk))
         tfce_scores_as_ranks_part = np.zeros((n_regressors, n_descriptors))
 
-    h0_csfwe_part, h0_cmfwe_part = None, None
+    h0_csfwe_part = None
+    h0_cmfwe_part = None
     if threshold is not None:
         h0_csfwe_part = np.empty((n_regressors, n_perm_chunk))
         h0_cmfwe_part = np.empty((n_regressors, n_perm_chunk))
@@ -330,37 +335,58 @@ def _permuted_ols_on_chunk(  # numpydoc ignore=RT05
 
         # Prepare data for cluster thresholding
         if tfce or (threshold is not None):
-            arr4d = masker.inverse_transform(perm_scores.T).get_fdata()
-            bin_struct = generate_binary_structure(3, 1)
+            assert isinstance(masker, (NiftiMasker, SurfaceMasker))
 
-        if tfce:
-            # The TFCE map will contain positive and negative values if
-            # two_sided_test is True, or positive only if it's False.
-            # In either case, the maximum absolute value is the one we want.
-            h0_tfce_part[:, i_perm] = np.nanmax(
-                np.fabs(
-                    calculate_tfce(
-                        arr4d,
-                        bin_struct=bin_struct,
-                        two_sided_test=two_sided_test,
-                    )
-                ),
-                axis=(0, 1, 2),
-            )
-            tfce_scores_as_ranks_part += h0_tfce_part[:, i_perm].reshape(
-                (-1, 1)
-            ) < np.fabs(tfce_original_data.T)
+            if isinstance(masker, NiftiMasker):
+                arr4d = masker.inverse_transform(perm_scores.T).get_fdata()
+                bin_struct = generate_binary_structure(3, 1)
 
-        if threshold is not None:
-            (
-                h0_csfwe_part[:, i_perm],
-                h0_cmfwe_part[:, i_perm],
-            ) = calculate_cluster_measures(
-                arr4d,
-                threshold,
-                bin_struct,
-                two_sided_test=two_sided_test,
-            )
+            else:
+                # For surface data
+                # we should have the data of only a single hemisphere
+                # to work with
+                mask_img = masker.mask_img_
+                left_empty = not np.any(mask_img.data.parts["left"].ravel())
+                right_empty = not np.any(mask_img.data.parts["right"].ravel())
+                if left_empty:
+                    assert not right_empty
+                if right_empty:
+                    assert not left_empty
+                hemi = "right" if left_empty else "left"
+
+                tmp_img = masker.inverse_transform(perm_scores.T)
+                arr4d = tmp_img.data.parts[hemi]
+                bin_struct = tmp_img.mesh.parts[hemi]
+
+            if tfce:
+                # The TFCE map will contain positive and negative values if
+                # two_sided_test is True, or positive only if it's False.
+                # In either case,
+                # the maximum absolute value is the one we want.
+                h0_tfce_part[:, i_perm] = np.nanmax(
+                    np.fabs(
+                        calculate_tfce(
+                            arr4d,
+                            bin_struct=bin_struct,
+                            two_sided_test=two_sided_test,
+                        )
+                    ),
+                    axis=(0, 1, 2),
+                )
+                tfce_scores_as_ranks_part += h0_tfce_part[:, i_perm].reshape(
+                    (-1, 1)
+                ) < np.fabs(tfce_original_data.T)
+
+            if threshold is not None:
+                max_sizes, max_masses = calculate_cluster_measures(
+                    arr4d,
+                    threshold,
+                    bin_struct,
+                    two_sided_test=two_sided_test,
+                )
+
+                h0_csfwe_part[:, i_perm] = max_sizes
+                h0_cmfwe_part[:, i_perm] = max_masses
 
         step = 11 - min(verbose, 10)
         if i_perm % step == 0:
@@ -381,6 +407,14 @@ def _permuted_ols_on_chunk(  # numpydoc ignore=RT05
                 verbose=verbose,
             )
 
+    if threshold is not None:
+        assert (
+            scores_as_ranks_part.shape
+            == h0_csfwe_part.shape
+            == h0_cmfwe_part.shape
+            == h0_fmax_part.shape
+        )
+
     return (
         scores_as_ranks_part,
         h0_fmax_part,
@@ -396,14 +430,14 @@ def permuted_ols(  # numpydoc ignore=RT05
     tested_vars,
     target_vars,
     confounding_vars=None,
-    model_intercept=True,
-    n_perm=10000,
-    two_sided_test=True,
+    model_intercept: bool = True,
+    n_perm: int = 10000,
+    two_sided_test: bool = True,
     random_state=None,
-    n_jobs=1,
+    n_jobs: int = 1,
     verbose=0,
     masker=None,
-    tfce=False,
+    tfce: bool = False,
     threshold=None,
     exchangeability_blocks=None,
 ) -> dict[str, np.ndarray]:
@@ -484,8 +518,11 @@ def permuted_ols(  # numpydoc ignore=RT05
 
     %(verbose0)s
 
-    masker : None or :class:`~nilearn.maskers.NiftiMasker` or \
-            :class:`~nilearn.maskers.MultiNiftiMasker`, default=None
+    masker : None, :class:`~nilearn.maskers.NiftiMasker`, \
+            :class:`~nilearn.maskers.MultiNiftiMasker`, \
+            :class:`~nilearn.maskers.SurfaceMasker`, \
+            :class:`~nilearn.maskers.MultiSurfaceMasker`, \
+            default=None
         A mask to be used on the data.
         This is required for cluster-level inference, so it must be provided
         if ``threshold`` is not None.
@@ -661,7 +698,7 @@ def permuted_ols(  # numpydoc ignore=RT05
         >>> plt.show()
     """
     check_params(locals())
-    _check_inputs_permuted_ols(n_jobs, target_vars)
+    _check_inputs_permuted_ols(masker, tfce, threshold, n_jobs, target_vars)
 
     n_jobs, target_vars, tested_vars = _sanitize_inputs_permuted_ols(
         n_jobs, target_vars, tested_vars
@@ -679,38 +716,11 @@ def permuted_ols(  # numpydoc ignore=RT05
 
     intercept_test = n_regressors == np.unique(tested_vars).size == 1
 
-    # check if confounding vars contains an intercept
-    if confounding_vars is not None:
-        # Search for all constant columns
-        constants = [
-            x
-            for x in range(confounding_vars.shape[1])
-            if np.unique(confounding_vars[:, x]).size == 1
-        ]
-
-        # check if multiple intercepts are defined across all variates
-        if (intercept_test and len(constants) == 1) or len(constants) > 1:
-            # remove all constant columns
-            confounding_vars = np.delete(confounding_vars, constants, axis=1)
-            # warn user if multiple intercepts are found
-            warnings.warn(
-                category=UserWarning,
-                message=(
-                    'Multiple columns across "confounding_vars" and/or '
-                    '"target_vars" are constant. Only one will be used '
-                    "as intercept."
-                ),
-                stacklevel=find_stack_level(),
-            )
-            model_intercept = True
-
-            # remove confounding vars variable if it is empty
-            if confounding_vars.size == 0:
-                confounding_vars = None
-
-        # intercept is only defined in confounding vars
-        if not intercept_test and len(constants) == 1:
-            intercept_test = True
+    confounding_vars, model_intercept, intercept_test = (
+        _intercept_in_confounding_vars(
+            confounding_vars, model_intercept, intercept_test
+        )
+    )
 
     # optionally add intercept
     if model_intercept and not intercept_test:
@@ -779,7 +789,7 @@ def permuted_ols(  # numpydoc ignore=RT05
 
     # step 3: original regression (= regression on residuals + adjust t-score)
     # compute t score map of each tested var for original data
-    # scores_original_data is in samples-by-regressors shape
+    # scores_original_data is in samples-by-regressors
     scores_original_data = t_score_with_covars_and_normalized_design(
         testedvars_resid_covars,
         targetvars_resid_covars.T,
@@ -789,29 +799,33 @@ def permuted_ols(  # numpydoc ignore=RT05
     # Define connectivity for TFCE and/or cluster measures
     bin_struct = generate_binary_structure(3, 1)
 
-    tfce_original_data = None
+    tfce_original_data: np.ndarray | None = None
 
     if tfce:
-        masker = _ensure_masker(
-            masker, "A masker must be provided if tfce is True."
-        )
-
-        scores_4d = masker.inverse_transform(
-            scores_original_data.T
-        ).get_fdata()
-        tfce_original_data = calculate_tfce(
-            scores_4d,
-            bin_struct=bin_struct,
-            two_sided_test=two_sided_test,
-        )
-        tfce_original_data = apply_mask(
-            Nifti1Image(
-                tfce_original_data,
-                masker.mask_img_.affine,
-                masker.mask_img_.header,
-            ),
-            masker.mask_img_,
-        ).T
+        assert isinstance(masker, (NiftiMasker, SurfaceMasker))
+        scores_4d: np.ndarray
+        if isinstance(masker, NiftiMasker):
+            scores_4d = masker.inverse_transform(
+                scores_original_data.T
+            ).get_fdata()
+            tfce_original_data = calculate_tfce(
+                scores_4d, bin_struct=bin_struct, two_sided_test=two_sided_test
+            )
+            tfce_original_data = apply_mask(
+                Nifti1Image(
+                    tfce_original_data,
+                    masker.mask_img_.affine,
+                    masker.mask_img_.header,
+                ),
+                masker.mask_img_,
+            ).T
+        else:
+            # TODO
+            warnings.warn(
+                "tfce not implemented for surface data.",
+                category=NotImplementedWarning,
+                stacklevel=find_stack_level(),
+            )
 
     # 0 or negative number of permutations => original data scores only
     if n_perm <= 0:
@@ -938,7 +952,7 @@ def _make_array_contiguous(array):
 
 
 def _compute_t_stat_threshold(
-    threshold, two_sided_test, tested_vars, confounding_vars
+    threshold, two_sided_test: bool, tested_vars, confounding_vars
 ):
     """Compute t-stat threshold if needed based on degrees of freedom."""
     if threshold is None:
@@ -960,13 +974,15 @@ def _ensure_masker(
     """Raise if ``masker`` is None, otherwise return it fitted."""
     if masker is None:
         raise ValueError(message)
-    check_is_of_allowed_type(masker, (NiftiMasker, MultiNiftiMasker), "masker")
+    check_is_of_allowed_type(masker, (NiftiMasker, SurfaceMasker, MultiNiftiMasker, MultiSurfaceMasker), "masker")
     if not masker.__sklearn_is_fitted__():
         masker.fit()
     return masker
 
 
-def _check_inputs_permuted_ols(n_jobs, target_vars) -> None:
+def _check_inputs_permuted_ols(
+    masker, tfce, threshold, n_jobs, target_vars
+) -> None:
     # invalid according to joblib's conventions
     if n_jobs == 0:
         raise ValueError(
@@ -976,6 +992,22 @@ def _check_inputs_permuted_ols(n_jobs, target_vars) -> None:
             "or a negative number (-i) for 'all but (i-1)' CPUs "
             "(joblib conventions)."
         )
+    # check that masker is provided if it is needed
+    if masker is None:
+        if tfce:
+            raise ValueError(
+                "If 'tfce' is True, 'masker' must be defined as well."
+            )
+
+        if threshold is not None:
+            raise ValueError(
+                "If 'threshold' is not None, 'masker' must be defined as well."
+            )
+    else:
+        check_is_of_allowed_type(
+            masker, (NiftiMasker, SurfaceMasker), "masker"
+        )
+        check_is_fitted(masker)
 
     # make target_vars F-ordered to speed-up computation
     if target_vars.ndim != 2:
@@ -1018,6 +1050,47 @@ def _sanitize_inputs_permuted_ols(n_jobs, target_vars, tested_vars):
     return n_jobs, target_vars, tested_vars
 
 
+def _intercept_in_confounding_vars(
+    confounding_vars, model_intercept, intercept_test
+):
+    """Check if confounding vars contains an intercept."""
+    if confounding_vars is None:
+        return confounding_vars, model_intercept, intercept_test
+
+    # Search for all constant columns
+    constants = [
+        x
+        for x in range(confounding_vars.shape[1])
+        if np.unique(confounding_vars[:, x]).size == 1
+    ]
+
+    # check if multiple intercepts are defined across all variates
+    if (intercept_test and len(constants) == 1) or len(constants) > 1:
+        # remove all constant columns
+        confounding_vars = np.delete(confounding_vars, constants, axis=1)
+        # warn user if multiple intercepts are found
+        warnings.warn(
+            category=UserWarning,
+            message=(
+                'Multiple columns across "confounding_vars" and/or '
+                '"target_vars" are constant. Only one will be used '
+                "as intercept."
+            ),
+            stacklevel=find_stack_level(),
+        )
+        model_intercept = True
+
+        # remove confounding vars variable if it is empty
+        if confounding_vars.size == 0:
+            confounding_vars = None
+
+    # intercept is only defined in confounding vars
+    if not intercept_test and len(constants) == 1:
+        intercept_test = True
+
+    return confounding_vars, model_intercept, intercept_test
+
+
 def _prepare_output_permuted_ols(
     outputs,
     vfwe_pvals,
@@ -1045,81 +1118,151 @@ def _prepare_output_permuted_ols(
         "mass_pvals": np.zeros_like(vfwe_pvals),
     }
 
-    scores_original_data_4d = masker.inverse_transform(
-        scores_original_data.T
-    ).get_fdata()
+    if isinstance(masker, NiftiMasker):
+        scores_original_data_4d = masker.inverse_transform(
+            scores_original_data.T
+        ).get_fdata()
 
-    for i_regressor in range(n_regressors):
-        scores_original_data_3d = scores_original_data_4d[..., i_regressor]
+        for i_regressor in range(n_regressors):
+            scores_original_data_3d = scores_original_data_4d[..., i_regressor]
 
-        # Label the clusters for both cluster mass and size inference
-        labeled_arr3d, _ = label(
-            scores_original_data_3d > threshold_t,
-            bin_struct,
-        )
-
-        if two_sided_test:
-            # Add negative cluster labels
-            temp_labeled_arr3d, _ = label(
-                scores_original_data_3d < -threshold_t,
+            # Label the clusters for both cluster mass and size inference
+            labeled_arr3d, _ = label(
+                scores_original_data_3d > threshold_t,
                 bin_struct,
             )
-            n_negative_clusters = np.max(temp_labeled_arr3d)
-            labeled_arr3d[labeled_arr3d > 0] += n_negative_clusters
-            labeled_arr3d = labeled_arr3d + temp_labeled_arr3d
-            del temp_labeled_arr3d
 
-        cluster_labels, idx, cluster_dict["size_regressor"] = np.unique(
-            labeled_arr3d,
-            return_inverse=True,
-            return_counts=True,
-        )
-        assert cluster_labels[0] == 0  # the background
-
-        # int32 avoids nifti int64 warnings when building images from sizes
-        cluster_dict["size_regressor"] = cluster_dict["size_regressor"].astype(
-            np.int32
-        )
-
-        # Replace background's "cluster size" w zeros
-        cluster_dict["size_regressor"][0] = 0
-
-        # Calculate mass for each cluster
-        cluster_dict["mass_regressor"] = np.zeros(cluster_labels.shape)
-        for j_val in cluster_labels[1:]:  # skip background
-            cluster_mass = np.sum(
-                np.fabs(scores_original_data_3d[labeled_arr3d == j_val])
-                - threshold_t
-            )
-            cluster_dict["mass_regressor"][j_val] = cluster_mass
-
-        # Calculate p-values from size/mass values and associated h0s
-        for metric in ["mass", "size"]:
-            p_vals = null_to_p(
-                cluster_dict[f"{metric}_regressor"],
-                cluster_dict[f"{metric}_h0"][i_regressor, :],
-                "larger",
-            )
-            p_map = p_vals[np.reshape(idx, labeled_arr3d.shape)]
-            metric_map = cluster_dict[f"{metric}_regressor"][
-                np.reshape(idx, labeled_arr3d.shape)
-            ]
-
-            # Convert 3D to image, then to 1D
-            # There is a problem if the masker performs preprocessing,
-            # so we use apply_mask here.
-            cluster_dict[f"{metric}_pvals"][i_regressor, :] = np.squeeze(
-                apply_mask(
-                    image.new_img_like(masker.mask_img_, p_map),
-                    masker.mask_img_,
+            if two_sided_test:
+                # Add negative cluster labels
+                temp_labeled_arr3d, _ = label(
+                    scores_original_data_3d < -threshold_t,
+                    bin_struct,
                 )
+                n_negative_clusters = np.max(temp_labeled_arr3d)
+                labeled_arr3d[labeled_arr3d > 0] += n_negative_clusters
+                labeled_arr3d = labeled_arr3d + temp_labeled_arr3d
+                del temp_labeled_arr3d
+
+            cluster_labels, idx, cluster_dict["size_regressor"] = np.unique(
+                labeled_arr3d,
+                return_inverse=True,
+                return_counts=True,
             )
-            cluster_dict[metric][i_regressor, :] = np.squeeze(
-                apply_mask(
-                    image.new_img_like(masker.mask_img_, metric_map),
-                    masker.mask_img_,
+            assert cluster_labels[0] == 0  # the background
+
+            # Replace background's "cluster size" w zeros
+            cluster_dict["size_regressor"][0] = 0
+
+            # Calculate mass for each cluster
+            cluster_dict["mass_regressor"] = np.zeros(cluster_labels.shape)
+            for j_val in cluster_labels[1:]:  # skip background
+                cluster_mass = np.sum(
+                    np.fabs(scores_original_data_3d[labeled_arr3d == j_val])
+                    - threshold_t
                 )
-            )
+                cluster_dict["mass_regressor"][j_val] = cluster_mass
+
+            # Calculate p-values from size/mass values and associated h0s
+            for metric in ["mass", "size"]:
+                p_vals = null_to_p(
+                    cluster_dict[f"{metric}_regressor"],
+                    cluster_dict[f"{metric}_h0"][i_regressor, :],
+                    "larger",
+                )
+                p_map = p_vals[np.reshape(idx, labeled_arr3d.shape)]
+                metric_map = cluster_dict[f"{metric}_regressor"][
+                    np.reshape(idx, labeled_arr3d.shape)
+                ]
+
+                # Convert 3D to image, then to 1D
+                # There is a problem if the masker performs preprocessing,
+                # so we use apply_mask here.
+                cluster_dict[f"{metric}_pvals"][i_regressor, :] = np.squeeze(
+                    apply_mask(
+                        new_img_like(masker.mask_img_, p_map),
+                        masker.mask_img_,
+                    )
+                )
+                cluster_dict[metric][i_regressor, :] = np.squeeze(
+                    apply_mask(
+                        new_img_like(masker.mask_img_, metric_map),
+                        masker.mask_img_,
+                    )
+                )
+
+    else:
+        scores_original_data_img = masker.inverse_transform(
+            scores_original_data.T
+        )
+        print(scores_original_data)
+        print(csfwe_h0_parts)
+        print(cmfwe_h0_parts)
+        print(vfwe_pvals)
+        img = {
+            "size_h0": masker.inverse_transform(cluster_dict["size_h0"].T),
+            "mass_h0": masker.inverse_transform(cluster_dict["mass_h0"].T),
+        }
+
+        for i_regressor in range(n_regressors):
+            tmp = {"size_regressor": {"left": None, "right": None}}
+            p_map = {"left": None, "right": None}
+            metric_map = {"left": None, "right": None}
+
+            for hemi in ["left", "right"]:
+                scores_original_data_4d = scores_original_data_img.data.parts[
+                    hemi
+                ]
+
+                scores_original_data_3d = scores_original_data_4d[
+                    ..., i_regressor
+                ]
+
+                # Label the clusters for both cluster mass and size inference
+                clusters, _labels = find_surface_clusters(
+                    scores_original_data_img.mesh.parts[hemi],
+                    mask=scores_original_data_3d > threshold_t,
+                )
+
+                if two_sided_test:
+                    # TODO : Add negative cluster labels
+                    ...
+
+                # int32 avoids nifti int64 warnings
+                # when building images from sizes
+                cluster_dict["size_regressor"] = cluster_dict[
+                    "size_regressor"
+                ].astype(np.int32)
+
+                # Replace background's "cluster size" w zeros
+                cluster_dict["size_regressor"][0] = 0
+
+                tmp["size_regressor"][hemi] = clusters["size"].to_numpy()
+
+                # Calculate p-values from size/mass values and associated h0s
+                for metric in ["size"]:
+                    p_vals = null_to_p(
+                        tmp[f"{metric}_regressor"][hemi],
+                        img[f"{metric}_h0"].data.parts[hemi][i_regressor, :],
+                        "larger",
+                    )
+                    print(p_vals)
+
+            for metric in ["size"]:
+                # Convert 3D to image, then to 1D
+                # There is a problem if the masker performs preprocessing,
+                # so we use apply_mask here.
+                cluster_dict[f"{metric}_pvals"][i_regressor, :] = np.squeeze(
+                    apply_mask(
+                        new_img_like(masker.mask_img_, p_map),
+                        masker.mask_img_,
+                    )
+                )
+                cluster_dict[metric][i_regressor, :] = np.squeeze(
+                    apply_mask(
+                        new_img_like(masker.mask_img_, metric_map),
+                        masker.mask_img_,
+                    )
+                )
 
     outputs["size"] = cluster_dict["size"]
     outputs["logp_max_size"] = -np.log10(cluster_dict["size_pvals"])
