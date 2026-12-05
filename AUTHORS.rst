@@ -240,6 +240,7 @@ Some other past or present contributors are:
 * `Sylvain Lan`_
 * `Sylvain Takerkart`_: CNRS, Institut des Neurosciences de la Timone, Marseille, France
 * `Tamer Gezici`_: Bilkent University
+* `Tanmay Pandor`_
 * `Tarun Samanta`_: Acharya Prafulla Chandra College
 * `Taylor Hanayik`_: QuantCo
 * `Taylor Salo`_: Lifespan Informatics & Neuroimaging Center, University of Pennsylvania, USA
