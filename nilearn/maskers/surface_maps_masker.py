@@ -22,7 +22,10 @@ from nilearn._utils.masker_validation import (
 )
 from nilearn._utils.param_validation import check_params
 from nilearn.image import index_img, mean_img
-from nilearn.maskers._mixin import _MaskerReportDefaults
+from nilearn.maskers._mixin import (
+    _MapsMaskerMixin,
+    _MaskerReportDefaults,
+)
 from nilearn.maskers.base_masker import (
     _BaseSurfaceMasker,
     check_displayed_maps,
@@ -56,7 +59,9 @@ from nilearn.surface.utils import check_polymesh_equal
 
 
 @fill_doc
-class SurfaceMapsMasker(ClassNamePrefixFeaturesOutMixin, _BaseSurfaceMasker):
+class SurfaceMapsMasker(
+    _MapsMaskerMixin, ClassNamePrefixFeaturesOutMixin, _BaseSurfaceMasker
+):
     """Extract data from a SurfaceImage, using maps of potentially overlapping
     brain regions.
 
@@ -74,9 +79,11 @@ class SurfaceMapsMasker(ClassNamePrefixFeaturesOutMixin, _BaseSurfaceMasker):
         overall area of the brain to consider. The data for each \
         hemisphere is of shape (n_vertices_per_hemisphere, n_regions).
 
+    %(label_maps)s
+
     allow_overlap : :obj:`bool`, default=True
         If False, an error is raised if the maps overlaps (ie at least two
-        maps have a non-zero value for the same voxel).
+        maps have a non-zero value for the same vertex).
 
     %(smoothing_fwhm)s
         This parameter is not implemented yet.
@@ -121,6 +128,9 @@ class SurfaceMapsMasker(ClassNamePrefixFeaturesOutMixin, _BaseSurfaceMasker):
     ----------
     %(clean_args_)s
 
+    label_maps_ : iterable of :obj:`str`
+        Name of each map in the maps_img_.
+
     maps_img_ : :obj:`~nilearn.surface.SurfaceImage`
         The same as the input `maps_img`, kept solely for consistency
         across maskers.
@@ -161,6 +171,7 @@ class SurfaceMapsMasker(ClassNamePrefixFeaturesOutMixin, _BaseSurfaceMasker):
         self,
         maps_img: SurfaceImage | None = None,
         mask_img: SurfaceImage | None = None,
+        label_maps: list[str] | None = None,
         allow_overlap: bool = True,
         smoothing_fwhm: SmoothingFwhm = None,
         standardize: Standardize = None,
@@ -180,6 +191,7 @@ class SurfaceMapsMasker(ClassNamePrefixFeaturesOutMixin, _BaseSurfaceMasker):
     ):
         self.maps_img = maps_img
         self.mask_img = mask_img
+        self.label_maps = label_maps
         self.allow_overlap = allow_overlap
         self.smoothing_fwhm = smoothing_fwhm
         self.standardize = standardize
@@ -263,6 +275,8 @@ class SurfaceMapsMasker(ClassNamePrefixFeaturesOutMixin, _BaseSurfaceMasker):
         self.maps_img_ = self.maps_img
 
         self.n_elements_ = self.maps_img.shape[1]
+
+        self._check_label_maps(self.n_elements_)
 
         self.mask_img_ = self._load_mask(imgs)
         if self.mask_img_ is not None:
