@@ -43,11 +43,12 @@ See :ref:`plotting` for more details.
 
     This example uses:
 
-    - the :ref:`Haxby dataset <haxby_dataset>`
+    - the :ref:`Haxby dataset <haxby>`
     - a sample motor activation statistical map (`image 10426
       <https://neurovault.org/images/10426/>`_ from :ref:`Neurovault
       <neurovault_dataset>`)
 """
+
 # %%
 # Display objects returned by plotting functions
 # -----------------------------------------------
@@ -56,17 +57,10 @@ See :ref:`plotting` for more details.
 # of the parameters ``display_mode`` and ``cut_coords``.
 #
 # We first retrieve data from nilearn provided (general-purpose) datasets.
+# First we get the example motor activation image distributed with nilearn.
+from nilearn.datasets import load_sample_motor_activation_image
 
-from nilearn import datasets
-
-# The Haxby dataset to have anatomical image, EPI images and masks.
-haxby_dataset = datasets.fetch_haxby()
-haxby_anat_filename = haxby_dataset.anat[0]
-haxby_mask_filename = haxby_dataset.mask_vt[0]
-haxby_func_filename = haxby_dataset.func[0]
-
-# example motor activation image distributed with nilearn
-stat_img = datasets.load_sample_motor_activation_image()
+stat_img = load_sample_motor_activation_image()
 
 
 # %%
@@ -272,16 +266,28 @@ plotting.plot_stat_map(
 # -------------------------
 #
 # In this second part, we demonstrate how to interact with the obtained
-# figures. More precisely, we will show how to use specific methods of the
+# figures.
+# More precisely, we will show how to use specific methods of the
 # display objects which can be helpful in projecting brain imaging results
 # for further interpretation.
+#
+# For this, we use the Haxby dataset
+# to have anatomical image, EPI images and masks.
+from nilearn.datasets import fetch_haxby
 
-# Import image processing tool for basic processing of functional brain image
+haxby_dataset = fetch_haxby()
+anat_filename = haxby_dataset.anat[0]
+mask_filename = haxby_dataset.mask_vt[0]
+func_filename = haxby_dataset.func[0]
+
+# %%
+# We import image processing tool
+# for basic processing of functional brain image
+# and compute voxel-wise mean functional image across time dimension.
+# Now we have a functional image in 3D assigned in ``mean_haxby_img``.
 from nilearn import image
 
-# Compute voxel-wise mean functional image across time dimension. Now we have
-# functional image in 3D assigned in mean_haxby_img
-mean_haxby_img = image.mean_img(haxby_func_filename)
+mean_haxby_img = image.mean_img(func_filename)
 
 # %%
 # Overlay anatomical image as edges: `add_edges`
@@ -302,7 +308,7 @@ mean_haxby_img = image.mean_img(haxby_func_filename)
 # the ``color`` argument.
 
 display = plotting.plot_anat(mean_haxby_img, title="add_edges")
-display.add_edges(haxby_anat_filename, color="r")
+display.add_edges(anat_filename, color="r")
 
 # %%
 # Plot the outline of a mask: `add_contours`
@@ -330,7 +336,7 @@ display = plotting.plot_anat(
     mean_haxby_img, title="add_contours", cut_coords=[-34, -39, -9]
 )
 
-display.add_contours(haxby_mask_filename, levels=[0.5], colors="r")
+display.add_contours(mask_filename, levels=[0.5], colors="r")
 
 # %%
 # Here, we plot the outline of the mask (in blue) with color fillings using
@@ -351,7 +357,7 @@ display = plotting.plot_anat(
 )
 
 display.add_contours(
-    haxby_mask_filename, filled=True, alpha=0.7, levels=[0.5], colors="b"
+    mask_filename, filled=True, alpha=0.7, levels=[0.5], colors="b"
 )
 
 # %%

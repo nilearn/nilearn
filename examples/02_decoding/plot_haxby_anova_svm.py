@@ -8,7 +8,7 @@ using a feature selection, followed by an SVM.
 
 .. admonition:: dataset
 
-    This example uses the :ref:`Haxby dataset <haxby_dataset>`.
+    This example uses the :ref:`Haxby dataset <haxby>`.
 """
 
 import warnings
@@ -20,37 +20,44 @@ warnings.filterwarnings(
 # %%
 # Retrieve the files of the Haxby dataset
 # ---------------------------------------
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 
-# By default 2nd subject will be fetched
-haxby_dataset = datasets.fetch_haxby()
+haxby_dataset = fetch_haxby()
 func_img = haxby_dataset.func[0]
-# print basic information on the dataset
-print(f"Mask nifti image (3D) is located at: {haxby_dataset.mask}")
+
+print(haxby_dataset.description.content.func)
 print(f"Functional nifti image (4D) is located at: {func_img}")
 
 # %%
-# Load the behavioral data
-# ------------------------
+# Load the events structure
+# -------------------------
 import pandas as pd
 
-# Load target information as string and give a numerical identifier to each
-behavioral = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-conditions = behavioral["labels"]
+print(haxby_dataset.description.content.session_target)
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
-# Restrict the analysis to faces and places
+conditions = labels["labels"]
+
+run_labels = labels["chunks"]
+
+# %%
+# Restrict to the conditions of interest
+# --------------------------------------
+condition_mask = conditions.isin(["face", "house"])
+
+conditions = conditions[condition_mask]
+# Confirm that we now have 2 conditions
+assert len(conditions.unique()) == 2
+
+run_labels = run_labels[condition_mask]
+
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
-condition_mask = behavioral["labels"].isin(["face", "house"])
-conditions = conditions[condition_mask]
 func_img = index_img(func_img, condition_mask)
 
-# Confirm that we now have 2 conditions
-print(conditions.unique())
-
-# The number of the run is stored in the CSV file giving the behavioral data.
-# We have to apply our run mask, to select only faces and houses.
-run_label = behavioral["chunks"][condition_mask]
 
 # %%
 # :term:`ANOVA` pipeline with :class:`~nilearn.decoding.Decoder` object
@@ -108,8 +115,8 @@ decoder = Decoder(
     cv=cv,
     verbose=2,
 )
-# Fit the decoder, selecting and aggregating models across runs.
-decoder.fit(func_img, conditions, groups=run_label)
+# Compute the prediction accuracy for the different folds (i.e. run)
+decoder.fit(func_img, conditions, groups=run_labels)
 
 # These internal scores are used for model selection.
 print(decoder.cv_scores_["face"])
@@ -137,8 +144,8 @@ scores = cross_val_decoder_score(
     func_img,
     conditions,
     cv=GroupKFold(n_splits=3),
-    groups=run_label,
-    params={"groups": run_label},
+    groups=run_labels,
+    params={"groups": run_labels},
     scoring="accuracy",
 )
 
