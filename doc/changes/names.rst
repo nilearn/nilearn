@@ -67,6 +67,8 @@
 
 .. _Binh Nguyen: https://tbng.github.io/
 
+.. _Brent McPherson: https://github.com/bcmcpher
+
 .. _Caglar Cakan: https://github.com/caglorithm
 
 .. _Cedric Conday: https://github.com/CedricConday
@@ -114,6 +116,8 @@
 .. _Elvis Dohmatob: https://dohmatob.github.io/
 
 .. _Eric Larson: https://larsoner.com/
+
+.. _Eva B: https://github.com/evadiva3
 
 .. _Evan Edmond: https://evan.science/
 
@@ -420,6 +424,8 @@
 .. _Yasmin Mzayek: https://github.com/ymzayek
 
 .. _Yichun Huang: https://github.com/YCHuang0610
+
+.. _Yuvraj Lamba: https://github.com/uvcode01-max
 
 .. _Zachary Nudelman: https://github.com/zachnudels
 

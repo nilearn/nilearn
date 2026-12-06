@@ -291,7 +291,6 @@ def check_set_output_accepts_surface(estimator) -> None:
         estimator.inverse_transform(signal)
 
 
-@xfail_if_not_gil()
 def check_doc_parameters_at_init(estimator) -> None:
     """Check that parameters are documented.
 
@@ -354,7 +353,6 @@ def check_doc_parameters_at_init(estimator) -> None:
     )
 
 
-@xfail_if_not_gil()
 @skip_if(
     (
         lambda e: isinstance(e, (GroupSparseCovarianceCV, ReNA)),
@@ -464,7 +462,6 @@ def _check_mask_img_(estimator):
     load_mask_img(estimator.mask_img_)
 
 
-@xfail_if_not_gil()
 @skip_if_not(lambda e: accepts_image(e))
 def check_img_estimator_verbose(estimator_orig) -> None:
     """Check verbose behavior.
@@ -531,7 +528,6 @@ def check_img_estimator_verbose(estimator_orig) -> None:
     assert len(output_2) >= len(output), f"\n{output=}\n{output_2=}"
 
 
-@xfail_if_not_gil()
 def check_verbosity_embedded_masker(estimator_orig) -> None:
     """Check control of verbosity of embedded maskers / estimators.
 
@@ -833,7 +829,9 @@ def check_img_estimator_cache_warning(estimator_orig) -> None:
                 estimator.compute_contrast(np.asarray([1]))
 
 
-@xfail_if_not_gil(classes=[SearchLight, Decoder])
+# liblinear (used by LinearSVC) relies on a global random state
+# which is not thread safe
+@xfail_if_not_gil(classes=[SearchLight, Decoder, FREMClassifier])
 def check_img_estimator_fit_idempotent(estimator_orig) -> None:
     """Check that est.fit(X) is the same as est.fit(X).fit(X).
 
@@ -941,13 +939,6 @@ def check_img_estimator_dict_unchanged(estimator) -> None:
         run_method(estimator, method, input_img, y)
 
         dict_after = estimator.__dict__
-
-        # TODO NiftiLabelsMasker is modified at transform time
-        # see issue https://github.com/nilearn/nilearn/issues/2720
-        if isinstance(estimator, (NiftiLabelsMasker)):
-            with pytest.raises(AssertionError):
-                assert dict_after == dict_before
-            continue
 
         # The following try / except is mostly
         # to give more informative error messages when this check fails.
@@ -1664,7 +1655,6 @@ def check_img_estimator_n_elements(estimator) -> None:
                 getattr(estimator, method)(X)
 
 
-@xfail_if_not_gil()
 @skip_if((lambda e: is_masker(e), "Maskers have their own tests."))
 @skip_if_not(
     (
@@ -2012,6 +2002,22 @@ def check_decoder_screening_n_features(estimator) -> None:
 # ------------------ MASKER CHECKS ------------------
 
 
+def _fit_masker_without_imgs(estimator) -> None:
+    """Fit a masker with imgs=None, asserting expected FutureWarning."""
+    # TODO (nilearn>=0.17) drop FutureWarning check when fit raises ValueError
+    if (
+        isinstance(estimator, NiftiLabelsMasker)
+        and estimator.resampling_target == "data"
+    ):
+        with pytest.warns(
+            FutureWarning,
+            match="resampling_target='data' was requested",
+        ):
+            estimator.fit()
+    else:
+        estimator.fit()
+
+
 def check_masker_clean_kwargs(estimator) -> None:
     """Check attributes for cleaning.
 
@@ -2041,7 +2047,6 @@ def check_masker_detrending(estimator) -> None:
     assert_raises(AssertionError, assert_array_equal, detrended_signal, signal)
 
 
-@xfail_if_not_gil()
 def check_masker_standardization(estimator_orig) -> None:
     """Check maskers with several value for standardize.
 
@@ -2173,7 +2178,7 @@ def check_masker_compatibility_mask_image(estimator_orig) -> None:
 
     estimator = clone(estimator_orig)
     estimator.mask_img = mask_img
-    estimator.fit()
+    _fit_masker_without_imgs(estimator)
     with pytest.raises(TypeError):
         estimator.transform(image_to_transform)
 
@@ -2193,7 +2198,7 @@ def check_masker_no_mask_no_img(estimator) -> None:
         ):
             estimator.fit()
     else:
-        estimator.fit()
+        _fit_masker_without_imgs(estimator)
         assert estimator.mask_img_ is None
 
 
@@ -2269,7 +2274,7 @@ def check_masker_mask_img(estimator_orig) -> None:
     estimator.mask_img = binary_mask_img
     assert not hasattr(estimator, "mask_img_")
 
-    estimator.fit()
+    _fit_masker_without_imgs(estimator)
 
     _check_mask_img_(estimator)
 
@@ -2278,7 +2283,7 @@ def check_masker_mask_img(estimator_orig) -> None:
     estimator.mask_img = non_binary_mask_img
     assert not hasattr(estimator, "mask_img_")
 
-    estimator.fit()
+    _fit_masker_without_imgs(estimator)
 
     _check_mask_img_(estimator)
 
@@ -2291,7 +2296,7 @@ def check_masker_mask_img(estimator_orig) -> None:
     estimator.verbose = 1
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        estimator.fit()
+        _fit_masker_without_imgs(estimator)
     output = buffer.getvalue()
     assert "Loading mask" in output
 
@@ -2588,11 +2593,11 @@ def check_masker_refit(estimator) -> None:
         mask_img_2 = SurfaceImage(mask_img_1.mesh, data)
 
     estimator.mask_img = mask_img_1
-    estimator.fit()
+    _fit_masker_without_imgs(estimator)
     fitted_mask_1 = estimator.mask_img_
 
     estimator.mask_img = mask_img_2
-    estimator.fit()
+    _fit_masker_without_imgs(estimator)
     fitted_mask_2 = estimator.mask_img_
 
     if accepts_volume(estimator):
@@ -2631,7 +2636,7 @@ def check_masker_empty_data_messages(estimator) -> None:
         estimator.fit(imgs)
 
     estimator.mask_img = mask_img
-    estimator.fit()
+    _fit_masker_without_imgs(estimator)
     with pytest.raises(ValueError, match="The image is empty"):
         estimator.transform(imgs)
 
@@ -2686,8 +2691,8 @@ def check_masker_fit_with_non_finite_in_mask(estimator) -> None:
         imgs = _make_surface_img(1)
 
     estimator.mask_img = mask_img
-    with pytest.warns(UserWarning, match="Non-finite values detected."):
-        estimator.fit()
+    with pytest.warns(RuntimeWarning, match="Non-finite values detected."):
+        _fit_masker_without_imgs(estimator)
 
     signal = estimator.transform(imgs)
     assert np.all(np.isfinite(signal))
@@ -2810,7 +2815,6 @@ def check_masker_inverse_transform(estimator_orig) -> None:
             assert_surface_image_equal(new_imgs, new_imgs_2)
 
 
-@xfail_if_not_gil()
 @skip_if_not(
     (
         lambda e: hasattr(e, "resampling_target"),
@@ -3247,10 +3251,7 @@ def check_surface_masker_list_surf_images_with_mask(estimator_orig) -> None:
 
     Check that 1D mask or 2D mask work.
 
-    TODO there are some unexpected outcomes with
-    SurfaceMapsMasker, SurfaceLabelsMasker (see details below)
-    once those are fixed this test should be mergeable with its "no mask"
-    equivalent
+    TODO this test should be mergeable with its "no mask" equivalent
 
     Theoretically expected input / output shape relations:
 
@@ -3298,8 +3299,6 @@ def check_surface_masker_list_surf_images_with_mask(estimator_orig) -> None:
 
             signals = estimator.transform(imgs)
 
-            n_dim_mask = mask_img.data.parts["left"].ndim
-
             if isinstance(estimator, _MultiMixin) and isinstance(imgs, list):
                 assert isinstance(signals, list)
                 assert all(isinstance(x, np.ndarray) for x in signals)
@@ -3314,36 +3313,14 @@ def check_surface_masker_list_surf_images_with_mask(estimator_orig) -> None:
             elif n_sample == 0:
                 assert signals.size == estimator.n_elements_
 
-                # TODO We have some unexpected behavior from
-                # SurfaceMapsMasker, SurfaceLabelsMasker
-                # This should be fixed (in a follow up PR).
-                if (
-                    isinstance(
-                        estimator, (SurfaceMapsMasker, SurfaceLabelsMasker)
-                    )
-                    and n_dim_mask == 2
-                ):
-                    assert signals.shape == (1, estimator.n_elements_)
-
-                elif estimator.n_elements_ == 1:
+                if estimator.n_elements_ == 1:
                     assert signals.shape == ()
                 else:
                     assert signals.shape == (estimator.n_elements_,)
 
                 img = estimator.inverse_transform(signals)
 
-                if (
-                    isinstance(
-                        estimator, (SurfaceMapsMasker, SurfaceLabelsMasker)
-                    )
-                    and n_dim_mask == 2
-                ):
-                    assert img.shape == (
-                        _make_surface_img().mesh.n_vertices,
-                        1,
-                    )
-                else:
-                    assert img.shape == (_make_surface_img().mesh.n_vertices,)
+                assert img.shape == (_make_surface_img().mesh.n_vertices,)
 
             else:
                 assert signals.shape == (n_sample, estimator.n_elements_)
@@ -3884,7 +3861,6 @@ def check_masker_generate_report(estimator) -> None:
         )
 
 
-@xfail_if_not_gil()
 def check_masker_generate_report_constant(estimator) -> None:
     """Check report is constant across calls."""
     input_img: Nifti1Image | SurfaceImage
@@ -3918,7 +3894,6 @@ def check_masker_generate_report_constant(estimator) -> None:
     assert report_str == report_new_str
 
 
-@xfail_if_not_gil()
 def check_nifti_masker_generate_report_after_fit_with_only_mask(
     estimator,
 ) -> None:
@@ -3930,7 +3905,7 @@ def check_nifti_masker_generate_report_after_fit_with_only_mask(
 
     assert not hasattr(estimator, "mask_img_")
 
-    estimator.fit()
+    _fit_masker_without_imgs(estimator)
 
     assert estimator._report_warnings == []
 
@@ -3965,7 +3940,6 @@ def check_nifti_masker_generate_report_after_fit_with_only_mask(
     )
 
 
-@xfail_if_not_gil()
 def check_masker_generate_report_false(estimator) -> None:
     """Test with reports set to False."""
     estimator.reports = False
@@ -3983,7 +3957,6 @@ def check_masker_generate_report_false(estimator) -> None:
     generate_and_check_masker_report(estimator)
 
 
-@xfail_if_not_gil()
 def check_multimasker_generate_report(estimator) -> None:
     """Test calling generate report on multiple subjects raises warning."""
     input_img: list[Nifti1Image] | list[SurfaceImage]
