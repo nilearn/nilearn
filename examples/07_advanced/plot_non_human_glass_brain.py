@@ -2,7 +2,9 @@
 Using non-human or non-adult glass brains
 =========================================
 
-Show how to use non human glass brain.
+In this example,
+we show how to create glass brain visualizations
+on non-human or human non-adult brains.
 
 The brain contours drawn by :func:`~nilearn.plotting.plot_glass_brain`
 are stored as JSON files.
