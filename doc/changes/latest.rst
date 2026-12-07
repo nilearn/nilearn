@@ -31,6 +31,8 @@ HIGHLIGHTS
 Fixes
 -----
 
+- :bdg-dark:`Code` Fix :func:`~nilearn.datasets.fetch_language_localizer_demo_dataset` not using its backup URL, and silently returning an incomplete dataset, when a download was interrupted (:gh:`XXXX` by `Rémi Gau`_).
+
 - :bdg-dark:`Code` Fix :func:`~nilearn.image.concat_imgs` ignoring ``dtype`` when concatenating a single surface image (:gh:`6745` by `Tanmay Pandor`_).
 
 - :bdg-dark:`Code` Fix :func:`~nilearn.connectome.group_sparse_covariance` and :class:`~nilearn.connectome.GroupSparseCovariance` returning divergent, non-positive-definite precision matrices when ``alpha=0`` (:gh:`6681` by `Yuvraj Lamba`_).
