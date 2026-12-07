@@ -21,7 +21,7 @@ for stim_type in ["faces", "cats"]:
     file_names = stimulus_information[stim_type]
 
     fig, axes = plt.subplots(6, 8)
-    fig.suptitle(stim_type)
+    fig.suptitle(f"{stim_type} stimuli")
 
     for img_path, ax in zip(file_names, axes.ravel(), strict=False):
         ax.imshow(plt.imread(img_path), cmap="gray")
@@ -58,6 +58,8 @@ for run in unique_runs:
     )
     events.append(events_[events_.trial_type != "rest"])
 
-plot_event(
-    events, output_file=Path(__file__).parent / "images" / "haxby_events.png"
+fig = plot_event(events)
+fig.suptitle("Events structure across runs")
+fig.savefig(
+    Path(__file__).parent / "images" / "haxby_events.png",
 )

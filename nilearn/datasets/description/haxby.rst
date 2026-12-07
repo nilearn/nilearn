@@ -19,18 +19,12 @@ grouped in 24s blocks separated by rest periods.
    :scale: 80
    :align: center
 
-   Face stimuli
-
 .. figure:: ../../images/haxby_stim-cats.png
    :scale: 80
    :align: center
 
-   Cat stimuli
-
 .. figure:: ../../images/haxby_events.png
    :align: center
-
-   Events structure across runs
 
 Each image was shown for 500ms and was followed by a 1500ms inter-stimulus interval.
 Full-brain fMRI data were recorded with a volume repetition time of 2.5s,
