@@ -5,7 +5,6 @@
 name: test free threaded python
 
 on:
-    pull_request:
     push:
         branches:
         -   main
@@ -46,6 +45,9 @@ jobs:
             skip_type: test
 
     free_threaded:
+        permissions:
+            contents: read
+            issues: write
         if: github.repository == 'nilearn/nilearn'
         name: 'Test with ${{ matrix.py }} on ${{ matrix.os }}: ${{ matrix.description }}'
         runs-on: ${{ matrix.os }}
@@ -93,7 +95,7 @@ jobs:
                 source .venv/bin/activate
                 PYTEST_RUN_PARALLEL_VERBOSE=1
                 N_THREADS=16
-                pytest -m 'not flaky' --report=report.html --parallel-threads $N_THREADS nilearn --max-warnings=10000 nilearn/_utils nilearn/decoding
+                pytest -m 'not flaky' --report=report.html --parallel-threads $N_THREADS nilearn --max-warnings=10000
 
         -   name: Upload test report
             if: success() || failure()
