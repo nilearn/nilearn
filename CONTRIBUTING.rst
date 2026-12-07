@@ -858,7 +858,7 @@ and link to the full dataset description
 
       # .. admonition:: dataset
       #
-      #    This example uses the :ref:`haxby dataset <haxby_dataset>`.
+      #    This example uses the :ref:`haxby dataset <haxby>`.
       #
 
 Where possible the dataset used should be mentioned in the title of the example.

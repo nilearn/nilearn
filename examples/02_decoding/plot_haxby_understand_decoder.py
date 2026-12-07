@@ -14,40 +14,51 @@ image based on the subject's fMRI data from the Ventral Temporal cortex.
 
 .. admonition:: dataset
 
-    We will use the the :ref:`Haxby dataset <haxby_dataset>`.
+    We will use the the :ref:`Haxby dataset <haxby>`.
 """
 
 # %%
 # Load the Haxby dataset
 # ----------------------
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 
-# By default 2nd subject data will be fetched on which we run our analysis
-haxby_dataset = datasets.fetch_haxby()
+haxby_dataset = fetch_haxby()
+
 fmri_img = haxby_dataset.func[0]
-# Pick the mask that we will use to extract the data from Ventral Temporal
-# cortex
+# Pick the mask that we will use
+# to extract the data from Ventral Temporal cortex
 mask_vt = haxby_dataset.mask_vt[0]
 
-# Load the behavioral data
+# %%
+# Load the events structure
+# -------------------------
 import pandas as pd
 
+print(haxby_dataset.description.content.session_target)
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+
+conditions = labels["labels"]
+
+run_labels = labels["chunks"]
+
+# %%
+# Restrict to the conditions of interest
+# --------------------------------------
+# We remove the ``"rest"`` condition, as it is of no interest to us.
+conditions_mask = conditions != "rest"
+
+y = conditions[conditions_mask].to_numpy()
+
+run_labels = run_labels[conditions_mask].to_numpy()
+
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
-behavioral_data = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-labels = behavioral_data["labels"]
-# Keep the trials corresponding to all the labels except the ``rest`` ones
-labels_mask = labels != "rest"
-y = labels[labels_mask]
-y = y.to_numpy()
+fmri_img = index_img(fmri_img, conditions_mask)
 
-# Load run information
-run = behavioral_data["chunks"][labels_mask]
-run = run.to_numpy()
-
-# Also keep the fmri data corresponding to these labels
-fmri_img = index_img(fmri_img, labels_mask)
-
+# %%
 # Overview of the input data
 import numpy as np
 
@@ -55,7 +66,7 @@ n_labels = len(np.unique(y))
 
 print(f"{n_labels} labels to predict (y): {np.unique(y)}")
 print(f"fMRI data shape (X): {fmri_img.shape}")
-print(f"Runs (groups): {np.unique(run)}")
+print(f"Runs (groups): {np.unique(run_labels)}")
 
 # %%
 # Preprocessing
@@ -243,13 +254,13 @@ classifier = LogisticRegressionCV(
 # set to evaluate the performance of the trained decoder on unseen data.
 
 test_run = 6
-test_mask = run == test_run
+test_mask = run_labels == test_run
 
 # training data for cross-validation
 fmri_img_cv = index_img(fmri_img, ~test_mask)
 y_cv = y[~test_mask]
 y_binary_cv = y_binary[~test_mask]
-run_cv = run[~test_mask]
+run_cv = run_labels[~test_mask]
 
 # Transform fMRI data into a 2D numpy array and standardize it with the masker
 X_cv = masker.fit_transform(fmri_img_cv)
@@ -258,7 +269,7 @@ X_cv = masker.fit_transform(fmri_img_cv)
 fmri_img_test = index_img(fmri_img, test_mask)
 X_test = masker.transform(fmri_img_test)
 y_test = y_binary[test_mask]
-run_test = run[test_mask]
+run_test = run_labels[test_mask]
 # %%
 # Train and cross-validate via an Scikit-Learn pipeline
 # -----------------------------------------------------

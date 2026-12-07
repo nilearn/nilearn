@@ -387,6 +387,8 @@
 
 .. _Tamer Gezici: https://github.com/TamerGezici
 
+.. _Tanmay Pandor: https://github.com/pandorTanmay-crypto
+
 .. _Tarun Samanta: https://github.com/SamantaTarun
 
 .. _Taylor Hanayik: https://github.com/hanayik
