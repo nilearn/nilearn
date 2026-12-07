@@ -153,7 +153,7 @@ MNI_TRANSFORM_SIDE = (0.38, 0, 0, 0.38, -108, -70)
 
 
 def _expected_bounds(transform):
-    """Bounds of BOUNDS after applying a diagonal + offset transform."""
+    """Return bounds of BOUNDS after applying a diagonal + offset transform."""
     sx, _, _, sy, tx, ty = transform
     xmin, xmax = BOUNDS[0] * sx + tx, BOUNDS[1] * sx + tx
     ymin, ymax = BOUNDS[2] * sy + ty, BOUNDS[3] * sy + ty
