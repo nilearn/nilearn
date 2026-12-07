@@ -107,7 +107,7 @@ import pandas as pd
 labels = pd.read_csv(haxby_dataset.session_target[0], delimiter=" ")
 print(labels)
 
-#  %%
+# %%
 # Each condition was presented 9 times during each of the 12 runs.
 # So a 108 times in total.
 conditions = labels["labels"]
