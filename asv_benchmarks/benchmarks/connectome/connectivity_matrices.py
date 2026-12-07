@@ -59,9 +59,14 @@ class ConnectivityMeasureBenchmark:
             list[int], list[int], list[int], list[str], list[str], list[bool]
         ]
     ] = (
-        [500],
-        [500],
-        [1000],
+        # keep sizes small:
+        # run time grows steeply with n_features (especially for 'tangent')
+        # and every case must finish within asv's default timeout (60 s).
+        # With 500 subjects / 500 features / 1000 samples
+        # a single run takes several minutes and all cases time out.
+        [100],
+        [100],
+        [200],
         ["covariance", "correlation", "tangent"],
         list(COV_ESTIMATORS),
         [True, False],
