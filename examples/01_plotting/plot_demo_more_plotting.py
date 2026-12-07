@@ -56,7 +56,6 @@ See :ref:`plotting` for more details.
 # Plotting functions return different display objects depending on the values
 # of the parameters ``display_mode`` and ``cut_coords``.
 #
-# We first retrieve data from nilearn provided (general-purpose) datasets.
 # First we get the example motor activation image distributed with nilearn.
 from nilearn.datasets import load_sample_motor_activation_image
 
