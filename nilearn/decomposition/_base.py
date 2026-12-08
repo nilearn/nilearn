@@ -637,6 +637,7 @@ class _BaseDecomposition(CacheMixin, TransformerMixin, NilearnBaseEstimator):
     def __sklearn_is_fitted__(self) -> bool:
         return hasattr(self, "components_")
 
+    @fill_doc
     def transform(
         self,
         imgs,
