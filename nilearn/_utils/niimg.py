@@ -4,6 +4,7 @@ import collections.abc
 import warnings
 from copy import deepcopy
 from pathlib import Path
+from typing import Literal
 from warnings import warn
 
 import numpy as np
@@ -354,7 +355,7 @@ def apply_mask_to_maps_img(
     )
     maps_mask = as_ndarray(maps_mask, dtype=bool)
 
-    maps_after_mask = {int(map) for map in maps}
+    maps_after_mask = set(maps)
     maps_diff = maps_before_mask.difference(maps_after_mask)
 
     # Raising a warning if any map is removed due to the mask
@@ -376,11 +377,16 @@ def apply_mask_to_maps_img(
     return maps_data, maps_mask, maps
 
 
-def trim_maps(maps, mask, keep_empty=False, order="F"):
+def trim_maps(
+    maps: np.ndarray,
+    mask: np.ndarray,
+    keep_empty: bool = False,
+    order: Literal["F", "C"] = "F",
+) -> tuple[np.ndarray, np.ndarray, list[int]]:
     """Crop maps using a mask.
 
-    No consistency check is performed (esp. on affine). Every required check
-    must be performed before calling this function.
+    No consistency check is performed (esp. on affine).
+    Every required check must be performed before calling this function.
 
     Parameters
     ----------
@@ -437,10 +443,10 @@ def trim_maps(maps, mask, keep_empty=False, order="F"):
         maps_mask[trimmed_maps[..., p] != 0] = 1
         p += 1
 
-    indices = (
+    indices = list(
         np.arange(trimmed_maps.shape[-1], dtype=int)
         if keep_empty
-        else np.where(sums > 0)[0]
+        else np.where(sums > 0)[0].astype(int)
     )
 
     return trimmed_maps, maps_mask, indices
