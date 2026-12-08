@@ -86,7 +86,6 @@ def test_invalid_thresholds_in_threshold_maps_ratio(
         _threshold_maps_ratio(maps_img=dummy_map, threshold=invalid_threshold)
 
 
-@pytest.mark.ai_generated
 def test_nans_threshold_maps_ratio(maps, affine_eye):
     """Smoke test _threshold_maps_ratio on maps with NaNs."""
     # modified in place, and the fixture is shared across threads
@@ -97,7 +96,6 @@ def test_nans_threshold_maps_ratio(maps, affine_eye):
     _threshold_maps_ratio(maps_img, threshold=0.8)
 
 
-@pytest.mark.ai_generated
 def test_threshold_maps_ratio(maps):
     """Check _threshold_maps_ratio with randomly generated maps."""
     # modified in place, and the fixture is shared across threads
@@ -152,7 +150,6 @@ def test_connected_regions_3d(map_img_3d, extract_type):
     assert connected_extraction_3d_img.shape[-1] >= 1
 
 
-@pytest.mark.ai_generated
 def test_connected_regions_different_results_with_different_mask_images(
     maps_and_mask,
 ):

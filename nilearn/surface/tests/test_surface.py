@@ -1232,7 +1232,6 @@ def test_save_dtype(tmp_path, dtype):
     img.data.to_filename(tmp_path / "data.gii")
 
 
-@pytest.mark.ai_generated
 def test_load_from_volume_3d_nifti(surf_mesh, tmp_path):
     """Instantiate surface image with 3D Niftiimage object or file for data."""
     # saving modifies the image: do not use the img_3d_rand_eye fixture

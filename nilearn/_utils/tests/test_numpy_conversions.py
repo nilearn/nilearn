@@ -142,7 +142,6 @@ def test_as_ndarray(
         assert arr2.flags["C_CONTIGUOUS"]
 
 
-@pytest.mark.ai_generated
 def test_as_ndarray_memmap(tmp_path):
     """Check as_ndarray on memory-mapped arrays."""
     filename = tmp_path / "mmap.dat"
