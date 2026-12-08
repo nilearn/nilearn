@@ -345,7 +345,7 @@ docdict["confounds_clean_img"] = confounds.format(
 docdict["confounds_multi"] = """
 confounds : confounds, or :obj:`list` or :obj:`tuple` of confounds, \
             default=None
-    Confounds (arrays, dataframes,
+    Confounds (arrays, dataframes (pandas or polars),
     str or path of files loadable into an array or dataframe)
     or list or tuples of confounds.
     As confounds are passed to :func:`nilearn.signal.clean`,

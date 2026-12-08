@@ -36,6 +36,7 @@ from nilearn.maskers.base_masker import (
 from nilearn.masking import load_mask_img
 from nilearn.nilearn_typing import (
     ColormapLike,
+    DataFrameLike,
     Detrend,
     DType,
     HighPass,
@@ -489,7 +490,10 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         self,
         imgs,
         y: None = None,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
     ) -> Signals:
         """Prepare and perform signal extraction.
@@ -503,7 +507,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
 
         %(y_dummy)s
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -522,7 +526,10 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
     def transform_single_imgs(
         self,
         imgs,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
     ):
         """Extract signals from a single 4D niimg.
@@ -533,7 +540,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
             See :ref:`extracting_data`.
             Images to process.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
