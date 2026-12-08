@@ -24,6 +24,7 @@ from nilearn._utils.param_validation import check_n_confounds_match_n_images
 from nilearn.image import high_variance_confounds
 from nilearn.image.image import get_indices_from_image, iter_check_niimg
 from nilearn.nilearn_typing import (
+    DataFrameLike,
     MemoryLevel,
     NiimgLike,
     NJobs,
@@ -66,7 +67,10 @@ class _Masker(Protocol):
     def transform_single_imgs(
         self,
         imgs,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
     ): ...
 
@@ -96,7 +100,7 @@ class _MultiMasker(_Masker, Protocol):
     def transform_imgs(
         self,
         imgs_list,
-        confounds: list[SingleConfound | None] | None = None,
+        confounds: list[SingleConfound | DataFrameLike | None] | None = None,
         sample_mask=None,
     ) -> Signals | list[Signals]: ...
 
@@ -113,7 +117,10 @@ class _MultiMixin:
         self: _MultiMasker,
         imgs,
         y: None = None,
-        confounds: SingleConfound | list[SingleConfound | None] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike | None]
+        | None = None,
         sample_mask=None,
         **fit_params,
     ) -> Signals | list[Signals]:
@@ -212,7 +219,10 @@ class _MultiMixin:
     def transform(
         self: _MultiMasker,
         imgs,
-        confounds: SingleConfound | list[SingleConfound | None] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike | None]
+        | None = None,
         sample_mask=None,
     ) -> Signals | list[Signals]:
         """Apply mask, spatial and temporal preprocessing.

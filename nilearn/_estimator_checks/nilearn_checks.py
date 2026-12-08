@@ -2512,7 +2512,7 @@ def check_masker_with_confounds(estimator) -> None:
     """Test fit_transform with confounds.
 
     Check different types of confounds
-    (array, dataframe, str or path to txt, csv, tsv)
+    (array, dataframe (pandas and polars), str or path to txt, csv, tsv)
     and ensure results is different
     than when not using confounds.
 
@@ -2530,18 +2530,20 @@ def check_masker_with_confounds(estimator) -> None:
     else:
         input_img = _make_surface_img(length)
 
-    signal_1 = estimator.fit_transform(input_img, confounds=None)
+    signal_1 = estimator.fit_transform(input_img)
 
     array = _rng().random((length, 3))
 
+    signal_2 = estimator.fit_transform(input_img, confounds=array)
+
     dataframe = pd.DataFrame(array)
 
-    confounds_path = NILEARN_DIR / "tests" / "data" / "spm_confounds.txt"
+    pl_dataframe = pl.from_numpy(array)
 
-    for confounds in [array, dataframe, confounds_path, str(confounds_path)]:
-        signal_2 = estimator.fit_transform(input_img, confounds=confounds)
-
-        assert_raises(AssertionError, assert_array_equal, signal_1, signal_2)
+    for confounds in [dataframe, pl_dataframe]:
+        signal_3 = estimator.fit_transform(input_img, confounds=confounds)
+        assert_raises(AssertionError, assert_array_equal, signal_1, signal_3)
+        assert_array_equal(signal_2, signal_3)
 
     with TemporaryDirectory() as tmp_dir:
         tmp_path = Path(tmp_dir)
@@ -3581,6 +3583,12 @@ def check_multimasker_with_confounds(estimator) -> None:
         signals_list_1, signals_list_2, strict=False
     ):
         assert_raises(AssertionError, assert_array_equal, signal_1, signal_2)
+
+    # test with polars dataframe
+    signals_list_3 = estimator.fit_transform(
+        single_img, confounds=[pl.from_numpy(array)]
+    )
+    assert_array_equal(signals_list_2, signals_list_3)
 
     # Mismatch n imgs and n confounds
     with pytest.raises(

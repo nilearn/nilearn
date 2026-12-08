@@ -968,10 +968,10 @@ def test_confounds_connectome_measure_errors(signals):
     """Check proper errors raised for wrong inputs."""
     # Raising error for input signals are not iterable
     conn_measure = ConnectivityMeasure(vectorize=True)
-    msg = "is not iterable"
+    msg = "Input must be an iterable"
 
     with pytest.raises(TypeError, match=msg):
-        conn_measure._check_input(X=1.0)
+        conn_measure._check_subjects(1.0)
 
     # Generate signals and compute covariances and apply confounds while
     # computing covariances
@@ -982,12 +982,7 @@ def test_confounds_connectome_measure_errors(signals):
     msg = "'confounds' input argument must be an iterable"
 
     with pytest.raises(TypeError, match=msg):
-        conn_measure._check_input(X=signals, confounds=1.0)
-
-    with pytest.raises(TypeError, match=msg):
-        conn_measure._fit_transform(
-            X=signals, do_fit=True, do_transform=True, confounds=1.0
-        )
+        conn_measure._check_confounds(confounds=1.0)
 
     with pytest.raises(TypeError, match=msg):
         conn_measure.fit_transform(X=signals, y=None, confounds=1.0)
