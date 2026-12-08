@@ -766,7 +766,6 @@ def test_clean_errors(signals):
         clean(signals, ensure_finite=None)
 
 
-@pytest.mark.thread_unsafe
 def test_clean_confounds():
     """Check output of cleaning when counfoun is passed."""
     signals, noises, confounds = generate_signals(
@@ -841,7 +840,6 @@ def test_clean_confounds_detrending():
     assert (abs(coeffs) < 1000.0 * EPS).all()  # trend removed
 
 
-@pytest.mark.thread_unsafe
 def test_clean_standardize_none_zscore():
     """Check difference between standardize None and zscore_sample."""
     signals, _, _ = generate_signals(n_features=41, n_confounds=5, length=45)
