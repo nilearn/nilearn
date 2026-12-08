@@ -15,7 +15,7 @@ and use them to plot the Waxholm Space atlas of the Sprague Dawley rat brain.
 
 The same approach works for human templates
 whose shape differs from the adult MNI template:
-we then do the same with a pediatric template.
+we show this by then repeating the same procedure with a pediatric template.
 """
 
 # %%
@@ -61,7 +61,7 @@ svg_files = {
 # %%
 # Fetch the template
 # ------------------
-template = "WHS"
+template = "WHS"  # Waxholm Space
 
 fetched_files = tflow.get(template, resolution=2, suffix="T2star")
 brain_mask = tflow.get(
