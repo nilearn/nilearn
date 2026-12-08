@@ -45,7 +45,7 @@ from nilearn.maskers import (
     SurfaceMasker,
 )
 from nilearn.maskers.masker_validation import check_embedded_masker
-from nilearn.nilearn_typing import NiimgLike, SingleConfound
+from nilearn.nilearn_typing import NiimgLike, SingleConfound, TableLike
 from nilearn.signal import row_sum_of_squares
 from nilearn.surface import SurfaceImage
 from nilearn.utils.tags import InputTags
@@ -463,9 +463,12 @@ class _BaseDecomposition(CacheMixin, TransformerMixin, NilearnBaseEstimator):
 
     def _sanitize_confounds(
         self,
-        confounds: SingleConfound | Sequence[SingleConfound | None] | None,
+        confounds: SingleConfound
+        | TableLike
+        | Sequence[SingleConfound | TableLike | None]
+        | None,
         imgs,
-    ) -> Sequence[SingleConfound | None]:
+    ) -> Sequence[SingleConfound | TableLike | None]:
         confounds_sequence: Sequence[SingleConfound | None]
         if confounds is None:
             confounds_sequence = [None] * len(imgs)
@@ -484,7 +487,8 @@ class _BaseDecomposition(CacheMixin, TransformerMixin, NilearnBaseEstimator):
         imgs,
         y: None = None,
         confounds: SingleConfound
-        | Sequence[SingleConfound | None]
+        | TableLike
+        | Sequence[SingleConfound | TableLike | None]
         | None = None,
     ) -> Self:
         """Compute the mask and the components across subjects.
@@ -502,13 +506,7 @@ class _BaseDecomposition(CacheMixin, TransformerMixin, NilearnBaseEstimator):
 
         %(y_dummy)s
 
-        confounds : str or pathlib.Path to CSV file paths, \
-                numpy.ndarrays or pandas DataFrames or \
-                list or tuple of str or pathlib.Path to CSV file paths, \
-                numpy.ndarrays or pandas DataFrames or None, default=None.
-            This parameter is passed to nilearn.signal.clean.
-            Please see the related documentation for details.
-            Should match with the list of imgs given.
+        %(confounds_multi)s
 
         Returns
         -------
@@ -643,7 +641,8 @@ class _BaseDecomposition(CacheMixin, TransformerMixin, NilearnBaseEstimator):
         self,
         imgs,
         confounds: SingleConfound
-        | Sequence[SingleConfound | None]
+        | TableLike
+        | Sequence[SingleConfound | TableLike | None]
         | None = None,
     ):
         """Project the data into a reduced representation.
@@ -656,13 +655,7 @@ class _BaseDecomposition(CacheMixin, TransformerMixin, NilearnBaseEstimator):
             See :ref:`extracting_data`.
             Data to be projected
 
-        confounds : str or pathlib.Path to CSV file paths, \
-                numpy.ndarrays or pandas DataFrames or \
-                list or tuple of: str or pathlib.Path to CSV file paths, \
-                numpy.ndarrays or pandas DataFrames or None, default=None.
-            This parameter is passed to nilearn.signal.clean.
-            Please see the related documentation for details.
-            Should match with the list of imgs given.
+        %(confounds_multi)s
 
         Returns
         -------
@@ -737,7 +730,8 @@ class _BaseDecomposition(CacheMixin, TransformerMixin, NilearnBaseEstimator):
         imgs,
         y: None = None,
         confounds: SingleConfound
-        | Sequence[SingleConfound | None]
+        | TableLike
+        | Sequence[SingleConfound | TableLike | None]
         | None = None,
         per_component: bool = False,
     ):
@@ -755,13 +749,7 @@ class _BaseDecomposition(CacheMixin, TransformerMixin, NilearnBaseEstimator):
 
         %(y_dummy)s
 
-        confounds : str or pathlib.Path to CSV file paths, \
-                numpy.ndarrays or pandas DataFrames or \
-                list or tuple of str or pathlib.Path to CSV file paths, \
-                numpy.ndarrays or pandas DataFrames or None, default=None.
-            This parameter is passed to nilearn.signal.clean.
-            Please see the related documentation for details.
-            Should match with the list of imgs given.
+        %(confounds_multi)s
 
         per_component : :obj:`bool`, default=False
             Specify whether the explained variance ratio is desired for each

@@ -160,6 +160,36 @@ def test_transform_confounds(
     )
 
 
+@pytest.mark.slow
+@pytest.mark.parametrize("estimator", [CanICA, DictLearning])
+@pytest.mark.parametrize("data_type", ["nifti", "surface"])
+def test_confounds_dataframe(
+    data_type,
+    canica_data,
+    estimator,
+    dataframe_backend,  # noqa : ARG001
+    to_dataframe_backend,
+):
+    """Test confounds as dataframe."""
+    est = estimator(
+        n_components=3, random_state=RANDOM_STATE, smoothing_fwhm=None
+    )
+    est.fit(canica_data)
+
+    if data_type == "surface":
+        n_samples = canica_data[0].shape[1]
+    else:
+        n_samples = canica_data[0].shape[3]
+
+    confounds = [
+        to_dataframe_backend(np.arange(n_samples * 2).reshape(n_samples, 2))
+    ] * len(canica_data)
+
+    est.transform(canica_data, confounds=confounds)
+
+    est.score(canica_data, confounds=confounds)
+
+
 # TODO passing confounds does not affect output with CanICA, DictLearning
 # @pytest.mark.parametrize("estimator", [CanICA, _MultiPCA, DictLearning])
 

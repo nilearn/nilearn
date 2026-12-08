@@ -85,7 +85,7 @@ Enhancements
 
 - :bdg-primary:`Doc` Visualize the cross-validation folds in the Haxby decoding and OASIS VBM examples, contrasting held-out runs with held-out participants (:gh:`6779` by `Amirali Moradniaei <https://github.com/AtomicGlance>`_).
 
-- :bdg-success:`API` The ``confounds`` parameter of :func:`~nilearn.signal.clean` and :func:`~nilearn.image.clean_img` and of the "transform" methods of the maskers (``transform``, ``fit_transform``, ``transform_single_imgs``, ``transform_imgs``) now also accepts polars dataframes (alone or in a list or tuple) (:gh:`6730` by `Rémi Gau`_).
+- :bdg-success:`API` The ``confounds`` parameter of :func:`~nilearn.signal.clean` and :func:`~nilearn.image.clean_img`, of the "transforms" methods of the maskers (``transform``, ``fit_transform``, ``transform_single_imgs``, ``transform_imgs``), of the ``fit``, ``transform``, ``fit_transform`` and ``score`` methods of :class:`~regions.Parcellations`, :class:`~decomposition.CanICA` and :class:`~decomposition.DictLearning`,  now also accepts polars dataframes (:gh:`6730` by `Rémi Gau`_).
 
 - :bdg-success:`API` The ``index`` parameter of :func:`~nilearn.image.index_img` now also accepts polars dataframes and series, as well as pandas dataframes for surface images. Dataframes passed as ``index`` must have a single column: they used to be flattened, which gave an index longer than the image (:gh:`6730` and :gh:`6790` by `Rémi Gau`_).
 
