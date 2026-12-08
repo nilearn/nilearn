@@ -90,13 +90,7 @@ DECODING = [
     ),
 ]
 
-DECOMPOSITION = [
-    DictLearning(),
-    CanICA(),
-    Parcellations(method="kmeans", n_parcels=5),
-    Parcellations(method="ward", n_parcels=5),
-    Parcellations(method="rena", n_parcels=5),
-]
+DECOMPOSITION = [DictLearning(), CanICA()]
 
 GLM = [FirstLevelModel(), SecondLevelModel()]
 
@@ -136,6 +130,9 @@ REGIONS = [
         )[0]
     ),
     ReNA(mask_img=_img_3d_mni(), n_clusters=2),
+    Parcellations(method="kmeans", n_parcels=5),
+    Parcellations(method="ward", n_parcels=5),
+    Parcellations(method="rena", n_parcels=5),
 ]
 
 
