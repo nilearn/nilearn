@@ -146,7 +146,6 @@ def data_butterworth_multiple_timeseries(
     return data
 
 
-@pytest.mark.thread_unsafe
 def test_butterworth(data_butterworth_single_timeseries):
     """Check butterworth onsingle timeseries."""
     sampling = 100
@@ -155,7 +154,8 @@ def test_butterworth(data_butterworth_single_timeseries):
 
     # Compare output for different options.
     # single timeseries
-    data = data_butterworth_single_timeseries
+    # modified in place, and the fixture is shared across threads
+    data = data_butterworth_single_timeseries.copy()
     data_original = data.copy()
 
     out_single = butterworth(
@@ -172,7 +172,7 @@ def test_butterworth(data_butterworth_single_timeseries):
     assert id(out_single) != id(data)
 
 
-@pytest.mark.thread_unsafe
+@pytest.mark.ai_generated
 def test_butterworth_multiple_timeseries(
     data_butterworth_single_timeseries, data_butterworth_multiple_timeseries
 ):
@@ -181,7 +181,8 @@ def test_butterworth_multiple_timeseries(
     low_pass = 30
     high_pass = 10
 
-    data = data_butterworth_multiple_timeseries
+    # modified in place, and the fixture is shared across threads
+    data = data_butterworth_multiple_timeseries.copy()
     data_original = data.copy()
 
     out_single = butterworth(
@@ -1851,10 +1852,11 @@ def test_create_cosine_drift_terms():
 # load the spm file to test cosine basis
 my_path = Path(__file__).parents[1] / "glm" / "tests"
 full_path_design_matrix_file = my_path / "spm_dmtx.npz"
-DESIGN_MATRIX = np.load(full_path_design_matrix_file)
+# load all arrays now: reading lazily from the npz file is not thread safe
+with np.load(full_path_design_matrix_file) as npz_file:
+    DESIGN_MATRIX = dict(npz_file)
 
 
-@pytest.mark.thread_unsafe
 def test_cosine_drift():
     """Check cosine drift created by nilearn."""
     spm_drifts = DESIGN_MATRIX["cosbf_dt_1_nt_20_hcut_0p1"]

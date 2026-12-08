@@ -450,11 +450,11 @@ def test_get_clusters_table_negative_threshold_one_sided(
         )
 
 
-@pytest.mark.thread_unsafe
 def test_smoke_get_clusters_table_filename(tmp_path, simple_stat_img):
     """Run get_clusters_table on a file."""
     fname = str(tmp_path / "stat_img.nii.gz")
-    simple_stat_img.to_filename(fname)
+    # saving modifies the image, and the fixture is shared across threads
+    deepcopy(simple_stat_img).to_filename(fname)
     clusters_table, _ = get_clusters_table(
         fname, 4, 0, two_sided=True, return_label_maps=True
     )
