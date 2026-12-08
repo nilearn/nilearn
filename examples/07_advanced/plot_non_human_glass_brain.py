@@ -11,7 +11,9 @@ are stored as JSON files.
 Here we start from brain contours drawn as SVG files
 (for example with `Inkscape <https://inkscape.org/>`_),
 convert them to the JSON format,
-and use them to plot the Waxholm Space atlas of the Sprague Dawley rat brain.
+and use them to plot
+the `Waxholm Space atlas <https://www.templateflow.org/templates/WHS/>`_
+of the Sprague Dawley rat brain.
 
 The same approach works for human templates
 whose shape differs from the adult MNI template:
@@ -29,7 +31,6 @@ we show this by then repeating the same procedure with a pediatric template.
 # Paths without a stroke are invisible and are ignored.
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 import templateflow.api as tflow
@@ -79,13 +80,10 @@ brain_img = math_img(
 # %%
 # Convert the SVG files to JSON
 # -----------------------------
-# We generate the JSON files in a temporary folder.
-json_folder = tempfile.TemporaryDirectory()
-
 for view, svg_file in svg_files.items():
     svg_to_json(
         rat_svg_folder / svg_file,
-        Path(json_folder.name) / f"brain_schematics_{view}.json",
+        rat_svg_folder / f"brain_schematics_{view}.json",
     )
 
 # %%
@@ -98,11 +96,11 @@ for view, svg_file in svg_files.items():
 # (see ``maint_tools/fit_glass_brain_transform.py``,
 # also available as a command line script).
 # This takes several seconds.
-transforms = fit_transforms(json_folder.name, brain_mask, verbose=True)
+transforms = fit_transforms(rat_svg_folder, brain_mask, verbose=True)
 
 # store the transforms with the contours
 # so they are used when plotting the glass brain
-write_transforms(json_folder.name, transforms)
+write_transforms(rat_svg_folder, transforms)
 
 # %%
 # Plot the template on the glass brain
@@ -110,7 +108,7 @@ write_transforms(json_folder.name, transforms)
 # We change the global path to the glass brain files
 # for the time of the plot.
 default_glass_brain_assets = ni.plotting.GLASS_BRAIN_ASSETS
-ni.plotting.GLASS_BRAIN_ASSETS = Path(json_folder.name)
+ni.plotting.GLASS_BRAIN_ASSETS = rat_svg_folder
 
 plot_glass_brain(
     brain_img,
@@ -120,15 +118,13 @@ plot_glass_brain(
     alpha=1,
 )
 
-ni.plotting.GLASS_BRAIN_ASSETS = default_glass_brain_assets
-json_folder.cleanup()
-
 # %%
 # Glass brain for a pediatric template
 # ------------------------------------
 # The brain of young children is smaller and rounder
 # than the adult brain of the MNI template.
-# Here we use the MNI pediatric template
+# Here we use the
+# `MNI pediatric template <https://www.templateflow.org/templates/MNIPediatricAsym/#cohort=2&res=1&view=mpr&layers=cohort-2%2Ftpl-MNIPediatricAsym_cohort-2_res-1_T1w.nii.gz~1~gray>`_
 # for children from 4.5 to 8.5 years old (cohort 2 of ``MNIPediatricAsym``).
 template = "MNIPediatricAsym"
 
@@ -150,12 +146,10 @@ pediatric_brain_img = math_img(
 # seen from each direction.
 pediatric_svg_folder = svg_folder / "pediatric"
 
-json_folder = tempfile.TemporaryDirectory()
-
 for view, svg_file in svg_files.items():
     svg_to_json(
         pediatric_svg_folder / svg_file,
-        Path(json_folder.name) / f"brain_schematics_{view}.json",
+        pediatric_svg_folder / f"brain_schematics_{view}.json",
     )
 
 # %%
@@ -164,13 +158,13 @@ for view, svg_file in svg_files.items():
 # (matching the 2 mm resolution of the brain mask)
 # to keep the fit fast.
 transforms = fit_transforms(
-    json_folder.name, pediatric_mask, verbose=True, step=2
+    pediatric_svg_folder, pediatric_mask, verbose=True, step=2
 )
-write_transforms(json_folder.name, transforms)
+write_transforms(pediatric_svg_folder, transforms)
 
 # %%
 # Plot the pediatric template on its glass brain.
-ni.plotting.GLASS_BRAIN_ASSETS = Path(json_folder.name)
+ni.plotting.GLASS_BRAIN_ASSETS = pediatric_svg_folder
 
 plot_glass_brain(
     pediatric_brain_img,
@@ -179,8 +173,5 @@ plot_glass_brain(
     title="MNI pediatric template (4.5 to 8.5 years old)",
     alpha=1,
 )
-
-ni.plotting.GLASS_BRAIN_ASSETS = default_glass_brain_assets
-json_folder.cleanup()
 
 show()
