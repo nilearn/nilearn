@@ -51,7 +51,6 @@ Integer: TypeAlias = int | np.integer
 Float: TypeAlias = float | np.floating
 NonNullScalar: TypeAlias = Float | Integer
 Scalar: TypeAlias = NonNullScalar | None
-SingleConfound: TypeAlias = pd.DataFrame | np.ndarray | str | pathlib.Path
 
 Annotate: TypeAlias = bool
 AvailableMeshes: TypeAlias = Literal[
@@ -126,7 +125,6 @@ if TYPE_CHECKING:
     )
 else:
     HrfModel: TypeAlias = str | Callable | list | None
-
 HighPass: TypeAlias = Scalar
 # Index along the last dimension of an image (see image.index_img).
 # Tuples are not included: numpy treats them as multidimensional indices.
@@ -173,10 +171,8 @@ ResamplingInterpolation: TypeAlias = Literal["continuous", "nearest"]
 Resolution: TypeAlias = Integer | None
 Resume: TypeAlias = bool
 ScreeningPercentile: TypeAlias = Scalar
-if TYPE_CHECKING:
-    Signals: TypeAlias = np.ndarray | pd.DataFrame | pl.DataFrame
-else:
-    Signals: TypeAlias = np.ndarray | pd.DataFrame
+Signals: TypeAlias = np.ndarray | DataFrameLike
+SingleConfound: TypeAlias = pd.DataFrame | np.ndarray | str | pathlib.Path
 SmoothingFwhm: TypeAlias = Scalar
 Standardize: TypeAlias = Literal["zscore_sample", "psc", None]
 StandardizeConfounds: TypeAlias = bool
@@ -200,14 +196,11 @@ SupportedClassifiers: TypeAlias = Literal[
 ]
 TableLike: TypeAlias = str | pathlib.Path | pd.DataFrame
 TargetAffine: TypeAlias = ndarray | list | tuple | None
-
 # Note that this is usable as for static type checking,
 # as type checkers will complain
 # about using a generic and would prefer "list[int]" to "list".
 TargetShape: TypeAlias = tuple | list | ndarray | None
-
 Threshold: TypeAlias = Scalar | str
-
 Tfce: TypeAlias = bool
 Title: TypeAlias = str | None
 Tr: TypeAlias = Scalar

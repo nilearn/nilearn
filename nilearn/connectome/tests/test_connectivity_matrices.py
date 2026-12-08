@@ -959,9 +959,27 @@ def test_confounds_connectome_measure():
     )
     assert isinstance(cleaned_vectors, np.ndarray)
 
-    # Confounds as pandas DataFrame
-    confounds_df = DataFrame(confounds[:10])
-    correlation_measure.fit_transform(signals, confounds=confounds_df)
+
+def test_confounds_connectome_measure_dataframes(
+    dataframe_backend,  # noqa : ARG001
+    to_dataframe_backend,
+):
+    """Smoke test too ensure dataframes can be used as confounds inputs.
+
+    Test both polars and pandas.
+    """
+    n_subjects = 10
+
+    signals, confounds = _signals(n_subjects)
+
+    correlation_measure = ConnectivityMeasure(
+        kind="correlation", vectorize=True
+    )
+
+    df = DataFrame(confounds[:10])
+    correlation_measure.fit_transform(
+        signals, confounds=to_dataframe_backend(df)
+    )
 
 
 def test_confounds_connectome_measure_errors(signals):
