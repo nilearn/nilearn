@@ -19,6 +19,7 @@ from nilearn._utils.niimg import (
 )
 from nilearn._utils.numpy_conversions import get_target_dtype
 from nilearn._utils.testing import write_imgs_to_path
+from nilearn.conftest import _img_3d_ones
 from nilearn.image import get_data, new_img_like
 
 
@@ -273,15 +274,18 @@ def test_repr_niimgs_with_niimg_pathlib():
     assert repr_niimgs(list_of_paths, shorten=False) == long_list_of_paths
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("shorten", [True, False])
 def test_repr_niimgs_with_niimg(
-    shorten, tmp_path, affine_eye, img_3d_ones_eye, shape_3d_default
+    shorten, tmp_path, affine_eye, shape_3d_default
 ):
     """Test repr_niimgs with actual image objects.
 
     Shorten has no effect in this case.
     """
+    # saving modifies the image: do not use the img_3d_ones_eye fixture
+    # as it would be shared across threads
+    img_3d_ones_eye = _img_3d_ones()
+
     assert repr_niimgs(img_3d_ones_eye, shorten=shorten).replace(
         "10L", "10"
     ) == (

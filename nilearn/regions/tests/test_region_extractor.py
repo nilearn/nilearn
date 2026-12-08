@@ -1,12 +1,14 @@
 """Test Region Extractor and its functions."""
 
+from copy import deepcopy
+
 import numpy as np
 import pytest
 from nibabel import Nifti1Image
 from scipy.ndimage import label
 
 from nilearn._utils.data_gen import generate_labeled_regions, generate_maps
-from nilearn.conftest import _img_4d_zeros
+from nilearn.conftest import _affine_eye, _img_4d_zeros
 from nilearn.exceptions import DimensionError
 from nilearn.image import get_data, threshold_img
 from nilearn.regions import (
@@ -84,19 +86,23 @@ def test_invalid_thresholds_in_threshold_maps_ratio(
         _threshold_maps_ratio(maps_img=dummy_map, threshold=invalid_threshold)
 
 
-@pytest.mark.thread_unsafe
+@pytest.mark.ai_generated
 def test_nans_threshold_maps_ratio(maps, affine_eye):
     """Smoke test _threshold_maps_ratio on maps with NaNs."""
-    data = get_data(maps)
+    # modified in place, and the fixture is shared across threads
+    data = get_data(maps).copy()
     data[:, :, 0] = np.nan
 
     maps_img = Nifti1Image(data, affine_eye)
     _threshold_maps_ratio(maps_img, threshold=0.8)
 
 
-@pytest.mark.thread_unsafe
+@pytest.mark.ai_generated
 def test_threshold_maps_ratio(maps):
     """Check _threshold_maps_ratio with randomly generated maps."""
+    # modified in place, and the fixture is shared across threads
+    maps = deepcopy(maps)
+
     # test that there is no side effect
     get_data(maps)[:3] = 100
     maps_data = get_data(maps).copy()
@@ -146,12 +152,15 @@ def test_connected_regions_3d(map_img_3d, extract_type):
     assert connected_extraction_3d_img.shape[-1] >= 1
 
 
-@pytest.mark.thread_unsafe
+@pytest.mark.ai_generated
 def test_connected_regions_different_results_with_different_mask_images(
     maps_and_mask,
 ):
     """Check mask_img restricts the extracted regions."""
     maps, mask_img = maps_and_mask
+    # modified in place, and the fixture is shared across threads
+    mask_img = deepcopy(mask_img)
+
     # Test input mask_img
     mask = get_data(mask_img)
     mask[1, 1, 1] = 0
@@ -347,10 +356,11 @@ def test_high_resolution_image(affine_eye, n_regions, shape_3d_large):
     assert extract_ratio.regions_img_.shape[-1] >= n_regions
 
 
-@pytest.mark.thread_unsafe
-def test_zeros_affine_diagonal(affine_eye, n_regions):
+def test_zeros_affine_diagonal(n_regions):
     """Check region extraction with zeros on affine diagonal."""
-    affine = affine_eye
+    # affine modified in place: do not use the affine_eye fixture
+    # as it would be shared across threads
+    affine = _affine_eye()
     affine[[0, 1]] = affine[[1, 0]]  # permutes first and second lines
     maps, _ = generate_maps(
         shape=[40, 40, 40],

@@ -13,7 +13,7 @@ from sklearn.exceptions import EfficiencyWarning
 
 from nilearn import datasets, image
 from nilearn._utils import data_gen
-from nilearn.conftest import _surf_img_1d
+from nilearn.conftest import _img_3d_rand, _img_4d_rand_eye, _surf_img_1d
 from nilearn.image import resampling
 from nilearn.surface.surface import (
     FileMesh,
@@ -1232,9 +1232,13 @@ def test_save_dtype(tmp_path, dtype):
     img.data.to_filename(tmp_path / "data.gii")
 
 
-@pytest.mark.thread_unsafe
-def test_load_from_volume_3d_nifti(img_3d_rand_eye, surf_mesh, tmp_path):
+@pytest.mark.ai_generated
+def test_load_from_volume_3d_nifti(surf_mesh, tmp_path):
     """Instantiate surface image with 3D Niftiimage object or file for data."""
+    # saving modifies the image: do not use the img_3d_rand_eye fixture
+    # as it would be shared across threads
+    img_3d_rand_eye = _img_3d_rand()
+
     SurfaceImage.from_volume(mesh=surf_mesh, volume_img=img_3d_rand_eye)
 
     img_3d_rand_eye.to_filename(tmp_path / "tmp.nii.gz")
@@ -1245,9 +1249,12 @@ def test_load_from_volume_3d_nifti(img_3d_rand_eye, surf_mesh, tmp_path):
     )
 
 
-@pytest.mark.thread_unsafe
-def test_load_from_volume_4d_nifti(img_4d_rand_eye, surf_mesh, tmp_path):
+def test_load_from_volume_4d_nifti(surf_mesh, tmp_path):
     """Instantiate surface image with 4D Niftiimage object or file for data."""
+    # saving modifies the image: do not use the img_4d_rand_eye fixture
+    # as it would be shared across threads
+    img_4d_rand_eye = _img_4d_rand_eye()
+
     img = SurfaceImage.from_volume(mesh=surf_mesh, volume_img=img_4d_rand_eye)
     # check that we have the correct number of time points
     assert img.shape[1] == img_4d_rand_eye.shape[3]

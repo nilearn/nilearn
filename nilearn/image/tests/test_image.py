@@ -40,6 +40,8 @@ from nilearn._utils.testing import (
 from nilearn.conftest import (
     _affine_eye,
     _img_3d_rand,
+    _img_4d_zeros,
+    _img_ones,
     _rng,
     _shape_4d_default,
     _surf_img_1d,
@@ -1504,7 +1506,7 @@ def test_threshold_surf_img_1d_with_mask(
         assert len(data[np.nonzero(data)]) == expected_n_non_zero[hemi]
 
 
-@pytest.mark.thread_unsafe
+@pytest.mark.ai_generated
 @pytest.mark.parametrize(
     "threshold, expected_n_non_zero, two_sided",
     [
@@ -1519,7 +1521,7 @@ def test_threshold_surf_img_1d_with_mask(
     ],
 )
 def test_threshold_surf_img_1d_negative_values(
-    surf_img_1d, threshold, expected_n_non_zero, two_sided
+    threshold, expected_n_non_zero, two_sided
 ):
     """Check number of elements surviving thresholding 1D surface image.
 
@@ -1530,6 +1532,9 @@ def test_threshold_surf_img_1d_negative_values(
     For left hemisphere: -41 < values < -9
     For right hemisphere: 9 < values < 50
     """
+    # image modified in place: do not use the surf_img_1d fixture
+    # as it would be shared across threads
+    surf_img_1d = _surf_img_1d()
     surf_img_1d.data.parts["left"] *= -10
 
     with (
@@ -1545,7 +1550,6 @@ def test_threshold_surf_img_1d_negative_values(
         assert len(data[np.nonzero(data)]) == expected_n_non_zero[hemi]
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
     "threshold, two_sided, expected",
     [
@@ -1637,16 +1641,17 @@ def test_threshold_img_threshold_n_clusters(stat_img_test_data):
     assert np.sum(thr_img.get_fdata() == 4) == 8
 
 
-@pytest.mark.thread_unsafe
-def test_threshold_img_no_copy_surface(surf_img_1d):
+def test_threshold_img_no_copy_surface():
     """Test copy=False on surface data.
 
     Check that not copying does mutate the original image.
     """
     threshold = 15
-    input_img = surf_img_1d
+    # image modified in place: do not use the surf_img_1d fixture
+    # as it would be shared across threads
+    input_img = _surf_img_1d()
     result = threshold_img(input_img, threshold=threshold, copy=False)
-    assert_surface_image_equal(result, surf_img_1d)
+    assert_surface_image_equal(result, input_img)
 
 
 def test_threshold_img_copy_surface(surf_img_1d):
@@ -1661,7 +1666,7 @@ def test_threshold_img_copy_surface(surf_img_1d):
         assert_surface_image_equal(result, surf_img_1d)
 
 
-@pytest.mark.thread_unsafe
+@pytest.mark.ai_generated
 def test_threshold_img_copy_volume(img_4d_ones_eye):
     """Test the behavior of threshold_img's copy parameter."""
     threshold = 1.1
@@ -1675,7 +1680,9 @@ def test_threshold_img_copy_volume(img_4d_ones_eye):
     assert_array_equal(get_data(thr_img), np.zeros(_shape_4d_default()))
 
     # Check that not copying does mutate.
-    img_to_mutate = img_4d_ones_eye
+    # image modified in place: do not use the img_4d_ones_eye fixture
+    # as it would be shared across threads
+    img_to_mutate = _img_ones(_shape_4d_default(), _affine_eye())
 
     with pytest.warns(UserWarning, match="must not exceed"):
         thr_img = threshold_img(img_to_mutate, threshold, copy=False)
@@ -1890,19 +1897,20 @@ def test_binarize_img(img_4d_rand_eye):
     assert_array_equal(img2.dataobj, img3.dataobj)
 
 
-@pytest.mark.thread_unsafe
-def test_binarize_img_surface(surf_img_1d):
+def test_binarize_img_surface():
     """Test binarize_img on surface data."""
-    img = surf_img_1d
+    # image modified in place: do not use the surf_img_1d fixture
+    # as it would be shared across threads
+    img = _surf_img_1d()
     for k, v in img.data.parts.items():
         img.data.parts[k] = v + 1
     # Test that all output values are 1.
-    img1 = binarize_img(surf_img_1d)
+    img1 = binarize_img(img)
 
     assert_array_equal(np.unique(get_surface_data(img1)), np.array([1]))
 
     # Test that it works with threshold
-    img2 = binarize_img(surf_img_1d, threshold=9)
+    img2 = binarize_img(img, threshold=9)
     assert_array_equal(np.unique(get_surface_data(img2)), np.array([0, 1]))
 
 
@@ -2936,9 +2944,12 @@ def test_iter_check_niimgs_error():
         list(iter_check_niimg(nofile_path))
 
 
-@pytest.mark.ai_generated
-def test_iter_check_niimgs(tmp_path, img_4d_zeros_eye):
+def test_iter_check_niimgs(tmp_path):
     """Test iter_check_niimg on file on disk and regular 5D image."""
+    # saving modifies the image: do not use the img_4d_zeros_eye fixture
+    # as it would be shared across threads
+    img_4d_zeros_eye = _img_4d_zeros()
+
     # Create a test file
     filename = tmp_path / "nilearn_test.nii"
     img_4d_zeros_eye.to_filename(filename)
