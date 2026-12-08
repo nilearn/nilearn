@@ -1,5 +1,6 @@
 """Common test for multi_pca, dict_learning, canica."""
 
+from copy import deepcopy
 from pathlib import Path
 
 import numpy as np
@@ -273,7 +274,7 @@ def test_transform_errors(
 
 
 @pytest.mark.slow
-@pytest.mark.thread_unsafe
+@pytest.mark.ai_generated
 @pytest.mark.parametrize("estimator", [CanICA, DictLearning])
 @pytest.mark.parametrize("data_type", ["nifti", "surface"])
 def test_pass_masker_arg_to_estimator(
@@ -341,7 +342,6 @@ def test_single_subject_score(canica_img, data_type, estimator):
     assert np.all(scores >= 0)
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("estimator", [CanICA, DictLearning])
 @pytest.mark.parametrize("data_type", ["nifti"])
 def test_single_subject_file(data_type, canica_img, estimator, tmp_path):
@@ -368,7 +368,8 @@ def test_single_subject_file(data_type, canica_img, estimator, tmp_path):
     # path
     est = clone(est)
     tmp_file = tmp_path / "tmp.nii.gz"
-    canica_img.to_filename(tmp_file)
+    # saving modifies the image, and the fixture is shared across threads
+    deepcopy(canica_img).to_filename(tmp_file)
 
     est.fit(tmp_file)
 
@@ -379,7 +380,6 @@ def test_single_subject_file(data_type, canica_img, estimator, tmp_path):
 
 
 @pytest.mark.slow
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("estimator", [CanICA, DictLearning])
 @pytest.mark.parametrize("data_type", ["nifti"])
 @pytest.mark.parametrize("n_subjects", [1, 3])
