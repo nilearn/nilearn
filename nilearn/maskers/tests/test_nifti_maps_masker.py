@@ -561,18 +561,18 @@ def test_maps_emptied_by_resampling_are_dropped(affine_eye, with_mask):
     check_signal_and_inverse_transform(masker, signals, expected_length=10)
 
 
-def _generate_img_maps_mask(affine, length, n_regions):
-    # Generate data
+def _generate_img_maps_mask(affine: np.ndarray, length: int, n_regions: int):
+    """Generate data, mask and label image \
+       that will mask some maps \
+       at fit time and some more at transform time \
+       when maps and mask are resampled to the data.
+    """
     shape1 = (7, 8, 9, length)
     fmri_img, _ = generate_random_img(shape1, affine=affine * 2)
 
-    # Generate mask that will mask some maps
-    # at fit time and some more at transform time
-    # when maps and mask are resampled to the data
     shape2 = (8, 9, 10, 1)
     _, mask_img = generate_random_img(shape2, affine=affine * 3)
 
-    # Generate label image
     shape3 = (16, 18, 20)
     maps_img, _ = generate_maps(shape3, n_regions, affine=affine * 3)
 
