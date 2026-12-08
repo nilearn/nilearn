@@ -6,6 +6,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 from nibabel import Nifti1Image, freesurfer, gifti, load, nifti1
+from nibabel.cifti2 import (
+    BrainModelAxis,
+    Cifti2Image,
+    LabelAxis,
+    ScalarAxis,
+    SeriesAxis,
+)
 from numpy.testing import assert_array_almost_equal, assert_array_equal
 from scipy.spatial import Delaunay
 from scipy.stats import pearsonr
@@ -1259,6 +1266,197 @@ def test_load_from_volume_4d_nifti(img_4d_rand_eye, surf_mesh, tmp_path):
         mesh=surf_mesh,
         volume_img=tmp_path / "tmp.nii.gz",
     )
+
+
+def _make_cifti_img(
+    n_maps=3, kind="dtseries", with_volume=False, left_only=False
+):
+    """Build a small CIFTI-2 image matching the surf_mesh fixture.
+
+    The left part of the surf_mesh fixture has 4 vertices
+    and the right part 5 vertices.
+    Vertex 2 of the left mesh and vertices 1 and 3 of the right mesh
+    are not sampled: they stand for the medial wall.
+    """
+    left_vertices = [0, 1, 3]
+    right_vertices = [0, 2, 4]
+    names = ["CIFTI_STRUCTURE_CORTEX_LEFT"] * len(left_vertices)
+    vertices = list(left_vertices)
+    if not left_only:
+        names += ["CIFTI_STRUCTURE_CORTEX_RIGHT"] * len(right_vertices)
+        vertices += list(right_vertices)
+    voxels = None
+    affine = None
+    volume_shape = None
+    if with_volume:
+        names += ["CIFTI_STRUCTURE_THALAMUS_LEFT"] * 2
+        vertices += [-1, -1]
+        voxels = np.asarray(
+            [[-1, -1, -1]] * (len(vertices) - 2) + [[0, 0, 0], [0, 0, 1]]
+        )
+        affine = np.eye(4)
+        volume_shape = (1, 1, 2)
+    axis = BrainModelAxis(
+        names,
+        vertex=np.asarray(vertices),
+        voxel=voxels,
+        affine=affine,
+        volume_shape=volume_shape,
+        nvertices={
+            "CIFTI_STRUCTURE_CORTEX_LEFT": 4,
+            "CIFTI_STRUCTURE_CORTEX_RIGHT": 5,
+        },
+    )
+    n_grayordinates = len(names)
+    data = np.arange(n_maps * n_grayordinates, dtype=np.float32).reshape(
+        n_maps, n_grayordinates
+    )
+    if kind == "dtseries":
+        data_axis = SeriesAxis(0, 2.0, n_maps)
+    elif kind == "dscalar":
+        data_axis = ScalarAxis([f"map_{i}" for i in range(n_maps)])
+    elif kind == "dlabel":
+        data_axis = LabelAxis(
+            ["parcel_0", "parcel_1"],
+            {0: ("none", (0, 0, 0, 0)), 1: ("parcel", (1, 0, 0, 1))},
+        )
+        data = np.zeros((2, n_grayordinates), dtype=np.int32)
+    else:
+        raise ValueError(f"Unknown kind: {kind}")
+    return Cifti2Image(data, header=(data_axis, axis))
+
+
+def test_from_cifti_dtseries(surf_mesh, tmp_path):
+    """Load a dtseries CIFTI file into a SurfaceImage."""
+    cifti_file = tmp_path / "test.dtseries.nii"
+    _make_cifti_img(n_maps=3).to_filename(cifti_file)
+
+    img = SurfaceImage.from_cifti(mesh=surf_mesh, cifti_img=cifti_file)
+
+    assert img.shape == (9, 3)
+    # data are placed at the sampled vertices ...
+    assert_array_equal(img.data.parts["left"][0], [0, 6, 12])
+    assert_array_equal(img.data.parts["left"][1], [1, 7, 13])
+    assert_array_equal(img.data.parts["left"][3], [2, 8, 14])
+    assert_array_equal(img.data.parts["right"][0], [3, 9, 15])
+    assert_array_equal(img.data.parts["right"][2], [4, 10, 16])
+    assert_array_equal(img.data.parts["right"][4], [5, 11, 17])
+    # ... and the medial wall is filled with zeros
+    assert_array_equal(img.data.parts["left"][2], [0, 0, 0])
+    assert_array_equal(img.data.parts["right"][1], [0, 0, 0])
+    assert_array_equal(img.data.parts["right"][3], [0, 0, 0])
+
+
+def test_from_cifti_dscalar(surf_mesh, tmp_path):
+    """Load a dscalar CIFTI file into a SurfaceImage."""
+    cifti_file = tmp_path / "test.dscalar.nii"
+    _make_cifti_img(n_maps=2, kind="dscalar").to_filename(cifti_file)
+
+    img = SurfaceImage.from_cifti(mesh=surf_mesh, cifti_img=str(cifti_file))
+
+    assert img.shape == (9, 2)
+    assert_array_equal(img.data.parts["left"][0], [0, 6])
+    assert_array_equal(img.data.parts["right"][4], [5, 11])
+
+
+def test_from_cifti_accepts_cifti_image(surf_mesh):
+    """Pass an in-memory Cifti2Image instead of a file path."""
+    img = SurfaceImage.from_cifti(mesh=surf_mesh, cifti_img=_make_cifti_img())
+    assert img.shape == (9, 3)
+
+
+def test_from_cifti_ignores_volume_structures(surf_mesh):
+    """Subcortical voxels in the file are dropped with a warning."""
+    with pytest.warns(UserWarning, match="2 subcortical grayordinates"):
+        img = SurfaceImage.from_cifti(
+            mesh=surf_mesh, cifti_img=_make_cifti_img(with_volume=True)
+        )
+    assert img.shape == (9, 3)
+    # the 2 volume grayordinates sit after the 6 cortical ones,
+    # so the cortical values shift accordingly
+    assert_array_equal(img.data.parts["left"][0], [0, 8, 16])
+    assert_array_equal(img.data.parts["right"][4], [5, 13, 21])
+
+
+def test_from_cifti_fill_value(surf_mesh):
+    """Unsampled vertices take fill_value instead of zero."""
+    img = SurfaceImage.from_cifti(
+        mesh=surf_mesh, cifti_img=_make_cifti_img(), fill_value=np.nan
+    )
+    assert np.isnan(img.data.parts["left"][2]).all()
+    assert np.isnan(img.data.parts["right"][1]).all()
+    assert np.isnan(img.data.parts["right"][3]).all()
+    # sampled vertices are untouched
+    assert_array_equal(img.data.parts["left"][0], [0, 6, 12])
+    assert_array_equal(img.data.parts["right"][4], [5, 11, 17])
+
+    img = SurfaceImage.from_cifti(
+        mesh=surf_mesh, cifti_img=_make_cifti_img(), fill_value=-1
+    )
+    assert_array_equal(img.data.parts["left"][2], [-1, -1, -1])
+    assert_array_equal(img.data.parts["right"][1], [-1, -1, -1])
+
+
+def test_from_cifti_single_hemisphere(surf_mesh):
+    """A CIFTI file with a single cortex works with a matching mesh."""
+    mesh = PolyMesh(left=surf_mesh.parts["left"])
+    img = SurfaceImage.from_cifti(
+        mesh=mesh, cifti_img=_make_cifti_img(left_only=True)
+    )
+    assert img.shape == (4, 3)
+
+
+def test_from_cifti_dtype(surf_mesh):
+    """The dtype parameter is enforced on the data."""
+    img = SurfaceImage.from_cifti(
+        mesh=surf_mesh, cifti_img=_make_cifti_img(), dtype=np.float32
+    )
+    assert img.data.parts["left"].dtype == np.float32
+    assert img.data.parts["right"].dtype == np.float32
+
+
+def test_from_cifti_error_not_cifti(surf_mesh, tmp_path):
+    """A non-CIFTI file raises a TypeError."""
+    nifti_file = tmp_path / "test.nii.gz"
+    Nifti1Image(np.zeros((2, 2, 2)), np.eye(4)).to_filename(nifti_file)
+    with pytest.raises(TypeError, match="CIFTI"):
+        SurfaceImage.from_cifti(mesh=surf_mesh, cifti_img=nifti_file)
+
+
+def test_from_cifti_error_dlabel(surf_mesh):
+    """A dlabel file raises a ValueError."""
+    with pytest.raises(ValueError, match="dlabel"):
+        SurfaceImage.from_cifti(
+            mesh=surf_mesh, cifti_img=_make_cifti_img(kind="dlabel")
+        )
+
+
+def test_from_cifti_error_no_cortex(surf_mesh):
+    """A CIFTI file without cortical structures raises a ValueError."""
+    axis = BrainModelAxis(
+        ["CIFTI_STRUCTURE_THALAMUS_LEFT"] * 2,
+        vertex=[-1, -1],
+        voxel=[[0, 0, 0], [0, 0, 1]],
+        affine=np.eye(4),
+        volume_shape=(1, 1, 2),
+    )
+    cifti_img = Cifti2Image(
+        np.zeros((2, 2), dtype=np.float32),
+        header=(SeriesAxis(0, 2.0, 2), axis),
+    )
+    with pytest.raises(ValueError, match="No cortical structure"):
+        SurfaceImage.from_cifti(mesh=surf_mesh, cifti_img=cifti_img)
+
+
+def test_from_cifti_error_mesh_mismatch():
+    """A mesh with the wrong number of vertices raises a ValueError."""
+    coords = np.asarray([[0.0, 0, 0], [1, 0, 0], [0, 1, 0]])
+    faces = np.asarray([[0, 1, 2]])
+    mesh = PolyMesh(
+        left=InMemoryMesh(coords, faces), right=InMemoryMesh(coords, faces)
+    )
+    with pytest.raises(ValueError, match="does not match number of vertices"):
+        SurfaceImage.from_cifti(mesh=mesh, cifti_img=_make_cifti_img())
 
 
 def test_surface_image_error():
