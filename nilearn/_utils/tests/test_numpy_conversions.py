@@ -1,7 +1,5 @@
 """Test the numpy_conversions module."""
 
-from pathlib import Path
-
 import numpy as np
 import pytest
 
@@ -144,10 +142,10 @@ def test_as_ndarray(
         assert arr2.flags["C_CONTIGUOUS"]
 
 
-@pytest.mark.thread_unsafe
-def test_as_ndarray_memmap():
-    # memmap
-    filename = Path(__file__).parent / "data" / "mmap.dat"
+@pytest.mark.ai_generated
+def test_as_ndarray_memmap(tmp_path):
+    """Check as_ndarray on memory-mapped arrays."""
+    filename = tmp_path / "mmap.dat"
 
     # same dtype, no copy requested
     arr1 = np.memmap(filename, dtype="float32", mode="w+", shape=(5,))
