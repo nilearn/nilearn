@@ -1,6 +1,6 @@
 """Fixtures specific for maskers."""
 
-from contextlib import contextmanager, nullcontext
+from contextlib import nullcontext
 
 import numpy as np
 import pytest
@@ -12,7 +12,6 @@ from nilearn.maskers import NiftiLabelsMasker, NiftiMapsMasker
 from nilearn.surface import SurfaceImage
 
 
-@contextmanager
 def nifti_masker_context(estimator):
     """Manage warning when fitting NiftiMapsMasker with no data.
 
@@ -22,13 +21,13 @@ def nifti_masker_context(estimator):
     """
     # TODO (nilearn>=0.17.0) turn into an error
     if not isinstance(estimator, (NiftiMapsMasker, NiftiLabelsMasker)):
-        yield nullcontext()
+        return nullcontext()
     elif estimator.resampling_target == "data":
-        yield pytest.warns(
+        return pytest.warns(
             FutureWarning,
             match="resampling_target='data' was requested",
         )
-    yield nullcontext()
+    return nullcontext()
 
 
 def check_signal_and_inverse_transform(
