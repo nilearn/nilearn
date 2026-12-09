@@ -196,7 +196,6 @@ def check_doc(terms):
     """Check doc content."""
     folders_to_skip = [
         "_build",
-        "binder",
         "changes",
         "images",
         "includes",
