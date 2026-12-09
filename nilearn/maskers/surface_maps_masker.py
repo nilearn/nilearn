@@ -31,6 +31,7 @@ from nilearn.maskers.base_masker import (
 )
 from nilearn.nilearn_typing import (
     ColormapLike,
+    DataFrameLike,
     Detrend,
     DType,
     HighPass,
@@ -300,7 +301,10 @@ class SurfaceMapsMasker(ClassNamePrefixFeaturesOutMixin, _BaseSurfaceMasker):
     def transform_single_imgs(
         self,
         imgs,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
     ):
         """Extract signals from surface object.
@@ -312,7 +316,7 @@ class SurfaceMapsMasker(ClassNamePrefixFeaturesOutMixin, _BaseSurfaceMasker):
             Images to process.
             Mesh and data for both hemispheres/parts.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 

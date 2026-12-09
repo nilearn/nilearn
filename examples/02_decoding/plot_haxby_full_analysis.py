@@ -16,7 +16,7 @@ The masks were defined via a standard GLM-based analysis.
 
 .. admonition:: dataset
 
-    This example uses the :ref:`Haxby dataset <haxby_dataset>`.
+    This example uses the :ref:`Haxby dataset <haxby>`.
 """
 
 # We ignore some warnings that would otherwise
@@ -40,25 +40,37 @@ warnings.filterwarnings(
 
 import pandas as pd
 
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 
-haxby_dataset = datasets.fetch_haxby()
+haxby_dataset = fetch_haxby()
 func_filename = haxby_dataset.func[0]
 
+# %%
+# Load the events structure
+# -------------------------
+
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
-stimuli = labels["labels"]
+conditions = labels["labels"]
 
-task_mask = stimuli != "rest"
-
-categories = stimuli[task_mask].unique()
-run_labels = labels["chunks"][task_mask]
+run_labels = labels["chunks"]
 
 # %%
-# We index the volumes that do NOT correspond to a rest condition.
+# Restrict to the conditions of interest
+# --------------------------------------
+conditions_mask = conditions != "rest"
+
+categories = conditions[conditions_mask].unique()
+
+run_labels = run_labels[conditions_mask]
+
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
-task_data = index_img(func_filename, task_mask)
+task_data = index_img(func_filename, conditions_mask)
 
 # %%
 # Decoding on the different masks
@@ -98,7 +110,7 @@ for mask_name in mask_names:
     for category in categories:
         print(f"\tProcessing {category}")
 
-        classification_target = stimuli[task_mask] == category
+        classification_target = conditions[conditions_mask] == category
 
         decoder = Decoder(
             estimator="svc_l1",

@@ -1709,7 +1709,7 @@ def test_isnan_threshold_img_data(affine_eye, shape_3d_default):
 
     maps_img = Nifti1Image(data, affine_eye)
 
-    with pytest.warns(UserWarning, match="Non-finite values detected"):
+    with pytest.warns(RuntimeWarning, match="Non-finite values detected"):
         threshold_img(maps_img, threshold=0.8)
 
 
@@ -2375,6 +2375,18 @@ def test_concat_imgs_surface(surf_img_2d):
     for value in img.data.parts.values():
         assert value.ndim == 2
         assert value.dtype == np.float16
+
+
+def test_concat_imgs_single_surface_respects_dtype(surf_img_2d):
+    """Ensure concat_imgs assign proper dtype for surface images."""
+    input_img = surf_img_2d(3)
+    img = concat_imgs([input_img], dtype=np.float16)
+
+    assert all(value.dtype == np.float16 for value in img.data.parts.values())
+
+    img = concat_imgs([input_img])
+
+    assert all(value.dtype == np.float32 for value in img.data.parts.values())
 
 
 def test_concat_imgs_surface_1d_input_unchanged(surf_img_1d):

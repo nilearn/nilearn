@@ -8,6 +8,7 @@ import itertools
 import json
 import os
 import re
+import shutil
 import warnings
 from io import BytesIO
 from pathlib import Path
@@ -41,6 +42,7 @@ from nilearn.datasets._utils import (
     read_md5_sum_file,
     tree,
     uncompress_file,
+    zenodo_url,
 )
 from nilearn.datasets.struct import load_fsaverage
 from nilearn.image import check_niimg, get_data
@@ -60,7 +62,7 @@ from nilearn.surface import SurfaceImage
 # TODO (nilearn >= 0.17.0) remove decorator
 @rename_parameters({"subjects": "n_subjects"}, end_version="0.17.0")
 @fill_doc
-def fetch_haxby(
+def fetch_haxby(  # numpydoc ignore=RT05
     data_dir: DataDir = None,
     n_subjects: NSubject = (2,),
     fetch_stimuli: bool = False,
@@ -70,7 +72,8 @@ def fetch_haxby(
 ) -> TypedBunch[str, Any]:
     """Download and loads complete the Haxby dataset.
 
-    See :footcite:t:`Haxby2001`.
+    For more information,
+    see the :ref:`dataset description <haxby>`.
 
     .. nilearn_versionchanged:: 0.15.0
 
@@ -82,6 +85,7 @@ def fetch_haxby(
 
     %(n_subjects)s
         By default, 2nd subject will be loaded.
+        Maximum number of subjects is 6.
 
     fetch_stimuli : :obj:`bool`, default=False
         Indicate if stimuli images must be downloaded.
@@ -98,56 +102,11 @@ def fetch_haxby(
     data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
-        - 'anat': :obj:`list` of :obj:`str`.
-            Paths to anatomic images.
-
-        - 'func': :obj:`list` of :obj:`str`.
-            Paths to nifti file with :term:`BOLD` data.
-
-        - 'session_target': :obj:`list` of :obj:`str`.
-            Paths to text file containing run and target data.
-
-        - 'mask': :obj:`str`. Path to fullbrain mask file.
-
-        - 'mask_vt': :obj:`list` of :obj:`str`.
-            Paths to nifti ventral temporal mask file.
-
-        - 'mask_face': :obj:`list` of :obj:`str`.
-            Paths to nifti with face-responsive brain regions.
-
-        - 'mask_face_little': :obj:`list` of :obj:`str`.
-            Paths to nifti with face-responsive brain regions.
-            Spatially more constrained version of  ``mask_face``.
-
-        - 'mask_house': :obj:`list` of :obj:`str`.
-            Paths to nifti with house-responsive brain regions.
-
-        - 'mask_house_little': :obj:`list` of :obj:`str`.
-            Paths to nifti with house-responsive brain regions.
-            Spatially more constrained version of ``mask_house``.
-
-        - 't_r': :obj:`float`
-            Repetition time of the functional data.
+        %(haxby_content)s
 
     Notes
     -----
     %(fetcher_note)s
-
-    PyMVPA provides a tutorial making use of this dataset:
-    http://www.pymvpa.org/tutorial.html
-
-    More information about its structure:
-    http://dev.pymvpa.org/datadb/haxby2001.html
-
-    See `additional information
-    <https://www.science.org/doi/10.1126/science.1063736>`
-
-    Run 8 in subject 5 does not contain any task labels.
-    The anatomical image for subject 6 is unavailable.
-
-    References
-    ----------
-    .. footbibliography::
     """
     check_params(locals())
 
@@ -157,7 +116,7 @@ def fetch_haxby(
     )
     subject_mask = np.asarray(n_subjects) + 1
 
-    dataset_name = "haxby2001"
+    dataset_name = "haxby"
     data_dir = get_dataset_dir(
         dataset_name, data_dir=data_dir, verbose=verbose
     )
@@ -224,8 +183,6 @@ def fetch_haxby(
             Path(readme).parent, pattern="*.jpg", dictionary=True
         )
 
-    fdescr = get_dataset_descr(dataset_name)
-
     # return the data
     return Bunch(
         anat=files[7::n_files],
@@ -237,7 +194,7 @@ def fetch_haxby(
         mask_face_little=files[5::n_files],
         mask_house_little=files[6::n_files],
         mask=mask,
-        description=fdescr,
+        description=Description.from_registry(dataset_name),
         t_r=2.5,
         **kwargs,
     )
@@ -2431,9 +2388,9 @@ def fetch_language_localizer_demo_dataset(  # numpydoc ignore=RT05
     """
     check_params(locals())
 
-    url = "https://osf.io/nh987/download"
+    url = zenodo_url(24525274, "language_localizer.zip")
     # back up URL in case the one above fails
-    backup_url = "https://osf.io/3dj2a/download"
+    backup_url = "https://osf.io/nh987/download"
 
     main_folder = "fMRI-language-localizer-demo-dataset"
 
@@ -2441,40 +2398,32 @@ def fetch_language_localizer_demo_dataset(  # numpydoc ignore=RT05
         main_folder, data_dir=data_dir, verbose=verbose
     )
 
+    # Check for a file of the dataset and not just for a non-empty directory:
+    # an interrupted download leaves a partial file behind.
+    # The archive is uncompressed by fetch_files in a temporary directory
+    # so its content is only moved to dataset_dir if everything went well.
+    target_file = "dataset_description.json"
+    opts = {"move": f"{main_folder}.zip", "uncompress": True}
     try:
-        # The files_spec needed for fetch_files
-        files_spec = [
-            (f"{main_folder}.zip", url, {"move": f"{main_folder}.zip"})
-        ]
-        # Only download if directory is empty
-        # Directory will have been created by the call to get_dataset_dir above
-        if not list(dataset_dir.iterdir()):
-            downloaded_files = fetch_files(
-                dataset_dir, files_spec, resume=True, verbose=verbose
-            )
-            uncompress_file(downloaded_files[0])
+        fetch_files(dataset_dir, [(target_file, url, opts)], verbose=verbose)
     except Exception:
-        # The files_spec needed for fetch_files
-        files_spec = [
-            (f"{main_folder}.zip", backup_url, {"move": f"{main_folder}.zip"})
-        ]
-        # Only download if directory is empty
-        # Directory will have been created by the call to get_dataset_dir above
-        if not list(dataset_dir.iterdir()):
-            downloaded_files = fetch_files(
-                dataset_dir, files_spec, resume=True, verbose=verbose
-            )
-            uncompress_file(downloaded_files[0])
+        fetch_files(
+            dataset_dir, [(target_file, backup_url, opts)], verbose=verbose
+        )
+
+    # Remove what is left of interrupted downloads,
+    # so it is not listed as part of the dataset.
+    for partial_file in list(dataset_dir.glob("*/*.part")):
+        shutil.rmtree(partial_file.parent, ignore_errors=True)
 
     file_list = [
         str(path) for path in dataset_dir.rglob("*") if path.is_file()
     ]
 
-    description = Description.from_registry("language_localizer_demo")
     return Bunch(
         data_dir=str(dataset_dir),
         func=sorted(file_list),
-        description=description,
+        description=Description.from_registry("language_localizer_demo"),
     )
 
 
@@ -2530,7 +2479,9 @@ def fetch_ds000030_urls(
     check_params(locals())
 
     DATA_PREFIX = "ds000030/ds000030_R1.0.4/uncompressed"
-    FILE_URL = "https://osf.io/86xj7/download"
+    FILE_URL = zenodo_url(
+        24504835, "nilearn_fetcher_openneuro_dataset_urls.json"
+    )
 
     dataset_dir = get_dataset_dir(
         DATA_PREFIX,
@@ -2852,7 +2803,7 @@ def fetch_localizer_first_level(  # numpydoc ignore=RT05
     """
     check_params(locals())
 
-    url = "https://osf.io/2bqxn/download"
+    url = zenodo_url(24504517, "localizer_first_level.zip")
     epi_img = "sub-12069_task-localizer_space-MNI305.nii.gz"
     events = "sub-12069_task-localizer_events.tsv"
     opts = {"uncompress": True}
