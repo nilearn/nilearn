@@ -146,6 +146,53 @@ def test_plot_matrix_empty_labels():
 
     plot_matrix(mat, labels=col_labels)
 
+@pytest.mark.thread_unsafe
+@pytest.mark.parametrize("tri", VALID_TRI_VALUES)
+def test_plot_matrix_symmetric_range(tri):
+    """Check color range is centered on 0 for data with both signs.
+
+    Regression test for https://github.com/nilearn/nilearn/issues/4293
+    """
+    mat = np.array([[0.1, -0.2, 0.3], [-0.2, 0.1, -1.0], [0.3, -1.0, 0.1]])
+
+    display = plot_matrix(mat, tri=tri)
+
+    assert display.get_clim() == (-1.0, 1.0)
+
+@pytest.mark.thread_unsafe
+def test_plot_matrix_symmetric_range_ignores_masked_values():
+    """Check values masked out by ``tri`` do not affect the color range."""
+    mat = np.array([[0.5, -5.0], [-0.2, 1.0]])
+
+    display = plot_matrix(mat, tri="diag")
+
+    assert display.get_clim() == (-1.0, 1.0)
+
+@pytest.mark.thread_unsafe
+def test_plot_matrix_range_non_negative():
+    """Check color range is not made symmetric for non-negative matrices."""
+    mat = np.array([[1.0, 0.2], [0.2, 3.0]])
+
+    display = plot_matrix(mat)
+
+    assert display.get_clim() == (0.2, 3.0)
+
+@pytest.mark.thread_unsafe
+@pytest.mark.parametrize(
+    "kwargs, expected",
+    [
+        ({"vmin": -0.5, "vmax": 2.0}, (-0.5, 2.0)),
+        ({"vmax": 2.0}, (-0.2, 2.0)),
+        ({"norm": mpl.colors.Normalize(-0.5, 2.0)}, (-0.5, 2.0)),
+    ],
+)
+def test_plot_matrix_range_user_defined(kwargs, expected):
+    """Check user defined vmin, vmax or norm are not modified."""
+    mat = np.array([[1.0, -0.2], [-0.2, 1.0]])
+
+    display = plot_matrix(mat, **kwargs)
+
+    assert display.get_clim() == expected
 
 @pytest.mark.skipif(
     not is_gil_enabled(),
