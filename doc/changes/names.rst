@@ -33,6 +33,8 @@
 .. _Alisha Kodibagkar: https://github.com/alishakodibagkar/
 
 
+.. _Amirali Moradniaei: https://github.com/AtomicGlance
+
 .. _Ana Luisa Pinho: https://github.com/alpinho
 
 .. _Anand Joshi: https://github.com/ajoshiusc
@@ -160,6 +162,8 @@
 .. _Ian Abenes: https://github.com/boredStats
 
 .. _Idrissa Traore: https://github.com/badrinini
+
+.. _Ilyass Emssaad: https://github.com/eliem08
 
 .. _Ishaan Gupta: https://github.com/guptaishaan
 

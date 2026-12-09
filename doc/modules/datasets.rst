@@ -158,7 +158,7 @@ Datasets descriptions
     description/development_fmri.rst
     description/ds000030.rst
     description/fiac.rst
-    description/haxby2001.rst
+    description/haxby.rst
     description/language_localizer_demo.rst
     description/localizer_first_level.rst
     description/miyawaki2008.rst
