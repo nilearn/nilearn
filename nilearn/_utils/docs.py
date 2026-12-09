@@ -732,6 +732,12 @@ docdict["imgs_list"] = """
 imgs_list : :obj:`list` of Niimg-like objects
     See :ref:`extracting_data`.
 """
+# linewidth
+docdict["label_maps"] = """
+label_maps : iterable of :obj:`str` or None, default=None
+    Name of each map in the maps_img.
+    The length of the iterable must match that of the maps_img.
+"""
 
 # linewidth
 docdict["linewidths"] = """

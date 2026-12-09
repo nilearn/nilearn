@@ -24,7 +24,10 @@ from nilearn.image import (
     resample_img,
 )
 from nilearn.image.image import check_same_fov
-from nilearn.maskers._mixin import _MaskerReportDefaults
+from nilearn.maskers._mixin import (
+    _MapsMaskerMixin,
+    _MaskerReportDefaults,
+)
 from nilearn.maskers._utils import compute_middle_image
 from nilearn.maskers.base_masker import (
     BaseMasker,
@@ -72,7 +75,9 @@ class _ExtractionFunctor:
 
 
 @fill_doc
-class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
+class NiftiMapsMasker(
+    _MapsMaskerMixin, ClassNamePrefixFeaturesOutMixin, BaseMasker
+):
     """Class for extracting data from Niimg-like objects \
        using maps of potentially overlapping brain regions.
 
@@ -100,6 +105,8 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
     mask_img : 3D niimg-like object or None, default=None
         See :ref:`extracting_data`.
         Mask to apply to regions before extracting signals.
+
+    %(label_maps)s
 
     allow_overlap : :obj:`bool`, default=True
         If False, an error is raised if the maps overlaps (ie at least two
@@ -161,6 +168,9 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
     ----------
     %(clean_args_)s
 
+    label_maps_ : iterable of :obj:`str`
+        Name of each map in the maps_img_.
+
     maps_img_ : :obj:`nibabel.nifti1.Nifti1Image`
         The maps mask of the data.
 
@@ -200,6 +210,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         self,
         maps_img: NiimgLike | None = None,
         mask_img: NiimgLike | None = None,
+        label_maps: list[str] | None = None,
         allow_overlap: bool = True,
         smoothing_fwhm: SmoothingFwhm = None,
         standardize: Standardize = None,
@@ -220,6 +231,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
     ):
         self.maps_img = maps_img
         self.mask_img = mask_img
+        self.label_maps = label_maps
 
         # Maps Masker parameter
         self.allow_overlap = allow_overlap
@@ -373,6 +385,9 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
 
         self.maps_img_ = deepcopy(maps_img)
         self.maps_img_ = check_niimg(self.maps_img_, atleast_4d=True)
+
+        self._check_label_maps(self.maps_img_.shape[3])
+
         self.maps_img_ = clean_img(
             self.maps_img_,
             detrend=False,
@@ -469,6 +484,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
                 "mask": self.mask_img_,
                 "dim": None,
                 "images": imgs,
+                "label_maps": self.label_maps_,
             }
             if imgs is not None:
                 imgs, dims = compute_middle_image(imgs)

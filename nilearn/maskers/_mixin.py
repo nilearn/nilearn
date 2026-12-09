@@ -474,6 +474,53 @@ class _LabelMaskerMixin:
         )
 
 
+class _MapsMaskerMixin:
+    """Mixin class for maps maskers."""
+
+    label_maps: list[str] | None
+    label_maps_: list[str]
+
+    def _check_label_maps(self, n_maps: int) -> None:
+        """Validate label_maps and set label_maps_.
+
+        Parameters
+        ----------
+        n_maps : :obj:`int`
+            Number of maps in the maps image.
+        """
+        if self.label_maps is None:
+            self.label_maps_ = [str(x) for x in range(n_maps)]
+            return
+
+        if any(not isinstance(x, str) for x in self.label_maps):
+            types = {x.__class__.__name__ for x in self.label_maps}
+            raise TypeError(
+                "'label_maps' must be an iterable of str. "
+                f"Got an iterable of {types}"
+            )
+        if len(self.label_maps) != n_maps:
+            raise ValueError(
+                "'label_maps' must be of same length "
+                "as the maps img. "
+                f"'maps_img' contains {n_maps} maps "
+                "and 'label_maps' contains "
+                f"{len(self.label_maps)} values."
+            )
+        self.label_maps_ = list(self.label_maps)
+
+    def get_feature_names_out(self, input_features=None) -> np.ndarray:
+        """Get output feature names for transformation.
+
+        Parameters
+        ----------
+        input_features : default=None
+            Only for sklearn API compatibility.
+        """
+        del input_features
+        check_is_fitted(self)
+        return np.asarray(self.label_maps_, dtype=object)
+
+
 class _MaskerReportDefaults(_ReportDefaults, total=False):
     """Type of the default content of masker reports."""
 
