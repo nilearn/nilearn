@@ -9,7 +9,7 @@ from nilearn._utils.data_gen import generate_labeled_regions, generate_maps
 from nilearn.conftest import _img_4d_zeros
 from nilearn.exceptions import DimensionError
 from nilearn.image import get_data, threshold_img
-from nilearn.maskers.tests.conftest import _nifti_masker_context
+from nilearn.maskers.tests.conftest import nifti_masker_context
 from nilearn.regions import (
     RegionExtractor,
     connected_label_regions,
@@ -251,11 +251,11 @@ def test_fit_and_transform(maps_and_mask):
     mask_data[1, 1, 1] = 0
 
     extractor_without_mask = RegionExtractor(maps)
-    with _nifti_masker_context(extractor_without_mask):
+    with nifti_masker_context(extractor_without_mask):
         extractor_without_mask.fit()
 
     extractor_with_mask = RegionExtractor(maps, mask_img=mask_img)
-    with _nifti_masker_context(extractor_with_mask):
+    with nifti_masker_context(extractor_with_mask):
         extractor_with_mask.fit()
 
     assert not np.all(
@@ -271,7 +271,7 @@ def test_strategy_ratio_n_voxels(maps):
     extract_ratio = RegionExtractor(
         maps, threshold=0.2, thresholding_strategy="ratio_n_voxels"
     )
-    with _nifti_masker_context(extract_ratio):
+    with nifti_masker_context(extract_ratio):
         extract_ratio.fit()
 
     assert extract_ratio.regions_img_ != ""
@@ -293,7 +293,7 @@ def test_two_sided(maps):
         min_region_size=min_region_size,
         extractor="connected_components",
     )
-    with _nifti_masker_context(extract_ratio1):
+    with nifti_masker_context(extract_ratio1):
         extract_ratio1.fit()
 
     extract_ratio2 = RegionExtractor(
@@ -305,7 +305,7 @@ def test_two_sided(maps):
         extractor="connected_components",
     )
 
-    with _nifti_masker_context(extract_ratio2):
+    with nifti_masker_context(extract_ratio2):
         extract_ratio2.fit()
 
     assert not np.array_equal(
@@ -325,7 +325,7 @@ def test_strategy_percentile(maps_and_mask):
         mask_img=mask_img,
         two_sided=True,
     )
-    with _nifti_masker_context(extractor):
+    with nifti_masker_context(extractor):
         extractor.fit()
 
     assert extractor.index_, np.ndarray
@@ -356,7 +356,7 @@ def test_high_resolution_image(affine_eye, n_regions, shape_3d_large):
         min_region_size=0.4,
     )
 
-    with _nifti_masker_context(extract_ratio):
+    with nifti_masker_context(extract_ratio):
         extract_ratio.fit()
 
     assert extract_ratio.regions_img_ != ""
@@ -378,7 +378,7 @@ def test_zeros_affine_diagonal(affine_eye, n_regions):
     extract_ratio = RegionExtractor(
         maps, threshold=0.2, thresholding_strategy="ratio_n_voxels"
     )
-    with _nifti_masker_context(extract_ratio):
+    with nifti_masker_context(extract_ratio):
         extract_ratio.fit()
 
     assert extract_ratio.regions_img_ != ""

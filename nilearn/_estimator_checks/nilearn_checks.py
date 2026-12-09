@@ -144,7 +144,7 @@ from nilearn.maskers import (
     SurfaceMasker,
 )
 from nilearn.maskers._mixin import _MultiMixin
-from nilearn.maskers.tests.conftest import _nifti_masker_context
+from nilearn.maskers.tests.conftest import nifti_masker_context
 from nilearn.maskers.tests.test_html_report import (
     generate_and_check_masker_report,
 )
@@ -2164,7 +2164,7 @@ def check_masker_compatibility_mask_image(estimator_orig) -> None:
 
     estimator = clone(estimator_orig)
     estimator.mask_img = mask_img
-    with _nifti_masker_context(estimator):
+    with nifti_masker_context(estimator):
         estimator.fit()
 
     with pytest.raises(TypeError):
@@ -2186,7 +2186,7 @@ def check_masker_no_mask_no_img(estimator) -> None:
         ):
             estimator.fit()
     else:
-        with _nifti_masker_context(estimator):
+        with nifti_masker_context(estimator):
             estimator.fit()
 
         assert estimator.mask_img_ is None
@@ -2270,7 +2270,7 @@ def check_masker_mask_img(estimator_orig) -> None:
     estimator.mask_img = binary_mask_img
     assert not hasattr(estimator, "mask_img_")
 
-    with _nifti_masker_context(estimator):
+    with nifti_masker_context(estimator):
         estimator.fit()
 
     _check_mask_img_(estimator)
@@ -2280,7 +2280,7 @@ def check_masker_mask_img(estimator_orig) -> None:
     estimator.mask_img = non_binary_mask_img
     assert not hasattr(estimator, "mask_img_")
 
-    with _nifti_masker_context(estimator):
+    with nifti_masker_context(estimator):
         estimator.fit()
 
     _check_mask_img_(estimator)
@@ -2295,7 +2295,7 @@ def check_masker_mask_img(estimator_orig) -> None:
     buffer = io.StringIO()
     with (
         contextlib.redirect_stdout(buffer),
-        _nifti_masker_context(estimator),
+        nifti_masker_context(estimator),
     ):
         estimator.fit()
 
@@ -2595,12 +2595,12 @@ def check_masker_refit(estimator) -> None:
         mask_img_2 = SurfaceImage(mask_img_1.mesh, data)
 
     estimator.mask_img = mask_img_1
-    with _nifti_masker_context(estimator):
+    with nifti_masker_context(estimator):
         estimator.fit()
     fitted_mask_1 = estimator.mask_img_
 
     estimator.mask_img = mask_img_2
-    with _nifti_masker_context(estimator):
+    with nifti_masker_context(estimator):
         estimator.fit()
 
     fitted_mask_2 = estimator.mask_img_
@@ -2642,7 +2642,7 @@ def check_masker_empty_data_messages(estimator) -> None:
 
     estimator.mask_img = mask_img
 
-    with _nifti_masker_context(estimator):
+    with nifti_masker_context(estimator):
         estimator.fit()
 
     with pytest.raises(ValueError, match="The image is empty"):
@@ -2701,7 +2701,7 @@ def check_masker_fit_with_non_finite_in_mask(estimator) -> None:
     estimator.mask_img = mask_img
     with (
         pytest.warns(RuntimeWarning, match="Non-finite values detected."),
-        _nifti_masker_context(estimator),
+        nifti_masker_context(estimator),
     ):
         estimator.fit()
 
@@ -3918,7 +3918,7 @@ def check_nifti_masker_generate_report_after_fit_with_only_mask(
 
     assert not hasattr(estimator, "mask_img_")
 
-    with _nifti_masker_context(estimator):
+    with nifti_masker_context(estimator):
         estimator.fit()
 
     assert estimator._report_warnings == []

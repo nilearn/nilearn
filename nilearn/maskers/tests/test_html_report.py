@@ -34,7 +34,7 @@ from nilearn.maskers import (
     SurfaceMapsMasker,
     SurfaceMasker,
 )
-from nilearn.maskers.tests.conftest import _nifti_masker_context
+from nilearn.maskers.tests.conftest import nifti_masker_context
 from nilearn.masking import apply_mask
 from nilearn.reporting import HTMLReport
 from nilearn.reporting.tests._testing import generate_and_check_report
@@ -198,7 +198,7 @@ def test_displayed_maps_valid_inputs(
 ):
     """Test valid inputs for displayed_maps/spheres."""
     masker = masker_class(**input_parameters)
-    with _nifti_masker_context(masker):
+    with nifti_masker_context(masker):
         masker.fit()
 
     if isinstance(masker, NiftiSpheresMasker):
@@ -227,7 +227,7 @@ def test_displayed_maps_valid_inputs(
 def test_displayed_maps_error(masker_class, input_parameters, displayed_maps):
     """Test invalid inputs for displayed_maps/spheres."""
     masker = masker_class(**input_parameters)
-    with _nifti_masker_context(masker):
+    with nifti_masker_context(masker):
         masker.fit()
     with pytest.raises(
         TypeError,
@@ -252,7 +252,7 @@ def test_displayed_maps_warning_too_many(
 ):
     """Test invalid inputs for displayed_maps/spheres."""
     masker = masker_class(**input_parameters)
-    with _nifti_masker_context(masker):
+    with nifti_masker_context(masker):
         masker.fit()
     with pytest.warns(
         UserWarning,
@@ -271,7 +271,7 @@ def test_displayed_maps_warning_too_many(
 def test_displayed_maps_warning_int_too_large(masker_class, input_parameters):
     """Test invalid inputs for displayed_maps/spheres."""
     masker = masker_class(**input_parameters)
-    with _nifti_masker_context(masker):
+    with nifti_masker_context(masker):
         masker.fit()
     with pytest.warns(UserWarning, match="was set to 6"):
         if isinstance(masker, NiftiSpheresMasker):
