@@ -33,6 +33,8 @@
 .. _Alisha Kodibagkar: https://github.com/alishakodibagkar/
 
 
+.. _Amirali Moradniaei: https://github.com/AtomicGlance
+
 .. _Ana Luisa Pinho: https://github.com/alpinho
 
 .. _Anand Joshi: https://github.com/ajoshiusc
