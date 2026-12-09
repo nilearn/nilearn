@@ -350,7 +350,7 @@ def test_json_view_params_reports_requested_coordinates(cut_coords):
     )
     num_slice = params["numSlice"]
     index = np.array(
-        [num_slice["X"] + 1, num_slice["Y"] + 1, num_slice["Z"] + 1, 1.0]
+        [num_slice["X"], num_slice["Y"], num_slice["Z"], 1.0]
     )
     displayed = (np.asarray(params["affine"]) @ index)[:3]
 
