@@ -75,6 +75,7 @@ from nilearn._estimator_checks.utils import (
     generate_data_to_fit,
     generate_inverse_transform_signal,
     get_expected_dtype,
+    ignore_missing_plotting_engine_warning,
     requires_y,
     run_method,
     set_mask_if_nifti_spheres,
@@ -2951,7 +2952,7 @@ def check_masker_transform_resampling(estimator_orig) -> None:
             # we are resampling
             if resampling_target == "data":
                 with pytest.warns(
-                    UserWarning, match="[maps|labels] at transform time"
+                    UserWarning, match="[maps|labels|mask] at transform time"
                 ):
                     estimator.transform(imgs_with_different_fov)
             elif resampling_target in ["maps", "labels"]:
@@ -3793,6 +3794,7 @@ def _extra_kwargs(estimator):
 def _generate_report_with_no_warning(estimator) -> None:
     """Check that report generation throws no warning."""
     with warnings.catch_warnings(record=True) as warning_list:
+        warnings.simplefilter("always")
         estimator.generate_report(**_extra_kwargs(estimator))
 
         # TODO
@@ -3880,8 +3882,9 @@ def check_masker_generate_report_constant(estimator) -> None:
         input_img = _make_surface_img(2)
     estimator.fit(input_img)
 
-    report = estimator.generate_report(**_extra_kwargs(estimator))
-    report_new = estimator.generate_report(**_extra_kwargs(estimator))
+    with ignore_missing_plotting_engine_warning():
+        report = estimator.generate_report(**_extra_kwargs(estimator))
+        report_new = estimator.generate_report(**_extra_kwargs(estimator))
 
     report_str = str(report)
     report_new_str = str(report_new)
