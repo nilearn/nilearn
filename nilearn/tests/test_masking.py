@@ -68,7 +68,7 @@ def test_load_mask_img_error_inputs(surf_img_2d, img_4d_ones_eye):
 
     with pytest.raises(
         TypeError,
-        match=r"Expected dimension is 3D and you provided a 4D image.",
+        match="Expected dimension is 3D and you provided a 4D image",
     ):
         load_mask_img(img_4d_ones_eye)
 
@@ -331,7 +331,7 @@ def test_compute_brain_mask():
     assert (brain_data == get_data(mask_img1)).all()
 
     # Check that error is raised if mask type is unknown
-    with pytest.raises(ValueError, match=r"Unknown mask type foo."):
+    with pytest.raises(ValueError, match="Unknown mask type foo"):
         compute_brain_mask(img, verbose=1, mask_type="foo")
 
 
@@ -476,7 +476,7 @@ def test_apply_mask_errors(affine_eye, shape_3d_default):
     # Check that full masking raises error
     with pytest.raises(
         ValueError,
-        match=r"The mask is invalid as it is empty: it masks all data.",
+        match="The mask is invalid as it is empty: it masks all data",
     ):
         apply_mask(data_img, full_mask_img)
 
@@ -484,7 +484,7 @@ def test_apply_mask_errors(affine_eye, shape_3d_default):
     mask[10, 10, 10] = 2
     with pytest.raises(
         ValueError,
-        match=r"Background of the mask must be represented with 0.",
+        match="Background of the mask must be represented with 0",
     ):
         apply_mask(data_img, Nifti1Image(mask, affine_eye))
 
@@ -804,7 +804,7 @@ def test_intersect_masks_errors(affine_eye, surf_img_1d):
         intersect_masks([shape_a_affine_a, shape_a_affine_a], threshold=2)
     with pytest.raises(
         TypeError,
-        match=r"All masks must be either 3D Niimg-like objects",
+        match="All masks must be either 3D Niimg-like objects",
     ):
         intersect_masks([shape_a_affine_a, surf_img_1d])
     with pytest.raises(
@@ -955,7 +955,7 @@ def test_compute_multi_brain_mask_error():
     ]
     with pytest.raises(
         ValueError,
-        match=r"Field of view of image #1 is different from reference FOV.",
+        match="Field of view of image #1 is different from reference FOV",
     ):
         compute_multi_brain_mask(imgs)
 
