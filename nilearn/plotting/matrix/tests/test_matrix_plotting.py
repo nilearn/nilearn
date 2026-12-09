@@ -146,6 +146,7 @@ def test_plot_matrix_empty_labels():
 
     plot_matrix(mat, labels=col_labels)
 
+
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("tri", VALID_TRI_VALUES)
 def test_plot_matrix_symmetric_range(tri):
@@ -159,6 +160,7 @@ def test_plot_matrix_symmetric_range(tri):
 
     assert display.get_clim() == (-1.0, 1.0)
 
+
 @pytest.mark.thread_unsafe
 def test_plot_matrix_symmetric_range_ignores_masked_values():
     """Check values masked out by ``tri`` do not affect the color range."""
@@ -168,6 +170,7 @@ def test_plot_matrix_symmetric_range_ignores_masked_values():
 
     assert display.get_clim() == (-1.0, 1.0)
 
+
 @pytest.mark.thread_unsafe
 def test_plot_matrix_range_non_negative():
     """Check color range is not made symmetric for non-negative matrices."""
@@ -176,6 +179,7 @@ def test_plot_matrix_range_non_negative():
     display = plot_matrix(mat)
 
     assert display.get_clim() == (0.2, 3.0)
+
 
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
@@ -193,6 +197,7 @@ def test_plot_matrix_range_user_defined(kwargs, expected):
     display = plot_matrix(mat, **kwargs)
 
     assert display.get_clim() == expected
+
 
 @pytest.mark.skipif(
     not is_gil_enabled(),
