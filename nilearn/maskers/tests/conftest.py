@@ -13,12 +13,7 @@ from nilearn.surface import SurfaceImage
 
 
 def nifti_masker_context(estimator):
-    """Manage warning when fitting NiftiMapsMasker with no data.
-
-    Yields
-    ------
-    context : nullcontext or pytest.warns
-    """
+    """Manage warning when fitting NiftiMapsMasker with no data."""
     # TODO (nilearn>=0.17.0) turn into an error
     if not isinstance(estimator, (NiftiMapsMasker, NiftiLabelsMasker)):
         return nullcontext()
