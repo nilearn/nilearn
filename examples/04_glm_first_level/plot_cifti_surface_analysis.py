@@ -10,7 +10,7 @@ More specifically:
 
 1. A CIFTI-2 dense time series (``.dtseries.nii``)
    produced by fMRIPrep is loaded.
-2. The data are turned into a :term:`SurfaceImage`
+2. The data are turned into a :class:`~nilearn.surface.SurfaceImage`
    with :meth:`nilearn.surface.SurfaceImage.from_cifti`,
    using the fsLR 32k meshes the data were sampled on.
 3. A :term:`GLM` is applied to the dataset
@@ -131,7 +131,7 @@ events = pd.read_csv(events_file, sep="\t")
 
 # %%
 # Perform first level analysis
-# ---------------------------
+# ----------------------------
 #
 # We can now simply run a GLM by directly passing
 # our :class:`~nilearn.surface.SurfaceImage` instance

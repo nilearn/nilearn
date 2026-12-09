@@ -682,7 +682,7 @@ class SurfaceImage:
              for fsLR 32k CIFTI files).
 
         cifti_img : :obj:`str`, :obj:`pathlib.Path`, or \
-            :obj:`nibabel.cifti2.Cifti2Image`
+            ``Cifti2Image``
             CIFTI-2 file to load the data from.
             Both dense time series (``.dtseries.nii``)
             and dense scalars (``.dscalar.nii``) are supported.
