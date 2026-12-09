@@ -20,10 +20,14 @@ from nilearn._utils.param_validation import (
     check_reduction_strategy,
 )
 from nilearn.image import mean_img
-from nilearn.maskers._mixin import _LabelMaskerMixin
+from nilearn.maskers._mixin import (
+    _LabelMaskerMixin,
+    _MaskerReportDefaults,
+)
 from nilearn.maskers.base_masker import _BaseSurfaceMasker, mask_logger
 from nilearn.nilearn_typing import (
     ColormapLike,
+    DataFrameLike,
     Detrend,
     DType,
     HighPass,
@@ -178,7 +182,7 @@ class SurfaceLabelsMasker(_LabelMaskerMixin, _BaseSurfaceMasker):
     memory_ : joblib memory cache
     """
 
-    _REPORT_DEFAULTS: ClassVar[dict[str, Any]] = {
+    _REPORT_DEFAULTS: ClassVar[_MaskerReportDefaults] = {
         "description": (
             "This report shows the input surface image overlaid "
             "with the outlines of the mask. "
@@ -392,7 +396,10 @@ class SurfaceLabelsMasker(_LabelMaskerMixin, _BaseSurfaceMasker):
     def transform_single_imgs(
         self,
         imgs,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
     ):
         """Extract signals from surface object.
@@ -404,7 +411,7 @@ class SurfaceLabelsMasker(_LabelMaskerMixin, _BaseSurfaceMasker):
             Images to process.
             Mesh and data for both hemispheres.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 

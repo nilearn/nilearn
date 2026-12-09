@@ -11,7 +11,7 @@ from xml.etree import ElementTree
 import numpy as np
 import pandas as pd
 from nibabel import freesurfer, load
-from requests.exceptions import SSLError
+from requests import RequestException
 from sklearn.utils import Bunch
 
 from nilearn._utils import logger
@@ -30,9 +30,10 @@ from nilearn.datasets._utils import (
     fetch_files,
     fetch_single_file,
     get_dataset_dir,
+    zenodo_url,
 )
 from nilearn.image import check_niimg, new_img_like, reorder_img
-from nilearn.nilearn_typing import DataDir, Resume, Url, Verbose
+from nilearn.nilearn_typing import DataDir, Resume, TypedBunch, Url, Verbose
 
 
 class Atlas(Bunch):
@@ -967,7 +968,7 @@ def fetch_atlas_msdl(  # numpydoc ignore=RT05
 
 
 @fill_doc
-def fetch_coords_power_2011() -> Bunch[
+def fetch_coords_power_2011() -> TypedBunch[
     str, pd.DataFrame | str
 ]:  # numpydoc ignore=RT05
     """Download and load the Power et al. brain atlas composed of 264 ROIs.
@@ -1163,13 +1164,10 @@ def fetch_atlas_yeo_2011(  # numpydoc ignore=RT05
     check_parameter_in_allowed(thickness, ("thin", "thick"), "thickness")
 
     if url is None:
-        url = (
-            "ftp://surfer.nmr.mgh.harvard.edu/pub/data/"
-            "Yeo_JNeurophysiol11_MNI152.zip"
-        )
+        url = zenodo_url(24531234, "yeo_2011.zip")
     opts = {"uncompress": True}
 
-    dataset_name = "yeo_2011"
+    dataset_name = "yeo_2011_atlas"
     keys = (
         "thin_7",
         "thick_7",
@@ -1190,7 +1188,8 @@ def fetch_atlas_yeo_2011(  # numpydoc ignore=RT05
     )
 
     filenames = [
-        (Path("Yeo_JNeurophysiol11_MNI152", f), url, opts) for f in basenames
+        (Path("yeo_2011", "Yeo_JNeurophysiol11_MNI152", f), url, opts)
+        for f in basenames
     ]
 
     data_dir = get_dataset_dir(
@@ -1200,7 +1199,7 @@ def fetch_atlas_yeo_2011(  # numpydoc ignore=RT05
         data_dir, filenames, resume=resume, verbose=verbose
     )
 
-    fdescr = Description.from_registry("yeo_2011_atlas")
+    fdescr = Description.from_registry(dataset_name)
 
     params = dict(
         [
@@ -1315,10 +1314,10 @@ def fetch_atlas_aal(  # numpydoc ignore=RT05
     opts = {"uncompress": True}
 
     backup_url = {
-        "3v2": "https://osf.io/6jngh/download",
-        "SPM12": "https://osf.io/s94qg/download",
-        "SPM8": "https://osf.io/rkpeh/download",
-        "SPM5": "https://osf.io/948y2/download",
+        "3v2": zenodo_url(24626598, "AAL3v2_for_SPM12.tar.gz"),
+        "SPM12": zenodo_url(24626595, "aal_for_SPM12.tar.gz"),
+        "SPM8": zenodo_url(24626589, "aal_for_SPM8.zip"),
+        "SPM5": zenodo_url(24626576, "aal_for_SPM5.zip"),
     }
 
     basenames = ()
@@ -1349,7 +1348,7 @@ def fetch_atlas_aal(  # numpydoc ignore=RT05
         atlas_img, labels_file = fetch_files(
             data_dir, filenames, resume=resume, verbose=verbose
         )
-    except SSLError:
+    except RequestException:
         if version == "SPM12":
             filenames = [
                 (Path("aal", "atlas", f), backup_url[version], opts)
@@ -1526,7 +1525,7 @@ def fetch_atlas_basc_multiscale_2015(
 @fill_doc
 def fetch_coords_dosenbach_2010(  # numpydoc ignore=RT05
     ordered_regions: bool = True,
-) -> Bunch[str, str | pd.DataFrame | list[str] | np.ndarray]:
+) -> TypedBunch[str, str | pd.DataFrame | pd.Series | list[str]]:
     """Load the Dosenbach et al 160 ROIs.
 
     These ROIs cover much of the cerebral cortex
@@ -1575,7 +1574,7 @@ def fetch_coords_dosenbach_2010(  # numpydoc ignore=RT05
 @fill_doc
 def fetch_coords_seitzman_2018(  # numpydoc ignore=RT05
     ordered_regions: bool = True,
-) -> Bunch[str, str | pd.DataFrame | np.ndarray]:
+) -> TypedBunch[str, str | pd.DataFrame | np.ndarray]:
     """Load the Seitzman et al. 300 ROIs.
 
     For more information
@@ -1643,7 +1642,7 @@ def fetch_atlas_allen_2011(  # numpydoc ignore=RT05
     url: Url = None,
     resume: Resume = True,
     verbose: Verbose = 1,
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Download and return file names for the Allen and MIALAB :term:`ICA` \
     :term:`Probabilistic atlas` (dated 2011).
 
@@ -1676,7 +1675,7 @@ def fetch_atlas_allen_2011(  # numpydoc ignore=RT05
     atlas_type = "probabilistic"
 
     if url is None:
-        url = "https://osf.io/hrcku/download"
+        url = zenodo_url(24503289, "allen_rsn_2011.zip")
 
     keys = ("maps", "rsn28", "comps")
 
@@ -1729,7 +1728,7 @@ def fetch_atlas_surf_destrieux(  # numpydoc ignore=RT05
     url: Url = None,
     resume: Resume = True,
     verbose: Verbose = 1,
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Download and load Destrieux et al, 2010 cortical \
     :term:`Deterministic atlas`.
 
@@ -1888,11 +1887,12 @@ def _download_talairach(talairach_dir, verbose) -> None:
         temp_file = fetch_files(
             temp_dir, [("talairach.nii", atlas_url, {})], verbose=verbose
         )[0]
-    except SSLError:
+    except RequestException:
         # See https://github.com/nilearn/nilearn/issues/5896
+        # See https://github.com/nilearn/nilearn/issues/6640
         # A copy of the atlas was hence added
-        # to Nilearn OSF
-        backup_url = "https://osf.io/x4b2w/download"
+        # to Nilearn OSF and then moved Zenodo
+        backup_url = zenodo_url(24628197, "talairach.nii")
         temp_file = fetch_single_file(
             backup_url, Path(temp_dir), verbose=verbose
         )
@@ -1949,9 +1949,11 @@ def fetch_atlas_talairach(  # numpydoc ignore=RT05
 
     atlas_type = "deterministic"
 
+    atlas_name = "talairach_atlas"
+
     check_parameter_in_allowed(level_name, _TALAIRACH_LEVELS, "level_name")
     talairach_dir = get_dataset_dir(
-        "talairach_atlas", data_dir=data_dir, verbose=verbose
+        atlas_name, data_dir=data_dir, verbose=verbose
     )
 
     img_file = talairach_dir / f"{level_name}.nii.gz"
@@ -1966,7 +1968,7 @@ def fetch_atlas_talairach(  # numpydoc ignore=RT05
     return Atlas(
         maps=atlas_img,
         labels=labels,
-        description=Description.from_registry("talairach_atlas"),
+        description=Description.from_registry(atlas_name),
         lut=generate_atlas_look_up_table("fetch_atlas_talairach", name=labels),
         atlas_type=atlas_type,
         template="Talairach",

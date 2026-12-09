@@ -50,6 +50,7 @@ from nilearn.maskers._mixin import MaskerReportMixin
 from nilearn.masking import load_mask_img, unmask
 from nilearn.nilearn_typing import (
     ColormapLike,
+    DataFrameLike,
     Detrend,
     DType,
     HighPass,
@@ -346,7 +347,6 @@ class _BaseMasker(
     memory: MemoryLike
     memory_level: MemoryLevel
     smoothing_fwhm: SmoothingFwhm
-    reports: bool
     standardize: Standardize
     standardize_confounds: StandardizeConfounds
     t_r: Tr
@@ -446,7 +446,10 @@ class BaseMasker(_BaseMasker):
     def transform_single_imgs(
         self,
         imgs,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
         copy=True,
     ):
@@ -458,7 +461,7 @@ class BaseMasker(_BaseMasker):
             See :ref:`extracting_data`.
             Images to process.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -575,7 +578,7 @@ class BaseMasker(_BaseMasker):
             Images to process.
             If a 3D niimg is provided, a 1D array is returned.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -613,7 +616,10 @@ class BaseMasker(_BaseMasker):
         self,
         imgs,
         y: None = None,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
         **fit_params,
     ) -> Signals:
@@ -626,7 +632,7 @@ class BaseMasker(_BaseMasker):
 
         %(y_dummy)s
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -832,7 +838,7 @@ class _BaseSurfaceMasker(_BaseMasker):
         mask_logger("load_mask", img=mask_img_, verbose=self.verbose)
 
         mask_img_ = at_least_2d(mask_img_)
-        mask = {}
+        mask: dict[str, np.ndarray] = {}
         for part, v in mask_img_.data.parts.items():
             v = ensure_finite_data(v)
             mask[part] = v.astype(bool).all(axis=1)
@@ -870,7 +876,7 @@ class _BaseSurfaceMasker(_BaseMasker):
               iterable of :obj:`~nilearn.surface.SurfaceImage`
             Images to process.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -885,7 +891,7 @@ class _BaseSurfaceMasker(_BaseMasker):
 
         if not isinstance(imgs, list):
             imgs = [imgs]
-        imgs = concat_imgs(imgs)
+        imgs = concat_imgs(imgs, dtype=self._get_target_dtype(imgs))
         check_surf_img(imgs)
 
         check_compatibility_mask_and_images(self.mask_img_, imgs)
@@ -947,7 +953,10 @@ class _BaseSurfaceMasker(_BaseMasker):
     def transform_single_imgs(
         self,
         imgs,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
     ):
         """Extract signals from a single surface image."""
@@ -959,7 +968,10 @@ class _BaseSurfaceMasker(_BaseMasker):
         self,
         imgs,
         y: None = None,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
     ) -> Signals:
         """Prepare and perform signal extraction from regions.
@@ -974,7 +986,7 @@ class _BaseSurfaceMasker(_BaseMasker):
 
         %(y_dummy)s
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 

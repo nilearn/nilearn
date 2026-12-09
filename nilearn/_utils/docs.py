@@ -23,6 +23,7 @@ import pandas as pd
 from sklearn.utils import Bunch
 
 from nilearn._base import PACKAGE_DIRECTORY, documentation_url
+from nilearn.nilearn_typing import TypedBunch
 
 ##############################################################################
 #
@@ -310,11 +311,11 @@ connected : :obj:`bool`, optional
 """
 
 # confounds
-docdict["confounds"] = """
+confounds = """
 confounds : :class:`numpy.ndarray`, :obj:`str`, :class:`pathlib.Path`, \
-            :class:`pandas.DataFrame`, None,  \
+            {dataframes}, None,  \
             or :obj:`list` or :obj:`tuple` of :class:`numpy.ndarray`, \
-            :obj:`str`, :class:`pathlib.Path`, :class:`pandas.DataFrame`, \
+            :obj:`str`, :class:`pathlib.Path`, {dataframes}, \
             default=None
     This parameter is passed to :func:`nilearn.signal.clean`.
     Please see the related documentation for details.
@@ -334,11 +335,17 @@ confounds : :class:`numpy.ndarray`, :obj:`str`, :class:`pathlib.Path`, \
     The number of rows must match the number of volumes in the
     respective image.
 """
+docdict["confounds"] = confounds.format(dataframes=":class:`pandas.DataFrame`")
+# for functions that also accept polars dataframes
+# see https://github.com/nilearn/nilearn/issues/6335
+docdict["confounds_clean_img"] = confounds.format(
+    dataframes=":class:`pandas.DataFrame`, polars.DataFrame"
+)
 
 docdict["confounds_multi"] = """
 confounds : confounds, or :obj:`list` or :obj:`tuple` of confounds, \
             default=None
-    Confounds (arrays, dataframes,
+    Confounds (arrays, dataframes (pandas or polars),
     str or path of files loadable into an array or dataframe)
     or list or tuples of confounds.
     As confounds are passed to :func:`nilearn.signal.clean`,
@@ -886,6 +893,15 @@ n_subjects : :obj:`int`, :obj:`list` or :obj:`tuple` of :obj:`int`, or None
     Number of subjects to load, or their one-based indices.
     If ``None`` is given, all available subjects are loaded.
     An empty list or tuple is not allowed.
+"""
+
+# noise_model
+docdict["noise_model"] = """
+noise_model : {'ar(N)', 'ols'}, default='ar1'
+    The temporal variance model.
+    To specify the order of an autoregressive model
+    place the order after the characters ``ar``,
+    for example to specify a third order model use ``ar3``.
 """
 
 # opening
@@ -1999,7 +2015,7 @@ def fill_doc(f: Callable) -> Callable:
 # It must therefore not require downloading any data.
 
 
-DATASET_DESCRIPTIONS: dict[str, Bunch] = {
+DATASET_DESCRIPTIONS: dict[str, TypedBunch] = {
     "aal_atlas": Bunch(
         content=Bunch(
             lut=Bunch(type=pd.DataFrame, desc=lut),
@@ -2027,6 +2043,7 @@ DATASET_DESCRIPTIONS: dict[str, Bunch] = {
         content=Bunch(lut=Bunch(type=pd.DataFrame, desc=lut)),
         license="See https://fsl.fmrib.ox.ac.uk/fsl/docs/license.html",
     ),
+    "haxby": Bunch(license="Creative Commons Attribution-Share Alike 3.0"),
     "icbm152_2009": Bunch(),
     "juelich_atlas": Bunch(
         content=Bunch(lut=Bunch(type=pd.DataFrame, desc=lut)),
@@ -2066,7 +2083,7 @@ DATASET_DESCRIPTIONS: dict[str, Bunch] = {
 }
 
 
-def _fill_content_from_json(content: Bunch, json_file: str) -> Bunch:
+def _fill_content_from_json(content: TypedBunch, json_file: str) -> TypedBunch:
     # import some packages that are needed
     # for the eval below
     # to turn string into an actual type
@@ -2253,10 +2270,10 @@ def check_content_types(data, content) -> list[str]:
 
     Parameters
     ----------
-    data : :obj:`sklearn.utils.Bunch`
+    data : :class:`sklearn.utils.Bunch`
         Data returned by a fetcher.
 
-    content : :obj:`sklearn.utils.Bunch`
+    content : :class:`sklearn.utils.Bunch`
         Content of the description of the data:
         see ``DATASET_DESCRIPTIONS``.
 

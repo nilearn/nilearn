@@ -17,7 +17,10 @@ from nilearn._utils.logger import find_stack_level
 from nilearn._utils.masker_validation import (
     check_compatibility_mask_and_images,
 )
-from nilearn._utils.param_validation import check_params
+from nilearn._utils.param_validation import (
+    check_is_of_allowed_type,
+    check_params,
+)
 from nilearn.image import check_niimg_3d
 from nilearn.maskers import NiftiMasker, SurfaceMasker
 from nilearn.nilearn_typing import ColorBar, NiimgLike, OutputFile, Title
@@ -38,6 +41,8 @@ def plot_img_comparison(
     output_dir: str | Path | None = None,
     axes: Axes | None = None,
     colorbar: ColorBar = True,
+    cmap=DEFAULT_SEQUENTIAL_CMAP,
+    gridsize=100,
 ) -> list[float]:
     """Create plots to compare two lists of images and measure correlation.
 
@@ -93,6 +98,13 @@ def plot_img_comparison(
 
     %(colorbar)s
         default=True
+
+    %(cmap)s
+        default="inferno"
+
+    gridsize : :obj:`int`, default=100
+        Number of hexagons along the x axis of the correlation plot,
+        and number of bins of the two histograms.
 
     Returns
     -------
@@ -168,8 +180,6 @@ def plot_img_comparison(
         # when plot_hist is False creates two empty axes
         # and doesn't plot anything
         if plot_hist:
-            gridsize = 100
-
             lims = [
                 np.min(ref_data),
                 np.max(ref_data),
@@ -182,7 +192,7 @@ def plot_img_comparison(
                 ref_data,
                 src_data,
                 bins="log",
-                cmap=DEFAULT_SEQUENTIAL_CMAP,
+                cmap=cmap,
                 gridsize=gridsize,
                 extent=lims,
             )
@@ -259,6 +269,8 @@ def plot_bland_altman(
         The degree of disagreement is therefore evaluated
         by the perpendicular distance of points from the x-axis.
 
+        For more details see :footcite:t:`Altman1983`.
+
     Parameters
     ----------
     ref_img : 3D Niimg-like object or :obj:`~nilearn.surface.SurfaceImage`
@@ -324,8 +336,42 @@ def plot_bland_altman(
 
     References
     ----------
-
     .. footbibliography::
+
+    Examples
+    --------
+    Let's compare what the plot looks like
+    when we pass twice the same image,
+    or one image an image and noisy copy of it.
+
+    .. plot::
+
+        >>> import numpy as np
+        >>> from nibabel import load
+        >>>
+        >>> from nilearn.datasets import load_sample_motor_activation_image
+        >>> from nilearn.image import new_img_like
+        >>> from nilearn.plotting import plot_bland_altman, show
+        >>>
+        >>> stat_img = load(load_sample_motor_activation_image())
+        >>>
+        >>> data = stat_img.get_fdata()
+        >>>
+        >>> rng = np.random.default_rng(42)
+        >>> noise = rng.normal(size=data.shape)
+        >>> noisy_stat_img = new_img_like(stat_img, data + noise)
+        >>>
+        >>> fig = plot_bland_altman(stat_img,
+        ...                         stat_img,
+        ...                         gridsize=25,
+        ...                         title="same image")
+        >>> fig = plot_bland_altman(stat_img,
+        ...                         noisy_stat_img,
+        ...                         gridsize=25,
+        ...                         title="image VS noisy image")
+        >>>
+        >>> show()
+        >>>
     """
     check_params(locals())
     data_ref, data_src = _extract_data_2_images(
@@ -363,7 +409,7 @@ def plot_bland_altman(
     gs0 = gridspec.GridSpec(1, 1)
 
     gs = gridspec.GridSpecFromSubplotSpec(
-        5, 6, subplot_spec=gs0[0], hspace=0.5, wspace=0.8
+        5, 6, subplot_spec=gs0[0], hspace=0.2, wspace=0.8
     )
 
     ax1 = figure.add_subplot(gs[:-1, 1:5])
@@ -377,8 +423,30 @@ def plot_bland_altman(
         extent=lims,
     )
     ax1.axis(lims)
-    ax1.axhline(linewidth=1, color="r")
-    ax1.axvline(linewidth=1, color="r")
+
+    # plot 0 lines and, mean and 95% confidence interval of difference
+    ax1.axhline(linewidth=1, color="r", linestyle="--")
+    ax1.axvline(linewidth=1, color="r", linestyle="--")
+
+    ax1.axhline(y=np.mean(diff), linewidth=1, color="white")
+    ax1.axhline(
+        y=np.percentile(diff, 2.5), linewidth=1, color="white", linestyle="--"
+    )
+    ax1.axhline(
+        y=np.percentile(diff, 97.5), linewidth=1, color="white", linestyle="--"
+    )
+
+    ax1.tick_params(
+        top=True,
+        labeltop=True,
+        bottom=True,
+        labelbottom=False,
+        right=True,
+        labelright=True,
+        left=True,
+        labelleft=False,
+    )
+
     if title:
         ax1.set_title(title)
 
@@ -392,6 +460,14 @@ def plot_bland_altman(
         orientation="horizontal",
         color="gray",
     )
+    ax2.axhline(y=np.mean(diff), linewidth=1, color="black", linestyle="--")
+    ax2.axhline(
+        y=np.percentile(diff, 2.5), linewidth=1, color="black", linestyle="--"
+    )
+    ax2.axhline(
+        y=np.percentile(diff, 97.5), linewidth=1, color="black", linestyle="--"
+    )
+
     ax2.invert_xaxis()
     ax2.set_ylabel(f"Difference : ({ref_label} - {src_label})")
 
@@ -491,6 +567,11 @@ def _sanitize_masker(masker, image_type, ref_img):
         else:
             masker = SurfaceMasker(standardize=None)
 
+    check_is_of_allowed_type(
+        masker,
+        (*get_args(NiimgLike), NiftiMasker, SurfaceImage, SurfaceMasker),
+        "masker",
+    )
     check_compatibility_mask_and_images(masker, ref_img)
 
     if isinstance(masker, NiimgLike):

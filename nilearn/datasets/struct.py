@@ -25,6 +25,7 @@ from nilearn.datasets._utils import (
     fetch_files,
     get_dataset_descr,
     get_dataset_dir,
+    zenodo_url,
 )
 from nilearn.image import check_niimg, get_data, new_img_like, resampling
 from nilearn.nilearn_typing import (
@@ -33,6 +34,7 @@ from nilearn.nilearn_typing import (
     NSubject,
     Resolution,
     Resume,
+    TypedBunch,
     Url,
     Verbose,
 )
@@ -72,7 +74,7 @@ def fetch_icbm152_2009(  # numpydoc ignore=RT05
     url: Url = None,
     resume: Resume = True,
     verbose: Verbose = 1,
-) -> Bunch:
+) -> TypedBunch[str, Any]:
     """Download and load the ICBM152 template (dated 2009).
 
     For more information
@@ -92,7 +94,7 @@ def fetch_icbm152_2009(  # numpydoc ignore=RT05
 
     Returns
     -------
-    data : :obj:`sklearn.utils.Bunch`
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
         %(icbm152_2009_content)s
@@ -123,10 +125,7 @@ def fetch_icbm152_2009(  # numpydoc ignore=RT05
     check_params(locals())
 
     if url is None:
-        # The URL can be retrieved from the nilearn account on OSF (Open
-        # Science Framework), https://osf.io/4r3jt/quickfiles/
-        # Clicking on the "share" button gives the root of the URL.
-        url = "https://osf.io/7pj92/download"
+        url = zenodo_url(24508387, "mni_icbm152_nlin_sym_09a_nifti.zip")
     opts = {"uncompress": True}
 
     keys = (
@@ -634,7 +633,7 @@ def fetch_oasis_vbm(  # numpydoc ignore=RT05
     url: Url = None,
     resume: Resume = True,
     verbose: Verbose = 1,
-) -> Bunch:
+) -> TypedBunch[str, Any]:
     """Download and load Oasis "cross-sectional MRI" dataset (416 subjects).
 
     For more information
@@ -665,7 +664,7 @@ def fetch_oasis_vbm(  # numpydoc ignore=RT05
 
     Returns
     -------
-    data : Bunch
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
         %(oasis_vbm_content)s
@@ -846,7 +845,7 @@ def fetch_oasis_vbm(  # numpydoc ignore=RT05
 def fetch_surf_fsaverage(  # numpydoc ignore=RT05
     mesh: AvailableMeshes = "fsaverage5",
     data_dir: DataDir = None,
-) -> Bunch[str, Any]:
+) -> TypedBunch[str, Any]:
     """Download a Freesurfer fsaverage surface.
 
     For more information
@@ -873,7 +872,7 @@ def fetch_surf_fsaverage(  # numpydoc ignore=RT05
 
     Returns
     -------
-    data : :obj:`sklearn.utils.Bunch`
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
         %(fsaverage_content)s
@@ -1047,7 +1046,7 @@ def _apply_mesh_mapping(mapping, fs_coords, fs_faces):
     return fs_coords_updated, faces_updated
 
 
-def _fetch_surf_fsaverage5() -> Bunch[str, str]:
+def _fetch_surf_fsaverage5() -> TypedBunch[str, str]:
     """Ship fsaverage5 surfaces and sulcal information with Nilearn.
 
     The source of the data is coming from nitrc based on this PR #1016.
@@ -1079,7 +1078,7 @@ def _fetch_surf_fsaverage5() -> Bunch[str, str]:
 
 def _fetch_surf_fsaverage(
     dataset_name, data_dir: DataDir = None
-) -> Bunch[str, str]:
+) -> TypedBunch[str, str]:
     """Ship fsaverage{3,4,6,7} meshes.
 
     These meshes can be used for visualization purposes, but also to run
@@ -1090,12 +1089,15 @@ def _fetch_surf_fsaverage(
     dataset_dir = get_dataset_dir(dataset_name, data_dir=data_dir)
     opts = {"uncompress": True}
 
-    url = {
-        "fsaverage3": "https://osf.io/329dq/download",
-        "fsaverage4": "https://osf.io/gkqd5/download",
-        "fsaverage6": "https://osf.io/jzxyr/download",
-        "fsaverage": "https://osf.io/svf8k/download",  # fsaverage7
-    }[dataset_name]
+    datasets = {
+        "fsaverage3": zenodo_url(23242166, "fsaverage3.tar.gz"),
+        "fsaverage4": zenodo_url(23696293, "fsaverage4.tar.gz"),
+        "fsaverage6": zenodo_url(24533968, "fsaverage6.tar.gz"),
+        # fsaverage and fsaverage7 are the same
+        "fsaverage": zenodo_url(24534012, "fsaverage7.tar.gz"),
+    }
+
+    url = datasets[dataset_name]
 
     # List of attributes exposed by the dataset
     dataset_attributes = [
@@ -1136,7 +1138,7 @@ def _fetch_surf_fsaverage(
 def load_fsaverage(  # numpydoc ignore=RT05
     mesh: AvailableMeshes = "fsaverage5",
     data_dir: DataDir = None,
-) -> Bunch[str, PolyMesh]:
+) -> TypedBunch[str, PolyMesh]:
     """Load fsaverage for both hemispheres as PolyMesh objects.
 
     .. nilearn_versionadded:: 0.11.0
@@ -1152,7 +1154,7 @@ def load_fsaverage(  # numpydoc ignore=RT05
 
     Returns
     -------
-    data : :obj:`sklearn.utils.Bunch`
+    data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
         %(fsaverage_polymesh_content)s
