@@ -73,6 +73,7 @@ def _make_oasis_data(dartel=True):
     return dict_to_archive(data)
 
 
+@pytest.mark.single_process
 def test_fetch_oasis_vbm(tmp_path, request_mocker, capsys):
     """Test fetching OASIS VBM dataset with dartel version."""
     request_mocker.url_mapping["*archive_dartel.tgz*"] = _make_oasis_data()
