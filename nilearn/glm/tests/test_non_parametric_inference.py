@@ -11,7 +11,6 @@ from nilearn._utils.data_gen import (
     generate_fake_fmri_data_and_design,
     write_fake_fmri_data_and_design,
 )
-from nilearn.exceptions import NotImplementedWarning
 from nilearn.glm.first_level import FirstLevelModel
 from nilearn.glm.second_level import non_parametric_inference
 from nilearn.glm.tests.conftest import (
@@ -410,7 +409,7 @@ def test_contrast_computation_errors(rng, n_subjects):
     # passing null contrast should give back a value error
     with pytest.raises(
         ValueError,
-        match=("Second_level_contrast must be a valid"),
+        match=("'second_level_contrast' must be a valid"),
     ):
         non_parametric_inference(
             second_level_input=Y,
@@ -420,7 +419,7 @@ def test_contrast_computation_errors(rng, n_subjects):
         )
     with pytest.raises(
         ValueError,
-        match=("Second_level_contrast must be a valid"),
+        match=("'second_level_contrast' must be a valid"),
     ):
         non_parametric_inference(
             second_level_input=Y,
@@ -485,33 +484,16 @@ def test_with_surface_images_2d_mask(surf_img_2d, surf_mask_1d, n_subjects):
     )
 
 
-def test_with_surface_images_smoothing(surf_imgs_with_noise, n_subjects):
-    """Throw warnings for non implemented features for surface."""
-    design_matrix = pd.DataFrame([1] * n_subjects, columns=["intercept"])
-
-    non_parametric_inference(
-        second_level_input=surf_imgs_with_noise,
-        design_matrix=design_matrix,
-        n_perm=N_PERM,
-        smoothing_fwhm=6,
-    )
-
-
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("kwargs", [{"tfce": True}, {"threshold": 0.001}])
-def test_with_surface_images_warnings(
-    surf_imgs_with_noise, n_subjects, kwargs
-):
+def test_with_surface_images_warnings(surf_imgs_with_noise, n_subjects, kwargs):
     """Throw warnings for non implemented features for surface."""
     design_matrix = pd.DataFrame([1] * n_subjects, columns=["intercept"])
 
-    with pytest.warns(
-        NotImplementedWarning,
-        match="Cluster level inference not yet implemented for surface data.",
-    ):
+    with pytest.raises(NotImplementedError):
         non_parametric_inference(
             second_level_input=surf_imgs_with_noise,
             design_matrix=design_matrix,
             n_perm=N_PERM,
-            **kwargs,
+            **kwargs
         )
