@@ -147,6 +147,7 @@ def test_plot_matrix_empty_labels():
     plot_matrix(mat, labels=col_labels)
 
 
+@pytest.mark.ai_generated
 @pytest.mark.parametrize("tri", VALID_TRI_VALUES)
 def test_plot_matrix_symmetric_range(tri):
     """Check color range is centered on 0 for data with both signs.
@@ -160,6 +161,7 @@ def test_plot_matrix_symmetric_range(tri):
     assert display.get_clim() == (-1.0, 1.0)
 
 
+@pytest.mark.ai_generated
 def test_plot_matrix_symmetric_range_ignores_masked_values():
     """Check values masked out by ``tri`` do not affect the color range."""
     mat = np.array([[0.5, -5.0], [-0.2, 1.0]])
@@ -169,6 +171,7 @@ def test_plot_matrix_symmetric_range_ignores_masked_values():
     assert display.get_clim() == (-1.0, 1.0)
 
 
+@pytest.mark.ai_generated
 def test_plot_matrix_range_non_negative():
     """Check color range is not made symmetric for non-negative matrices."""
     mat = np.array([[1.0, 0.2], [0.2, 3.0]])
@@ -178,6 +181,7 @@ def test_plot_matrix_range_non_negative():
     assert display.get_clim() == (0.2, 3.0)
 
 
+@pytest.mark.ai_generated
 @pytest.mark.parametrize(
     "kwargs, expected",
     [
