@@ -178,7 +178,7 @@ def _estimators_to_test():
             elif "decomposition" in package:
                 estimator_list.extend([*DECOMPOSITION, *REGIONS, *DECODING])
 
-    return estimator_list
+    return tuple(set(estimator_list))
 
 
 def test_check_estimator_count():
