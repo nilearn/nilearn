@@ -28,7 +28,7 @@ from nilearn.image import (
     resample_img,
 )
 from nilearn.image.image import check_same_fov
-from nilearn.maskers._mixin import _MaskerReportDefaults
+from nilearn.maskers._mixin import _MapMaskerMixin, _MaskerReportDefaults
 from nilearn.maskers._utils import compute_middle_image
 from nilearn.maskers.base_masker import (
     BaseMasker,
@@ -76,7 +76,9 @@ class _ExtractionFunctor:
 
 
 @fill_doc
-class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
+class NiftiMapsMasker(
+    ClassNamePrefixFeaturesOutMixin, _MapMaskerMixin, BaseMasker
+):
     """Class for extracting data from Niimg-like objects \
        using maps of potentially overlapping brain regions.
 

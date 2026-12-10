@@ -279,22 +279,20 @@ class SurfaceMapsMasker(
 
             # TODO: Potentially extract in the mixin
             # if it is common enough between surface and volume
-            # TODO: add test
-            maps_before_mask = {
-                int(x) for x in np.unique(get_data(self.maps_img))
-            }
+            # Empty maps were already dropped by _check_empty_maps,
+            # so all remaining maps are non-empty before masking.
+            maps_before_mask = set(range(maps_data.shape[-1]))
             maps_after_mask = find_non_empty_maps(masked_map_data)
 
             maps_diff = maps_before_mask - maps_after_mask
             if maps_diff:
                 warnings.warn(
-                    "After applying mask to the labels image, "
-                    "the following labels were "
+                    "After applying mask to the maps image, "
+                    "maps with the following indices were "
                     f"removed: {maps_diff}. "
-                    f"Out of {len(maps_before_mask)} labels, the "
-                    "masked labels image only contains "
-                    f"{len(maps_after_mask)} labels "
-                    "(including background).",
+                    f"Out of {len(maps_before_mask)} maps, the "
+                    "masked map image only contains "
+                    f"{len(maps_after_mask)} non-empty maps.",
                     stacklevel=find_stack_level(),
                 )
 

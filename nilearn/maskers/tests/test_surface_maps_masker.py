@@ -127,6 +127,51 @@ def test_mask_img_masks_all_maps_error(surf_mesh):
         SurfaceMapsMasker(maps_img=maps_img, mask_img=mask_img).fit()
 
 
+def test_empty_maps_dropped_warning(surf_mesh):
+    """Warn and drop empty maps at fit time."""
+    maps_img = SurfaceImage(
+        mesh=surf_mesh,
+        data={
+            "left": np.asarray([[0.5, 0, 0, 0], [0, 0, 0, 0]]).T,
+            "right": np.asarray([[0.6, 0, 0, 0, 0], [0, 0, 0, 0, 0]]).T,
+        },
+    )
+    with pytest.warns(
+        UserWarning, match=r"following maps are empty and were removed: \{1\}"
+    ):
+        masker = SurfaceMapsMasker(maps_img=maps_img).fit()
+
+    assert masker.maps_img_.shape == (9, 1)
+    assert masker.n_elements_ == 1
+
+
+def test_mask_img_masks_some_maps_warning(surf_mesh):
+    """Warn about maps that become empty after masking."""
+    maps_img = SurfaceImage(
+        mesh=surf_mesh,
+        data={
+            "left": np.asarray([[0.5, 0, 0, 0], [0, 0, 0.3, 0.2]]).T,
+            "right": np.asarray([[0, 0, 0, 0, 0], [0, 0, 0.7, 0, 0]]).T,
+        },
+    )
+    mask_img = SurfaceImage(
+        mesh=surf_mesh,
+        data={
+            "left": np.asarray([0, 0, 1, 1]),
+            "right": np.asarray([0, 0, 1, 1, 1]),
+        },
+    )
+    with pytest.warns(
+        UserWarning,
+        match=(
+            r"After applying mask to the maps image, "
+            r"maps with the following indices were removed: \{0\}. "
+            r"Out of 2 maps"
+        ),
+    ):
+        SurfaceMapsMasker(maps_img=maps_img, mask_img=mask_img).fit()
+
+
 @pytest.fixture
 def non_overlapping_maps(surf_mesh) -> SurfaceImage:
     """Generate maps with non-overlapping regions.
