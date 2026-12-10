@@ -576,7 +576,6 @@ def _fetch_fsaverage_once(tmp_path_factory):
         lock.rmdir()
 
 
-@pytest.mark.ai_generated
 @pytest.mark.usefixtures("_fetch_fsaverage_once")
 @pytest.mark.mpl_image_compare(tolerance=5)
 @pytest.mark.parametrize(
@@ -649,7 +648,6 @@ def test_surface_fs_data(hemi, resolution):
     return fig
 
 
-@pytest.mark.ai_generated
 @pytest.mark.usefixtures("_fetch_fsaverage_once")
 @pytest.mark.mpl_image_compare(tolerance=5)
 @pytest.mark.parametrize("hemi", ["left", "right"])
