@@ -187,10 +187,16 @@ class OLSModel:
         # squares models assume covariance is diagonal, i.e. heteroscedastic).
         wY = self.whiten(Y)
         beta = np.dot(self.calc_beta, wY)
+
+        # operations are split up to save memory
+        # wresid = wY - np.dot(self.whitened_design, beta)
         wresid = np.dot(self.whitened_design, beta)
         wresid = np.subtract(wY, wresid, out=wresid)
-        # wresid = wY - np.dot(self.whitened_design, beta)
+
+        # einsum is more memory efficient
+        # dispersion = np.sum(wresid**2, 0) / self.df_residuals
         dispersion = np.einsum("ij,ij->j", wresid, wresid) / self.df_residuals
+
         lfit = RegressionResults(
             beta,
             Y,
