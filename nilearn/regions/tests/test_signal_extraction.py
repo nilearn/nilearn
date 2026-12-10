@@ -172,7 +172,6 @@ def test_check_shape_and_affine_compatibility_error(
         _check_shape_and_affine_compatibility(img1=img_3d_zeros_eye, img2=img2)
 
 
-@pytest.mark.thread_unsafe
 def test_errors_3d(img_3d_zeros_eye, img_4d_zeros_eye):
     """Verify that 3D images are refused."""
     wrong_dim_image = img_3d_zeros_eye
@@ -186,7 +185,6 @@ def test_errors_3d(img_3d_zeros_eye, img_4d_zeros_eye):
         img_to_signals_maps(imgs=img_4d_zeros_eye, maps_img=wrong_dim_image)
 
 
-@pytest.mark.thread_unsafe
 def test_errors_4d_labels(img_4d_zeros_eye):
     """Verify that 4D images are refused."""
     wrong_dim_label_img = img_4d_zeros_eye
@@ -202,7 +200,6 @@ def test_errors_4d_labels(img_4d_zeros_eye):
         )
 
 
-@pytest.mark.thread_unsafe
 def test_errors_4d_masks(img_3d_zeros_eye, img_4d_zeros_eye):
     """Verify that 4D images are refused."""
     wrong_dim_mask_img = img_4d_zeros_eye
@@ -229,7 +226,6 @@ def test_errors_4d_masks(img_3d_zeros_eye, img_4d_zeros_eye):
         )
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
     "shape, affine, error_msg",
     [
@@ -247,7 +243,6 @@ def test_img_to_signals_labels_bad_labels_input(
         img_to_signals_labels(imgs=img_4d_zeros_eye, labels_img=bad_img)
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
     "shape, affine, error_msg",
     [
@@ -269,7 +264,6 @@ def test_img_to_signals_labels_bad_mask_input(
         )
 
 
-@pytest.mark.thread_unsafe
 def test_img_to_signals_labels_error_strategy(
     img_4d_zeros_eye, img_3d_zeros_eye
 ):
@@ -322,7 +316,6 @@ def test_signals_to_img_labels_bad_mask_input(
         )
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
     "shape, affine, error_msg",
     [
@@ -343,7 +336,6 @@ def test_img_to_signals_maps_bad_maps(
         )
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
     "shape, affine, error_msg",
     [
@@ -363,7 +355,6 @@ def test_img_to_signals_maps_bad_masks(
         )
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("create_files", [True, False])
 def test_signals_extraction_with_labels_without_mask(
     signals, labels_data, labels_img, shape_3d_default, tmp_path, create_files
@@ -427,7 +418,6 @@ def test_masked_atlas_keeps_the_label_values(affine_eye, label_values):
     assert set(np.unique(get_data(masked_atlas))) - {0} == set(labels)
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("create_files", [True, False])
 def test_signals_extraction_with_labels_with_mask(
     signals,
@@ -517,7 +507,6 @@ def test_signal_extraction_with_maps(affine_eye, shape_3d_default, rng):
     assert_almost_equal(get_data(img_r), get_data(imgs))
 
 
-@pytest.mark.thread_unsafe
 def test_signal_extraction_with_maps_and_labels(
     labeled_regions, fmri_img, shape_3d_default
 ):
@@ -569,7 +558,6 @@ def test_signal_extraction_with_maps_and_labels(
     assert labels_labels == [1, 2, 5]
 
 
-@pytest.mark.thread_unsafe
 def test_img_to_signals_labels_warnings(labeled_regions, fmri_img):
     """Apply img_to_signals_labels with a masking,
     containing only 3 regions, but
@@ -602,7 +590,6 @@ def test_img_to_signals_labels_warnings(labeled_regions, fmri_img):
     assert len(labels_labels) == 3
 
 
-@pytest.mark.thread_unsafe
 def test_img_to_signals_maps_warnings(
     labeled_regions, fmri_img, shape_3d_default
 ):
@@ -643,7 +630,6 @@ def test_img_to_signals_maps_warnings(
     assert len(maps_labels) == 3
 
 
-@pytest.mark.thread_unsafe
 def test_signal_extraction_nans_in_regions_are_replaced_with_zeros():
     """Check NaNs in a region yield a zero signal."""
     shape = (4, 5, 6)

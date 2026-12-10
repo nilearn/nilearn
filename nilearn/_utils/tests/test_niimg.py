@@ -21,6 +21,7 @@ from nilearn._utils.niimg import (
 )
 from nilearn._utils.numpy_conversions import get_target_dtype
 from nilearn._utils.testing import write_imgs_to_path
+from nilearn.conftest import _img_3d_ones
 from nilearn.image import get_data, new_img_like
 
 N_REGIONS = 8
@@ -109,7 +110,6 @@ def test_img_data_dtype(rng, affine_eye, tmp_path):
     assert not all(dtype_matches)
 
 
-@pytest.mark.thread_unsafe
 def test_load_niimg(img1, tmp_path):
     filename = write_imgs_to_path(img1, file_path=tmp_path, create_files=True)
     filename = Path(filename)
@@ -278,15 +278,18 @@ def test_repr_niimgs_with_niimg_pathlib():
     assert repr_niimgs(list_of_paths, shorten=False) == long_list_of_paths
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("shorten", [True, False])
 def test_repr_niimgs_with_niimg(
-    shorten, tmp_path, affine_eye, img_3d_ones_eye, shape_3d_default
+    shorten, tmp_path, affine_eye, shape_3d_default
 ):
     """Test repr_niimgs with actual image objects.
 
     Shorten has no effect in this case.
     """
+    # saving modifies the image: do not use the img_3d_ones_eye fixture
+    # as it would be shared across threads
+    img_3d_ones_eye = _img_3d_ones()
+
     assert repr_niimgs(img_3d_ones_eye, shorten=shorten).replace(
         "10L", "10"
     ) == (
@@ -395,16 +398,18 @@ def data_with_non_finite():
 @pytest.mark.parametrize("verbose", [1, 2, True])
 def test_ensure_finite_data_warns(data_with_non_finite, verbose):
     """Warn when non-finite values are replaced."""
+    # modified in place, and the fixture is shared across threads
     with pytest.warns(RuntimeWarning, match="Non-finite values detected"):
-        ensure_finite_data(data_with_non_finite, verbose=verbose)
+        ensure_finite_data(data_with_non_finite.copy(), verbose=verbose)
 
 
 @pytest.mark.parametrize("verbose", [0, False])
 def test_ensure_finite_data_silent(data_with_non_finite, verbose):
     """Do not warn when verbose is off."""
+    # modified in place, and the fixture is shared across threads
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        ensure_finite_data(data_with_non_finite, verbose=verbose)
+        ensure_finite_data(data_with_non_finite.copy(), verbose=verbose)
 
 
 def test_ensure_finite_data_copy_warns(data_with_non_finite):
@@ -415,10 +420,12 @@ def test_ensure_finite_data_copy_warns(data_with_non_finite):
 
 def test_ensure_finite_data_in_place(data_with_non_finite):
     """Modify the input when copy is False."""
-    cleaned = ensure_finite_data(data_with_non_finite, verbose=0)
+    # modified in place, and the fixture is shared across threads
+    data = data_with_non_finite.copy()
+    cleaned = ensure_finite_data(data, verbose=0)
 
-    assert cleaned is data_with_non_finite
-    assert np.isfinite(data_with_non_finite).all()
+    assert cleaned is data
+    assert np.isfinite(data).all()
 
 
 def test_ensure_finite_data_copy(data_with_non_finite):
