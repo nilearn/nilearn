@@ -57,7 +57,6 @@ def random_diagonal(p, v_min=1.0, v_max=2.0, random_state=0):
     -------
     output : numpy.ndarray, shape (p, p)
         A diagonal matrix with the given minimal and maximal elements.
-
     """
     random_state = np.random.default_rng(random_state)
     diag = random_state.random(p) * (v_max - v_min) + v_min
@@ -106,6 +105,7 @@ def _signals(
     and apply confounds while computing covariances.
     """
     signals = []
+    confounds = np.empty(1)
     for k in range(n_subjects):
         n_samples = 200 + k
         signal, _, confounds = generate_signals(
@@ -821,6 +821,7 @@ def test_connectivity_measure_check_mean(kind, signals):
     assert_array_equal(mean, conn_measure.mean_)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("kind", CONNECTIVITY_KINDS)
 def test_connectivity_measure_check_vectorization_option(kind, signals):
     conn_measure = ConnectivityMeasure(kind=kind)
@@ -967,10 +968,10 @@ def test_confounds_connectome_measure_errors(signals):
     """Check proper errors raised for wrong inputs."""
     # Raising error for input signals are not iterable
     conn_measure = ConnectivityMeasure(vectorize=True)
-    msg = "is not iterable"
+    msg = "Input must be an iterable"
 
     with pytest.raises(TypeError, match=msg):
-        conn_measure._check_input(X=1.0)
+        conn_measure._check_subjects(1.0)
 
     # Generate signals and compute covariances and apply confounds while
     # computing covariances
@@ -981,12 +982,7 @@ def test_confounds_connectome_measure_errors(signals):
     msg = "'confounds' input argument must be an iterable"
 
     with pytest.raises(TypeError, match=msg):
-        conn_measure._check_input(X=signals, confounds=1.0)
-
-    with pytest.raises(TypeError, match=msg):
-        conn_measure._fit_transform(
-            X=signals, do_fit=True, do_transform=True, confounds=1.0
-        )
+        conn_measure._check_confounds(confounds=1.0)
 
     with pytest.raises(TypeError, match=msg):
         conn_measure.fit_transform(X=signals, y=None, confounds=1.0)

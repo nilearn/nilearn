@@ -1,6 +1,6 @@
 """
-Decoding with FREM: face vs house vs chair object recognition
-=============================================================
+Decoding with fast ensembling of regularized models
+===================================================
 
 This example uses fast ensembling of regularized models (FREM) to decode
 a face vs house vs chair discrimination task
@@ -12,6 +12,10 @@ thus returning a very robust decoder
 at a lower computational cost than other spatially regularized methods.
 
 To have more details, see: :ref:`frem`.
+
+.. admonition:: dataset
+
+    This example uses the :ref:`Haxby dataset <haxby>`.
 """
 
 # %%
@@ -19,34 +23,47 @@ To have more details, see: :ref:`frem`.
 # ----------------------
 from nilearn.datasets import fetch_haxby
 
-data_files = fetch_haxby()
+haxby_dataset = fetch_haxby()
+
+func_filename = haxby_dataset.func[0]
+
+mask = haxby_dataset.mask
 
 # %%
-# Load behavioral data
+# Load the events structure
+# -------------------------
 import pandas as pd
 
-behavioral = pd.read_csv(data_files.session_target[0], sep=" ")
+print(haxby_dataset.description.content.session_target)
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+
+conditions = labels["labels"]
+
+run_labels = labels["chunks"]
 
 # %%
+# Restrict to the conditions of interest
+# --------------------------------------
 # Restrict to face, house, and chair conditions
-conditions = behavioral["labels"]
 condition_mask = conditions.isin(["face", "house", "chair"])
 
 # %%
-# Split data into train and test samples, using the chunks
-condition_mask_train = (condition_mask) & (behavioral["chunks"] <= 6)
-condition_mask_test = (condition_mask) & (behavioral["chunks"] > 6)
+# Split data into train and test samples, using the chunks (run labels)
+condition_mask_train = (condition_mask) & (labels["chunks"] <= 6)
+condition_mask_test = (condition_mask) & (labels["chunks"] > 6)
 
 # %%
 # Apply this sample mask to X (fMRI data) and y (behavioral labels)
-# Because the data is in one single large 4D image, we need to use
-# index_img to do the split easily
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
-func_filenames = data_files.func[0]
-X_train = index_img(func_filenames, condition_mask_train)
-X_test = index_img(func_filenames, condition_mask_test)
+X_train = index_img(func_filename, condition_mask_train)
+
+X_test = index_img(func_filename, condition_mask_test)
+
 y_train = conditions[condition_mask_train].to_numpy()
+
 y_test = conditions[condition_mask_test].to_numpy()
 
 
@@ -54,7 +71,7 @@ y_test = conditions[condition_mask_test].to_numpy()
 # Compute the mean EPI to be used for the background of the plotting
 from nilearn.image import mean_img
 
-background_img = mean_img(func_filenames)
+background_img = mean_img(func_filename)
 
 # %%
 # Fit FREM
@@ -63,8 +80,6 @@ from nilearn.decoding import FREMClassifier
 
 # %%
 # Restrict analysis to within the brain mask
-mask = data_files.mask
-
 decoder = FREMClassifier(mask=mask, cv=10, n_jobs=2, verbose=1)
 
 # %%
@@ -76,7 +91,7 @@ print(f"FREM classification accuracy : {accuracy:g}%")
 
 # %%
 # Plot confusion matrix
-# ------------------------------------
+# ---------------------
 
 import numpy as np
 from sklearn.metrics import confusion_matrix

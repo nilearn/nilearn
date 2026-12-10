@@ -4,7 +4,9 @@ Mask nifti images by spherical volumes for seed-region analyses
 """
 
 import contextlib
+import numbers
 import warnings
+from collections.abc import Sequence
 from typing import Any, ClassVar
 
 import numpy as np
@@ -27,6 +29,7 @@ from nilearn.image.image import (
     safe_get_data,
 )
 from nilearn.image.resampling import coord_transform
+from nilearn.maskers._mixin import _MaskerReportDefaults
 from nilearn.maskers._utils import compute_middle_image
 from nilearn.maskers.base_masker import (
     BaseMasker,
@@ -36,6 +39,23 @@ from nilearn.maskers.base_masker import (
     sanitize_displayed_maps,
 )
 from nilearn.masking import apply_mask_fmri, load_mask_img, unmask
+from nilearn.nilearn_typing import (
+    DataFrameLike,
+    Detrend,
+    DType,
+    HighPass,
+    LowPass,
+    MemoryLevel,
+    MemoryLike,
+    NiimgLike,
+    Signals,
+    SingleConfound,
+    SmoothingFwhm,
+    Standardize,
+    StandardizeConfounds,
+    Tr,
+    Verbose,
+)
 
 
 def apply_mask_and_get_affinity(
@@ -72,13 +92,12 @@ def apply_mask_and_get_affinity(
     Returns
     -------
     X : numpy.ndarray
-        Signal for each brain voxel in the (masked) niimgs.
-        shape: (number of scans, number of voxels)
+        Signal for each brain voxel in the (masked) niimgs
+        with shape: (number of scans, number of voxels).
 
     A : scipy.sparse.lil_matrix
-        Contains the boolean indices for each sphere.
-        shape: (number of seeds, number of voxels)
-
+        Contains the boolean indices for each sphere
+        with shape: (number of seeds, number of voxels).
     """
     seeds = list(seeds)
 
@@ -189,7 +208,6 @@ def _iter_signals_from_spheres(
     mask_img : Niimg-like object or None, default=None
         See :ref:`extracting_data`.
         Mask to apply to regions before extracting signals.
-
     """
     X, A = apply_mask_and_get_affinity(
         seeds, niimg, radius, allow_overlap, mask_img=mask_img
@@ -242,10 +260,14 @@ class NiftiSpheresMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
 
     Parameters
     ----------
-    seeds : :obj:`list` of triplet of coordinates in native space or None, \
-          default=None
-        Seed definitions. List of coordinates of the seeds in the same space
-        as the images (typically MNI or TAL).
+    seeds : :obj:`tuple` or :obj:`list` of :obj:`tuple`, or None, \
+            default=None
+        Seed definitions. Triplet or list of triplets of coordinates
+        of the seeds in the same space as the images (typically MNI or TAL).
+
+        .. nilearn_versionchanged:: 0.15.0
+
+            A single triplet of coordinates can be passed.
 
     radius : :obj:`float` | None, default=None
         Indicates, in millimeters, the radius for the sphere around the seed.
@@ -312,10 +334,9 @@ class NiftiSpheresMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
     See Also
     --------
     nilearn.maskers.NiftiMasker
-
     """
 
-    _REPORT_DEFAULTS: ClassVar[dict[str, Any]] = {
+    _REPORT_DEFAULTS: ClassVar[_MaskerReportDefaults] = {
         "description": (
             "This report shows the regions defined "
             "by the spheres of the masker."
@@ -327,24 +348,27 @@ class NiftiSpheresMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
     # memory and memory_level are used by CacheMixin.
     def __init__(
         self,
-        seeds=None,
-        radius=None,
-        mask_img=None,
-        allow_overlap=False,
-        smoothing_fwhm=None,
-        standardize=None,
-        standardize_confounds=True,
-        high_variance_confounds=False,
-        detrend=False,
-        low_pass=None,
-        high_pass=None,
-        t_r=None,
-        dtype=None,
-        memory=None,
-        memory_level=1,
-        verbose=0,
-        reports=True,
-        clean_args=None,
+        seeds: Sequence[float]
+        | Sequence[Sequence[float]]
+        | np.ndarray
+        | None = None,
+        radius: float | None = None,
+        mask_img: NiimgLike | None = None,
+        allow_overlap: bool = False,
+        smoothing_fwhm: SmoothingFwhm = None,
+        standardize: Standardize = None,
+        standardize_confounds: StandardizeConfounds = True,
+        high_variance_confounds: bool = False,
+        detrend: Detrend = False,
+        low_pass: LowPass = None,
+        high_pass: HighPass = None,
+        t_r: Tr = None,
+        dtype: DType = None,
+        memory: MemoryLike = None,
+        memory_level: MemoryLevel = 1,
+        verbose: Verbose = 0,
+        reports: bool = True,
+        clean_args: dict[str, Any] | None = None,
     ):
         self.seeds = seeds
         self.mask_img = mask_img
@@ -513,8 +537,8 @@ class NiftiSpheresMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
 
     def _fit(self, imgs):
         error = (
-            "Seeds must be a list of triplets of coordinates in "
-            "native space.\n"
+            "Seeds must be a triplet of coordinates "
+            "or a list of triplets of coordinates in native space.\n"
         )
 
         if imgs is not None:
@@ -539,9 +563,18 @@ class NiftiSpheresMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
                 f"{error}Given seed list is of type: {type(self.seeds)}"
             )
 
+        seeds = list(self.seeds)
+        # Allow a single triplet of coordinates to be passed
+        if len(seeds) == 3 and all(
+            isinstance(x, numbers.Number) for x in seeds
+        ):
+            seeds = [seeds]
+        if len(seeds) == 0:
+            raise ValueError(f"{error}Got an empty list of seeds.")
+
         self.seeds_ = []
         # Check seeds and convert them to lists if needed
-        for i, seed in enumerate(self.seeds):
+        for i, seed in enumerate(seeds):
             # Check the type first
             if not hasattr(seed, "__len__"):
                 raise ValueError(
@@ -575,7 +608,16 @@ class NiftiSpheresMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         return self
 
     @fill_doc
-    def fit_transform(self, imgs, y=None, confounds=None, sample_mask=None):
+    def fit_transform(
+        self,
+        imgs,
+        y: None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
+        sample_mask=None,
+    ) -> Signals:
         """Prepare and perform signal extraction.
 
         Parameters
@@ -586,7 +628,7 @@ class NiftiSpheresMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
 
         %(y_dummy)s
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -595,7 +637,6 @@ class NiftiSpheresMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         Returns
         -------
         %(signals_transform_nifti)s
-
         """
         del y
         return self.fit(imgs).transform(
@@ -606,7 +647,15 @@ class NiftiSpheresMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         return hasattr(self, "seeds_") and hasattr(self, "n_elements_")
 
     @fill_doc
-    def transform_single_imgs(self, imgs, confounds=None, sample_mask=None):
+    def transform_single_imgs(
+        self,
+        imgs,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
+        sample_mask=None,
+    ):
         """Extract signals from a single 4D niimg.
 
         Parameters
@@ -615,7 +664,7 @@ class NiftiSpheresMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
             See :ref:`extracting_data`.
             Images to process.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -624,7 +673,6 @@ class NiftiSpheresMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         Returns
         -------
         %(signals_transform_nifti)s
-
         """
         check_is_fitted(self)
 
@@ -686,11 +734,12 @@ class NiftiSpheresMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         radius_suffix = ""
         if self.radius is not None:
             radius_suffix = f"; r={np.round(self.radius, decimals=1)}mm"
-        seeds = np.round(np.asarray(self.seeds), decimals=1)
+        check_is_fitted(self)
+        seeds = np.round(np.asarray(self.seeds_), decimals=1)
         return [str(tuple(x)) + radius_suffix for x in seeds.tolist()]
 
     @fill_doc
-    def inverse_transform(self, region_signals) -> Nifti1Image:
+    def inverse_transform(self, region_signals: Signals) -> Nifti1Image:
         """Compute :term:`voxel` signals from spheres signals.
 
         Any mask given at initialization is taken into account. Throws an error
@@ -703,7 +752,6 @@ class NiftiSpheresMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         Returns
         -------
         %(img_inv_transform_nifti)s
-
         """
         check_is_fitted(self)
 

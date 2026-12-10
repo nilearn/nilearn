@@ -3,8 +3,6 @@ An introduction tutorial to fMRI decoding
 =========================================
 
 Here is a simple tutorial on decoding with nilearn.
-It reproduces the :footcite:t:`Haxby2001` study
-on a face vs cat discrimination task in a mask of the ventral stream.
 
 This tutorial is meant as an introduction to the various steps of a decoding
 analysis using Nilearn meta-estimator: :class:`~nilearn.decoding.Decoder`
@@ -12,6 +10,12 @@ analysis using Nilearn meta-estimator: :class:`~nilearn.decoding.Decoder`
 It is not a minimalistic example,
 as it strives to be didactic. It is not
 meant to be copied to analyze new data: many of the steps are unnecessary.
+
+.. admonition:: dataset
+
+    This example reproduces the :footcite:t:`Haxby2001` study
+    with the :ref:`Haxby dataset <haxby>`
+    on a face vs cat discrimination task in a mask of the ventral stream.
 """
 
 # We ignore some warnings that would otherwise
@@ -32,15 +36,13 @@ warnings.filterwarnings(
 # The :func:`~nilearn.datasets.fetch_haxby` function will download the
 # Haxby dataset if not present on the disk, in the nilearn data directory.
 # It can take a while to download about 310 Mo of data from the Internet.
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 
-# By default 2nd subject will be fetched
-haxby_dataset = datasets.fetch_haxby()
-# 'func' is a list of filenames: one for each subject
-fmri_filename = haxby_dataset.func[0]
+haxby_dataset = fetch_haxby()
 
-# print basic information on the dataset
-print(f"First subject functional nifti images (4D) are at: {fmri_filename}")
+print(haxby_dataset.description.content.func)
+func_filename = haxby_dataset.func[0]
+print(f"First subject functional nifti images (4D) are at: {func_filename}")
 
 # %%
 # Visualizing the :term:`fMRI` volume
@@ -61,7 +63,7 @@ print(f"First subject functional nifti images (4D) are at: {fmri_filename}")
 from nilearn.image import mean_img
 from nilearn.plotting import plot_epi, plot_roi, show
 
-plot_epi(mean_img(fmri_filename))
+plot_epi(mean_img(func_filename))
 
 show()
 
@@ -88,23 +90,27 @@ plot_roi(mask_filename, bg_img=haxby_dataset.anat[0], cmap="Paired")
 show()
 
 # %%
-# Load the behavioral labels
-# ..........................
+# Load the event structure
+# ........................
 #
 # We are now almost ready to apply machine-learning to these brain images,
-# for instance to predict the task that the subject was doing.
-# The behavioral labels are stored in a CSV file, separated by spaces.
-# The task was a visual-recognition task, and the labels denote the
-# experimental condition: the type of object that was presented to the
-# subject. This is what we are going to try to predict.
+# for instance to predict the image that the subject was viewing.
+# The labels of those images are stored in a CSV file, separated by spaces.
+# The task was a visual-recognition task,
+# and the labels denote the experimental condition:
+# the type of object that was presented to the subject.
+# This is what we are going to try to predict.
 #
 # We use pandas to load them in an array.
 import pandas as pd
 
-behavioral = pd.read_csv(haxby_dataset.session_target[0], delimiter=" ")
-print(behavioral)
+labels = pd.read_csv(haxby_dataset.session_target[0], delimiter=" ")
+print(labels)
 
-conditions = behavioral["labels"]
+# %%
+# Each condition was presented 9 times during each of the 12 runs.
+# So a 108 times in total.
+conditions = labels["labels"]
 print(conditions.value_counts())
 
 
@@ -127,11 +133,11 @@ print(conditions.value_counts())
 condition_mask = conditions.isin(["face", "cat"])
 
 # %%
-# Because the data is in one single large 4D image, we need to use
-# index_img to do the split easily.
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
-fmri_niimgs = index_img(fmri_filename, condition_mask)
+fmri_niimgs = index_img(func_filename, condition_mask)
 
 # %%
 # We apply the same mask to the targets
@@ -293,9 +299,9 @@ print(decoder.cv_params_["face"])
 # for instance by leaving out full runs of acquisition.
 #
 # The number of the runs is stored in the CSV file giving
-# the behavioral data.
+# the event structure data.
 # We have to apply our run mask, to select only cats and faces.
-run_label = behavioral["chunks"][condition_mask]
+run_labels = labels["chunks"][condition_mask]
 
 # %%
 # The :term:`fMRI` data is acquired by runs,
@@ -315,7 +321,7 @@ decoder = Decoder(
     verbose=1,
     n_jobs=2,
 )
-decoder.fit(fmri_niimgs, conditions, groups=run_label)
+decoder.fit(fmri_niimgs, conditions, groups=run_labels)
 
 print(f"{decoder.cv_scores_['face']=}")
 
@@ -389,7 +395,7 @@ dummy_decoder = Decoder(
     verbose=1,
     n_jobs=2,
 )
-dummy_decoder.fit(fmri_niimgs, conditions, groups=run_label)
+dummy_decoder.fit(fmri_niimgs, conditions, groups=run_labels)
 
 # %%
 # Now, we can compare these scores by simply taking a mean over folds.

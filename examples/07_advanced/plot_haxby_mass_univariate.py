@@ -1,6 +1,6 @@
 """
-Massively univariate analysis of a visual task from the Haxby dataset
-=====================================================================
+Massively univariate analysis of a visual task
+==============================================
 
 To determine whether or not a voxel responds differently under different
 conditions of a visual task, we use a permuted
@@ -8,8 +8,6 @@ Ordinary Least Squares
 (:sklearn:`OLS <modules/linear_model.html#ordinary-least-squares>`)
 analysis,
 run at each voxel with :func:`~nilearn.mass_univariate.permuted_ols`.
-As in many other examples, we compare two visual categories from the
-Haxby dataset (:footcite:t:`Haxby2001`): "face" and "house" images.
 
 Note that we consider the mean image per condition
 separately for each run;
@@ -28,19 +26,35 @@ following the approach of :footcite:t:`Anderson2001`.
 
 We find that Bonferroni correction is a bit more conservative,
 as revealed by the higher detection rate.
+
+.. admonition:: dataset
+
+    As in many other examples, we compare two visual categories from the
+    the :ref:`Haxby dataset <haxby>`: "face" and "house" images.
 """
 
 # %%
 # Load one subject from the Haxby dataset
 # ---------------------------------------
-from nilearn import datasets, image
-from nilearn.plotting import plot_stat_map, show
+from nilearn.datasets import fetch_haxby
 
-haxby_dataset = datasets.fetch_haxby(n_subjects=[2])
+haxby_dataset = fetch_haxby()
 
-# print basic information on the dataset
-print(f"Mask nifti image (3D) is located at: {haxby_dataset.mask}")
-print(f"Functional nifti image (4D) is located at: {haxby_dataset.func[0]}")
+func_filename = haxby_dataset.func[0]
+mask_filename = haxby_dataset.mask
+
+print(f"Mask nifti image (3D) is located at: {mask_filename}")
+print(f"Functional nifti image (4D) is located at: {func_filename}")
+
+# %%
+# Load the events structure
+# -------------------------
+import pandas as pd
+
+print(haxby_dataset.description.content.session_target)
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+
+conditions = labels["labels"]
 
 # %%
 # Restrict to "face" and "house" conditions
@@ -53,25 +67,21 @@ print(f"Functional nifti image (4D) is located at: {haxby_dataset.func[0]}")
 # require that string labels are
 # encoded as integers.
 #
-# Then, we subset to only  include "face" and "house"
-# task categories.
-import numpy as np
-import pandas as pd
+# Then, we subset to only  include "face" and "house" task categories.
 from sklearn.preprocessing import LabelEncoder
 
-df = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-df = df.rename(columns={"chunks": "runs"})
+labels = labels.rename(columns={"chunks": "runs"})
 
-le = LabelEncoder().fit(df["labels"])
+le = LabelEncoder().fit(conditions)
 categories = le.classes_
-conditions_encoded = le.transform(df["labels"])
+conditions_encoded = le.transform(conditions)
 
 # Find and subset to timepoints where either "face"
 # or "house" images are shown.
 conditions_of_interest = ["face", "house"]
-condition_mask = df["labels"].isin(conditions_of_interest)
+condition_mask = conditions.isin(conditions_of_interest)
 conditions_encoded = conditions_encoded[condition_mask]
-masked_df = df[condition_mask].reset_index()
+masked_df = labels[condition_mask].reset_index()
 
 # %%
 # Mask data and average per run and per condition
@@ -79,10 +89,10 @@ masked_df = df[condition_mask].reset_index()
 # We consider the mean image per condition separately for each run.
 # Otherwise, the observations cannot be exchanged at random because
 # a time dependence exists between observations within the same run.
+import numpy as np
+
 from nilearn.image import index_img
 from nilearn.maskers import NiftiMasker
-
-mask_filename = haxby_dataset.mask
 
 nifti_masker = NiftiMasker(
     smoothing_fwhm=8,
@@ -93,7 +103,6 @@ nifti_masker = NiftiMasker(
 )
 # Take only the :term:`fMRI` volumes in the ``condition_mask``,
 # and extract their voxelwise-values using ``NiftiMasker``.
-func_filename = haxby_dataset.func[0]
 func_reduced = index_img(func_filename, condition_mask)
 fmri_masked = nifti_masker.fit_transform(func_reduced)
 
@@ -187,12 +196,11 @@ neg_log_pvals_bonferroni_unmasked = nifti_masker.inverse_transform(
 # meaning that there is less than 10% probability to
 # make a single false discovery
 # (i.e., a 90% chance that we make no false discovery at all).
-
-
-from nilearn.image import get_data
+from nilearn.image import get_data, mean_img
+from nilearn.plotting import plot_stat_map, show
 
 # Use the fMRI mean image as a surrogate of anatomical data
-mean_fmri_img = image.mean_img(func_filename)
+mean_fmri_img = mean_img(func_filename)
 
 threshold = 1  # 10% corrected
 

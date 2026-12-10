@@ -11,11 +11,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+import requests
 from nibabel import Nifti1Image
 from sklearn.utils import Bunch
 
 from nilearn._utils.data_gen import create_fake_bids_dataset
-from nilearn._utils.helpers import is_gil_enabled
 from nilearn.datasets import fetch_development_fmri, func
 from nilearn.datasets._utils import (
     PACKAGE_DIRECTORY,
@@ -28,6 +28,7 @@ from nilearn.datasets.tests._testing import (
     dict_to_archive,
     list_to_archive,
 )
+from nilearn.datasets.tests.conftest import Response
 from nilearn.image import load_img
 
 
@@ -458,10 +459,16 @@ def test_fetch_localizer_calculation_task(tmp_path, localizer_mocker):  # noqa: 
     assert len(dataset.cmaps) == 2
 
 
-def test_fetch_localizer_button_task(tmp_path, localizer_mocker, capsys):  # noqa: ARG001
+def test_fetch_localizer_button_task(tmp_path, localizer_mocker, capsys):  # noqa : ARG001
+    # TODO (nilearn >= 0.17.0) remove the test with the function
     # Disabled: cannot be tested without actually fetching covariates CSV file
     # Only one subject
-    dataset = func.fetch_localizer_button_task(data_dir=tmp_path, verbose=1)
+    with pytest.warns(
+        FutureWarning, match="will be removed in Nilearn 0.17.0"
+    ):
+        dataset = func.fetch_localizer_button_task(
+            data_dir=tmp_path, verbose=1
+        )
 
     assert isinstance(dataset, Bunch)
 
@@ -474,13 +481,14 @@ def test_fetch_localizer_button_task(tmp_path, localizer_mocker, capsys):  # noq
     assert isinstance(dataset.tmap, str)
     assert isinstance(dataset.anat, str)
 
-    check_fetcher_verbosity(
-        func.fetch_localizer_button_task, capsys, data_dir=tmp_path
-    )
+    with pytest.warns(
+        FutureWarning, match="will be removed in Nilearn 0.17.0"
+    ):
+        check_fetcher_verbosity(
+            func.fetch_localizer_button_task, capsys, data_dir=tmp_path
+        )
 
 
-@pytest.mark.thread_unsafe
-@pytest.mark.skipif(not is_gil_enabled(), reason="fails without GIL")
 @pytest.mark.parametrize("quality_checked", [False, True])
 def test_fetch_abide_pcp(tmp_path, request_mocker, quality_checked, capsys):
     n_subjects = 800
@@ -813,7 +821,6 @@ def test_fetch_development_fmri_functional(tmp_path):
     assert len(confounds) == 8
 
 
-@pytest.mark.ai_generated
 def test_fetch_development_fmri(tmp_path, request_mocker, capsys):
     """Test for fetch_development_fmri."""
     mock_participants = _mock_participants_data()
@@ -905,7 +912,6 @@ def test_fetch_development_fmri_phenotype(request_mocker):
     assert all(x == "child" for x in data.phenotypic["Child_Adult"])
 
 
-@pytest.mark.ai_generated
 def test_fetch_development_fmri_invalid_n_subjects():
     max_subjects = 155
     n_subjects = _validate_subjects(n_subjects=None, max_subjects=max_subjects)
@@ -1108,6 +1114,46 @@ def test_fetch_language_localizer_demo_dataset(tmp_path, capsys):
     check_fetcher_verbosity(
         func.fetch_language_localizer_demo_dataset, capsys, data_dir=tmp_path
     )
+
+
+def test_fetch_language_localizer_demo_dataset_backup(
+    tmp_path, request_mocker
+):
+    """Use backup URL if the connection drops during the main download."""
+
+    class InterruptedResponse(Response):
+        def iter_content(self, chunk_size=8):  # noqa: ARG002
+            yield b"partial"
+            raise requests.ConnectionError("connection dropped")
+
+    request_mocker.url_mapping["*zenodo.org*"] = InterruptedResponse(
+        b"partial content", "https://zenodo.org"
+    )
+    request_mocker.url_mapping["*osf.io/nh987*"] = list_to_archive(
+        ["dataset_description.json", Path("derivatives", "README")]
+    )
+
+    bunch = func.fetch_language_localizer_demo_dataset(tmp_path, verbose=0)
+
+    # no partial file must be left
+    dataset_dir = tmp_path / "fMRI-language-localizer-demo-dataset"
+    assert bunch.func == [
+        str(dataset_dir / "dataset_description.json"),
+        str(dataset_dir / "derivatives" / "README"),
+    ]
+
+
+def test_fetch_language_localizer_demo_dataset_partial_download(tmp_path):
+    """Download data if folder only contains an interrupted download."""
+    dataset_dir = tmp_path / "fMRI-language-localizer-demo-dataset"
+    partial_file = dataset_dir / "some_hash" / "content.part"
+    partial_file.parent.mkdir(parents=True)
+    partial_file.write_bytes(b"partial")
+
+    bunch = func.fetch_language_localizer_demo_dataset(tmp_path, verbose=0)
+
+    assert (dataset_dir / "derivatives").is_dir()
+    assert str(partial_file) not in bunch.func
 
 
 def test_download_spm_auditory_data(tmp_path, request_mocker):

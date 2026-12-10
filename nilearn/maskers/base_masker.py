@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Self, overload
 
 import numpy as np
+import pandas as pd
 from joblib import Memory
 from nibabel import Nifti1Image
 from sklearn.base import TransformerMixin
@@ -47,6 +48,24 @@ from nilearn.image.image import (
 from nilearn.image.resampling import resample_img
 from nilearn.maskers._mixin import MaskerReportMixin
 from nilearn.masking import load_mask_img, unmask
+from nilearn.nilearn_typing import (
+    ColormapLike,
+    DataFrameLike,
+    Detrend,
+    DType,
+    HighPass,
+    LowPass,
+    MemoryLevel,
+    MemoryLike,
+    NiimgLike,
+    Signals,
+    SingleConfound,
+    SmoothingFwhm,
+    Standardize,
+    StandardizeConfounds,
+    Tr,
+    Verbose,
+)
 from nilearn.signal import clean
 from nilearn.surface.surface import SurfaceImage, at_least_2d, check_surf_img
 from nilearn.surface.utils import check_polymesh_equal
@@ -92,7 +111,6 @@ def filter_and_extract(
     Notes
     -----
     For all other parameters refer to NiftiMasker documentation
-
     """
     if memory is None:
         memory = Memory(location=None)
@@ -320,6 +338,19 @@ class _BaseMasker(
 ):
     """Base class for NiftiMaskers."""
 
+    clean_args: dict[str, Any] | None
+    detrend: Detrend
+    dtype: DType
+    high_pass: HighPass
+    high_variance_confounds: bool
+    low_pass: LowPass
+    memory: MemoryLike
+    memory_level: MemoryLevel
+    smoothing_fwhm: SmoothingFwhm
+    standardize: Standardize
+    standardize_confounds: StandardizeConfounds
+    t_r: Tr
+    verbose: Verbose
     _estimator_type = "masker"  # TODO (sklearn >= 1.8) remove
 
     @property
@@ -341,7 +372,7 @@ class _BaseMasker(
     def _get_target_dtype(
         self, imgs: Nifti1Image | SurfaceImage | list[SurfaceImage]
     ):
-        """Adapts dtype to apply to transform() output."""
+        """Adapt dtype to apply to transform() output."""
         if isinstance(imgs, Nifti1Image):
             source_dtype = img_data_dtype(imgs)
         elif isinstance(imgs, SurfaceImage):
@@ -366,10 +397,11 @@ class _BaseMasker(
 class BaseMasker(_BaseMasker):
     """Base class for NiftiMaskers."""
 
+    mask_img: NiimgLike | None
     _template_name = "body_masker.jinja"
 
     @fill_doc
-    def fit(self, imgs=None, y=None) -> Self:
+    def fit(self, imgs=None, y: None = None) -> Self:
         """Compute the mask corresponding to the data.
 
         Parameters
@@ -412,7 +444,14 @@ class BaseMasker(_BaseMasker):
     @abc.abstractmethod
     @fill_doc
     def transform_single_imgs(
-        self, imgs, confounds=None, sample_mask=None, copy=True
+        self,
+        imgs,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
+        sample_mask=None,
+        copy=True,
     ):
         """Extract signals from a single niimg.
 
@@ -422,7 +461,7 @@ class BaseMasker(_BaseMasker):
             See :ref:`extracting_data`.
             Images to process.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -434,7 +473,6 @@ class BaseMasker(_BaseMasker):
         Returns
         -------
         %(signals_transform_nifti)s
-
         """
         raise NotImplementedError()
 
@@ -473,7 +511,6 @@ class BaseMasker(_BaseMasker):
         -------
         params : dict
             The dict of parameters.
-
         """
         _ignore = {"memory", "memory_level", "verbose", "copy", "n_jobs"}
         if ignore is not None:
@@ -526,7 +563,12 @@ class BaseMasker(_BaseMasker):
         check_volume_for_fit(imgs)
 
     @fill_doc
-    def transform(self, imgs, confounds=None, sample_mask=None):
+    def transform(
+        self,
+        imgs,
+        confounds: SingleConfound | list[SingleConfound] | None = None,
+        sample_mask=None,
+    ) -> Signals:
         """Apply mask, spatial and temporal preprocessing.
 
         Parameters
@@ -536,7 +578,7 @@ class BaseMasker(_BaseMasker):
             Images to process.
             If a 3D niimg is provided, a 1D array is returned.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -571,8 +613,16 @@ class BaseMasker(_BaseMasker):
 
     @fill_doc
     def fit_transform(
-        self, imgs, y=None, confounds=None, sample_mask=None, **fit_params
-    ):
+        self,
+        imgs,
+        y: None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
+        sample_mask=None,
+        **fit_params,
+    ) -> Signals:
         """Fit to data, then transform it.
 
         Parameters
@@ -582,7 +632,7 @@ class BaseMasker(_BaseMasker):
 
         %(y_dummy)s
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -591,7 +641,6 @@ class BaseMasker(_BaseMasker):
         Returns
         -------
         %(signals_transform_nifti)s
-
         """
         with warnings.catch_warnings():
             # ignore warning in case the masker
@@ -606,7 +655,7 @@ class BaseMasker(_BaseMasker):
         )
 
     @fill_doc
-    def inverse_transform(self, X) -> Nifti1Image:
+    def inverse_transform(self, X: Signals) -> Nifti1Image:
         """Transform the data matrix back to an image in brain space.
 
         This step only performs spatial unmasking,
@@ -620,7 +669,6 @@ class BaseMasker(_BaseMasker):
         Returns
         -------
         %(img_inv_transform_nifti)s
-
         """
         check_is_fitted(self)
 
@@ -739,6 +787,8 @@ class BaseMasker(_BaseMasker):
 class _BaseSurfaceMasker(_BaseMasker):
     """Class from which all surface maskers should inherit."""
 
+    mask_img: SurfaceImage | None
+    cmap: ColormapLike
     _template_name = "body_surface_masker.jinja"
 
     def __sklearn_tags__(self):
@@ -788,11 +838,11 @@ class _BaseSurfaceMasker(_BaseMasker):
         mask_logger("load_mask", img=mask_img_, verbose=self.verbose)
 
         mask_img_ = at_least_2d(mask_img_)
-        mask = {}
+        mask: dict[str, np.ndarray] = {}
         for part, v in mask_img_.data.parts.items():
             mask[part] = v
             ensure_finite_data(mask[part])
-            mask[part] = mask[part].astype(bool).all(axis=1)
+            mask[part] = np.asarray(mask[part].astype(bool).all(axis=1))
 
         mask_img_ = new_img_like(self.mask_img, mask)
 
@@ -809,11 +859,16 @@ class _BaseSurfaceMasker(_BaseMasker):
         return mask_img_
 
     @abc.abstractmethod
-    def fit(self, imgs=None, y=None) -> Self:
+    def fit(self, imgs=None, y: None = None) -> Self:
         """Present only to comply with sklearn estimators checks."""
 
     @fill_doc
-    def transform(self, imgs, confounds=None, sample_mask=None):
+    def transform(
+        self,
+        imgs,
+        confounds: SingleConfound | list[SingleConfound] | None = None,
+        sample_mask=None,
+    ) -> Signals:
         """Apply mask, spatial and temporal preprocessing.
 
         Parameters
@@ -822,7 +877,7 @@ class _BaseSurfaceMasker(_BaseMasker):
               iterable of :obj:`~nilearn.surface.SurfaceImage`
             Images to process.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -837,7 +892,7 @@ class _BaseSurfaceMasker(_BaseMasker):
 
         if not isinstance(imgs, list):
             imgs = [imgs]
-        imgs = concat_imgs(imgs)
+        imgs = concat_imgs(imgs, dtype=self._get_target_dtype(imgs))
         check_surf_img(imgs)
 
         check_compatibility_mask_and_images(self.mask_img_, imgs)
@@ -896,13 +951,30 @@ class _BaseSurfaceMasker(_BaseMasker):
         return output
 
     @abc.abstractmethod
-    def transform_single_imgs(self, imgs, confounds=None, sample_mask=None):
+    def transform_single_imgs(
+        self,
+        imgs,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
+        sample_mask=None,
+    ):
         """Extract signals from a single surface image."""
         # implemented in children classes
         raise NotImplementedError()
 
     @fill_doc
-    def fit_transform(self, imgs, y=None, confounds=None, sample_mask=None):
+    def fit_transform(
+        self,
+        imgs,
+        y: None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
+        sample_mask=None,
+    ) -> Signals:
         """Prepare and perform signal extraction from regions.
 
         Parameters
@@ -915,10 +987,9 @@ class _BaseSurfaceMasker(_BaseMasker):
 
         %(y_dummy)s
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
-
 
         Returns
         -------
@@ -947,7 +1018,7 @@ class _BaseSurfaceMasker(_BaseMasker):
         return imgs
 
     def _check_array(
-        self, signals: np.ndarray, sklearn_check: bool = True
+        self, signals: np.ndarray | pd.DataFrame, sklearn_check: bool = True
     ) -> np.ndarray:
         """Check array to inverse transform.
 

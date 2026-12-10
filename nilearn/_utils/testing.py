@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import warnings
+from copy import deepcopy
 from pathlib import Path
 
 # we use memory_profiler library for memory consumption checks
@@ -38,7 +39,11 @@ except ImportError:
 
         return dummy_func
 
-    memory_usage = memory_used = None  # type: ignore[assignment]
+    def memory_used(func, *args, **kwargs):  # noqa: ARG001
+        """Raise an error as memory_profiler is not installed."""
+        raise ImportError("memory_profiler is required to measure memory.")
+
+    memory_usage = None  # type: ignore[assignment]
 
 
 def is_64bit() -> bool:
@@ -62,7 +67,6 @@ def assert_memory_less_than(
 
     callable_obj : callable
         The function to be called to check memory consumption.
-
     """
     mem_used = memory_used(callable_obj, *args, **kwargs)
 
@@ -89,7 +93,6 @@ def serialize_niimg(img, gzipped=True):
     """Serialize a Nifti1Image to nifti.
 
     Serialize to .nii.gz if gzipped, else to .nii Returns a `bytes` object.
-
     """
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp_dir = Path(tmp_dir)
@@ -134,7 +137,6 @@ def write_imgs_to_path(
         Filename(s) where input images have been written. If a single image
         has been given as input, a single string is returned. Otherwise, a
         list of string is returned.
-
     """
     if file_path is None:
         file_path = Path.cwd()
@@ -149,8 +151,9 @@ def write_imgs_to_path(
             for i, img in enumerate(imgs):
                 filename = file_path / (prefix + str(i) + suffix)
                 filenames.append(str(filename))
-                img.to_filename(filename)
-                del img
+                # saving modifies the image (file_map, header):
+                # use a copy as it may be shared across threads
+                deepcopy(img).to_filename(filename)
 
             if use_wildcards:
                 return str(file_path / f"{prefix}*{suffix}")
@@ -187,7 +190,6 @@ def skip_if_running_tests(msg="") -> None:
     ----------
     msg : :obj:`str`, default=""
         The message issued when a test is skipped.
-
     """
     if are_tests_running():
         import pytest

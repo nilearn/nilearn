@@ -5,9 +5,12 @@ SearchLight with a custom correlation estimator
 This example shows how to use :class:`~nilearn.decoding.SearchLight`
 with a user-defined
 :sklearn:`scikit-learn compatible estimator </developers/develop.html>`.
-As in many other examples, we fetch the Haxby dataset using
-:func:`~nilearn.datasets.fetch_haxby`
-and compare two of the visual task categories: "face" and "house" images.
+
+.. admonition:: dataset
+
+    As in many other examples,
+    we fetch the :ref:`Haxby dataset <haxby>`
+    and compare two of the visual task categories: "face" and "house" images.
 
 The example is divided into the following sections:
 
@@ -24,38 +27,47 @@ The example is divided into the following sections:
 # %%
 # Load Haxby dataset
 # ------------------
-# For a complete picture of this dataset,
-# please refer to the
-# :ref:`dataset description <haxby_dataset>`.
 #
-import numpy as np
-import pandas as pd
-
+# We fetch one subject from Haxby dataset (the default argument)
 from nilearn.datasets import fetch_haxby
 
-# We fetch one subject from Haxby dataset (the default argument)
 haxby_dataset = fetch_haxby()
 
-# Print basic information on the dataset
-print(f"Functional nifti image (4D) is located at: {haxby_dataset.func[0]}")
+func_filename = haxby_dataset.func[0]
+print(f"Functional nifti image (4D) is located at: {func_filename}")
 
-fmri_filename = haxby_dataset.func[0]
+# %%
+# Load the events structure
+# -------------------------
+import pandas as pd
 
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-y = labels["labels"]
-run = labels["chunks"]
+
+conditions = labels["labels"]
+
+run_labels = labels["chunks"]
 
 # %%
 # Restrict to faces and houses
 # ............................
+condition_mask = conditions.isin(["face", "house"])
+
+y = conditions[condition_mask]
+
+run = run_labels[condition_mask]
+
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
-condition_mask = y.isin(["face", "house"])
+fmri_img = index_img(func_filename, condition_mask)
 
-fmri_img = index_img(fmri_filename, condition_mask)
-y, run = y[condition_mask], run[condition_mask]
-
+# %%
 # Overview of the input data
+import numpy as np
+
 n_labels = len(np.unique(y))
 
 print(f"{n_labels} labels (`y`): {np.unique(y)}")

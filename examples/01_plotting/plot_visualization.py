@@ -3,20 +3,19 @@ NeuroImaging volumes visualization
 ==================================
 
 Simple example to show Nifti data visualization.
+
+.. admonition:: dataset
+
+    This example uses the :ref:`Haxby dataset <haxby>`.
 """
 
 # %%
 # Fetch data
 # ----------
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 
-# By default 2nd subject will be fetched
-haxby_dataset = datasets.fetch_haxby()
+haxby_dataset = fetch_haxby()
 
-# print basic information on the dataset
-print(
-    f"First anatomical nifti image (3D) is located at: {haxby_dataset.anat[0]}"
-)
 print(
     f"First functional nifti image (4D) is located at: {haxby_dataset.func[0]}"
 )

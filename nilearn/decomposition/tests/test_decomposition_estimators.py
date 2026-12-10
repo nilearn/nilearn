@@ -1,5 +1,8 @@
 """Common test for multi_pca, dict_learning, canica."""
 
+from copy import deepcopy
+from pathlib import Path
+
 import numpy as np
 import pytest
 from numpy.testing import assert_array_equal, assert_raises
@@ -68,6 +71,14 @@ def test_fit_errors(
         * len(decomposition_images)
         * 2
     )
+    with pytest.raises(
+        ValueError,
+        match=r"Number of confounds .* must match number of images .*",
+    ):
+        est.fit(decomposition_images, confounds=confounds)
+
+    # test mismatch len confounds and input to fit with path
+    confounds = Path("foo")
     with pytest.raises(
         ValueError,
         match=r"Number of confounds .* must match number of images .*",
@@ -189,6 +200,9 @@ def test_with_confounds(
         AssertionError, assert_array_equal, components, components_clean
     )
 
+    # smoke test of score with confounds
+    est.score(decomposition_images, confounds=confounds)
+
 
 @pytest.mark.slow
 @pytest.mark.parametrize("estimator", [CanICA, DictLearning])
@@ -260,7 +274,6 @@ def test_transform_errors(
 
 
 @pytest.mark.slow
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("estimator", [CanICA, DictLearning])
 @pytest.mark.parametrize("data_type", ["nifti", "surface"])
 def test_pass_masker_arg_to_estimator(
@@ -328,7 +341,6 @@ def test_single_subject_score(canica_img, data_type, estimator):
     assert np.all(scores >= 0)
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("estimator", [CanICA, DictLearning])
 @pytest.mark.parametrize("data_type", ["nifti"])
 def test_single_subject_file(data_type, canica_img, estimator, tmp_path):
@@ -355,7 +367,8 @@ def test_single_subject_file(data_type, canica_img, estimator, tmp_path):
     # path
     est = clone(est)
     tmp_file = tmp_path / "tmp.nii.gz"
-    canica_img.to_filename(tmp_file)
+    # saving modifies the image, and the fixture is shared across threads
+    deepcopy(canica_img).to_filename(tmp_file)
 
     est.fit(tmp_file)
 
@@ -366,7 +379,6 @@ def test_single_subject_file(data_type, canica_img, estimator, tmp_path):
 
 
 @pytest.mark.slow
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("estimator", [CanICA, DictLearning])
 @pytest.mark.parametrize("data_type", ["nifti"])
 @pytest.mark.parametrize("n_subjects", [1, 3])

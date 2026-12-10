@@ -25,32 +25,51 @@ Aside from ``standardize``, the data processing and ``Decoder``
 options mirror those of the
 :ref:`sphx_glr_auto_examples_02_decoding_plot_haxby_different_estimators.py`
 example, so the two can be read side by side.
+
+.. admonition:: dataset
+
+    This example uses the :ref:`Haxby dataset <haxby>`.
 """
 
 # %%
 # Load the Haxby data
 # -------------------
-import numpy as np
-import pandas as pd
+from nilearn.datasets import fetch_haxby
 
-from nilearn import datasets
-from nilearn.image import index_img
+haxby_dataset = fetch_haxby()
 
-# by default 2nd subject data will be fetched
-haxby_dataset = datasets.fetch_haxby()
-
-fmri_filename = haxby_dataset.func[0]
+func_filename = haxby_dataset.func[0]
 mask_filename = haxby_dataset.mask_vt[0]
 
+# %%
+# Load the events structure
+# -------------------------
+import pandas as pd
+
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-stimuli = labels["labels"]
 
-# remove resting-state runs from the data and the target
-task_mask = stimuli != "rest"
-run_labels = labels["chunks"][task_mask]
+conditions = labels["labels"]
 
-fmri_niimgs = index_img(fmri_filename, task_mask)
-classification_target = stimuli[task_mask]
+run_labels = labels["chunks"]
+
+# %%
+# Restrict to the conditions of interest
+# --------------------------------------
+# We remove the ``"rest"`` condition, as it is of no interest to us.
+condition_mask = conditions != "rest"
+
+run_labels = run_labels[condition_mask]
+
+classification_target = conditions[condition_mask]
+
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
+from nilearn.image import index_img
+
+fmri_niimgs = index_img(func_filename, condition_mask)
+
 
 # %%
 # Why do the defaults differ?
@@ -79,6 +98,7 @@ print(
 # %%
 # Decoding with each standardization setting
 # ------------------------------------------
+import numpy as np
 from sklearn.model_selection import LeaveOneGroupOut
 
 cv = LeaveOneGroupOut()

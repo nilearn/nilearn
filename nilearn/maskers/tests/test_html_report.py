@@ -34,6 +34,7 @@ from nilearn.maskers import (
     SurfaceMapsMasker,
     SurfaceMasker,
 )
+from nilearn.maskers.tests.conftest import nifti_masker_context
 from nilearn.masking import apply_mask
 from nilearn.reporting import HTMLReport
 from nilearn.reporting.tests._testing import generate_and_check_report
@@ -102,13 +103,16 @@ def generate_and_check_masker_report(
 
         if is_matplotlib_installed():
             if accepts_surface(masker):
-                includes.append("data:image/png;base64,")
+                includes.append('src="data:image/png;base64,')
             elif kwargs.get("engine", "") != "brainsprite":
-                includes.append("data:image/svg+xml;base64,")
+                includes.append('src="data:image/svg+xml;base64,')
 
         else:
             excludes.extend(
-                ["data:image/svg+xml;base64,", "data:image/png;base64,"]
+                [
+                    'src="data:image/svg+xml;base64,',
+                    'src="data:image/png;base64,',
+                ]
             )
 
     if extend_includes is not None:
@@ -172,7 +176,6 @@ def input_parameters(
     return None
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
     "masker_class",
     [NiftiMapsMasker, NiftiSpheresMasker, SurfaceMapsMasker],
@@ -195,7 +198,8 @@ def test_displayed_maps_valid_inputs(
 ):
     """Test valid inputs for displayed_maps/spheres."""
     masker = masker_class(**input_parameters)
-    masker.fit()
+    with nifti_masker_context(masker):
+        masker.fit()
 
     if isinstance(masker, NiftiSpheresMasker):
         html = masker.generate_report(displayed_spheres=displayed_maps)
@@ -223,7 +227,8 @@ def test_displayed_maps_valid_inputs(
 def test_displayed_maps_error(masker_class, input_parameters, displayed_maps):
     """Test invalid inputs for displayed_maps/spheres."""
     masker = masker_class(**input_parameters)
-    masker.fit()
+    with nifti_masker_context(masker):
+        masker.fit()
     with pytest.raises(
         TypeError,
         match=(
@@ -237,7 +242,6 @@ def test_displayed_maps_error(masker_class, input_parameters, displayed_maps):
             masker.generate_report(displayed_maps=displayed_maps)
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
     "masker_class",
     [NiftiMapsMasker, NiftiSpheresMasker, SurfaceMapsMasker],
@@ -248,7 +252,8 @@ def test_displayed_maps_warning_too_many(
 ):
     """Test invalid inputs for displayed_maps/spheres."""
     masker = masker_class(**input_parameters)
-    masker.fit()
+    with nifti_masker_context(masker):
+        masker.fit()
     with pytest.warns(
         UserWarning,
         match="Report cannot display the following",
@@ -259,7 +264,6 @@ def test_displayed_maps_warning_too_many(
             masker.generate_report(displayed_maps=displayed_maps)
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
     "masker_class",
     [NiftiMapsMasker, NiftiSpheresMasker, SurfaceMapsMasker],
@@ -267,7 +271,8 @@ def test_displayed_maps_warning_too_many(
 def test_displayed_maps_warning_int_too_large(masker_class, input_parameters):
     """Test invalid inputs for displayed_maps/spheres."""
     masker = masker_class(**input_parameters)
-    masker.fit()
+    with nifti_masker_context(masker):
+        masker.fit()
     with pytest.warns(UserWarning, match="was set to 6"):
         if isinstance(masker, NiftiSpheresMasker):
             masker.generate_report(displayed_spheres=7)
@@ -275,7 +280,6 @@ def test_displayed_maps_warning_int_too_large(masker_class, input_parameters):
             masker.generate_report(displayed_maps=7)
 
 
-@pytest.mark.thread_unsafe
 def test_nifti_spheres_masker_report_1_sphere(
     matplotlib_pyplot,  # noqa: ARG001
 ):
@@ -299,7 +303,10 @@ def test_nifti_labels_masker_report_no_image_for_fit(
 ):
     """Check no contour in image when no image was provided to fit."""
     masker = NiftiLabelsMasker(img_labels, labels=labels)
-    masker.fit()
+    with pytest.warns(
+        FutureWarning, match="resampling_target='data' was requested"
+    ):
+        masker.fit()
 
     # No image was provided to fit, regions are plotted using
     # plot_roi such that no contour should be in the image
@@ -329,7 +336,6 @@ EXPECTED_COLUMNS = [
 
 
 @pytest.mark.thread_unsafe
-@pytest.mark.skipif(not is_gil_enabled(), reason="may fail without GIL")
 def test_nifti_labels_masker_report(
     img_3d_rand_eye,
     img_mask_eye,
@@ -404,7 +410,10 @@ def test_nifti_labels_masker_report_cut_coords(
     masker = masker_class(**input_parameters, reports=True)
 
     # Get display without data
-    masker.fit()
+    with pytest.warns(
+        FutureWarning, match="resampling_target='data' was requested"
+    ):
+        masker.fit()
     display = masker._load_report_displays()
 
     # Get display with data
@@ -584,7 +593,10 @@ def test_nifti_label_masker_brainsprite(
     generate_and_check_masker_report(
         masker, extra_warnings_allowed=True, engine="brainsprite"
     )
-    masker.fit()
+    with pytest.warns(
+        FutureWarning, match="resampling_target='data' was requested"
+    ):
+        masker.fit()
     generate_and_check_masker_report(
         masker, extra_warnings_allowed=True, engine="brainsprite"
     )
@@ -656,7 +668,6 @@ def test_surface_masker_minimal_report_no_fit(
     generate_and_check_masker_report(masker)
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("reports", [True, False])
 @pytest.mark.parametrize("empty_mask", [True, False])
 def test_surface_masker_minimal_report_fit(
@@ -677,19 +688,37 @@ def test_surface_masker_minimal_report_fit(
         assert float(masker._report_content["coverage"]) > 0
 
 
-def test_surface_maps_masker_generate_report_engine_error(
-    matplotlib_pyplot,  # noqa: ARG001
-    surf_maps_img,
-    surf_img_2d,
-):
-    """Test error is raised when engine is not 'plotly' or 'matplotlib'."""
-    masker = SurfaceMapsMasker(surf_maps_img)
-    masker.fit_transform(surf_img_2d(10))
-    with pytest.raises(
-        ValueError,
-        match="'engine' must be one of",
+@pytest.mark.thread_unsafe
+@pytest.mark.parametrize(
+    "masker_class, engine",
+    [
+        (NiftiMasker, "plotly"),
+        (MultiNiftiMasker, "plotly"),
+        (NiftiLabelsMasker, "plotly"),
+        (MultiNiftiLabelsMasker, "plotly"),
+        (NiftiMapsMasker, "plotly"),
+        (NiftiMapsMasker, "brainsprite"),
+        (MultiNiftiMapsMasker, "brainsprite"),
+        (NiftiSpheresMasker, "plotly"),
+        (NiftiSpheresMasker, "brainsprite"),
+        (SurfaceMasker, "plotly"),
+        (SurfaceMasker, "brainsprite"),
+        (SurfaceLabelsMasker, "plotly"),
+        (SurfaceLabelsMasker, "brainsprite"),
+        (SurfaceMapsMasker, "brainsprite"),
+    ],
+)
+def test_generate_report_unsupported_engine(masker_class, engine):
+    """Test fallback to default engine with a warning
+    when engine is not supported by the masker.
+    """
+    masker = masker_class()
+    with (
+        pytest.warns(UserWarning, match="Falling back to 'matplotlib'"),
+        pytest.warns(UserWarning, match="This estimator has not been fit yet"),
     ):
-        masker.generate_report(engine="invalid", displayed_maps=2)
+        masker.generate_report(engine=engine)
+    assert masker._report_content["engine"] == "matplotlib"
 
 
 @pytest.mark.thread_unsafe

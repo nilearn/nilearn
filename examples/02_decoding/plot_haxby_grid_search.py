@@ -24,6 +24,10 @@ using the nested cross-validation method, where the inner CV loop is used to
 tune hyperparameters and the outer CV loop is used to evaluate model
 performance. See :sklearn:`modules/cross_validation.html`
 for an excellent explanation of how cross-validation works.
+
+.. admonition:: dataset
+
+   This example uses the :ref:`Haxby dataset <haxby>`.
 """
 
 import warnings
@@ -44,26 +48,43 @@ verbose = 0
 import pandas as pd
 
 from nilearn import datasets
-from nilearn.image import index_img
 
 # load data from a single subject
 haxby_dataset = datasets.fetch_haxby(verbose=verbose)
+
 fmri_img = haxby_dataset.func[0]
 mask_img = haxby_dataset.mask
 
-print(f"Mask nifti image (3D) is located at: {haxby_dataset.mask}")
-print(f"Functional nifti image (4D) are located at: {haxby_dataset.func[0]}")
+print(f"Mask nifti image (3D) is located at: {mask_img}")
+print(f"Functional nifti image (4D) are located at: {fmri_img}")
 
-# Load the behavioral data
+# %%
+# Load the events structure
+# -------------------------
+
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-y = labels["labels"]
 
-# Keep only data corresponding to shoes or bottles
-condition_mask = y.isin(["shoe", "bottle"])
+conditions = labels["labels"]
+
+run_labels = labels["chunks"]
+
+# %%
+# Restrict to the conditions of interest
+# --------------------------------------
+# Keep only data corresponding to shoes or bottles.
+condition_mask = conditions.isin(["shoe", "bottle"])
+
+conditions = conditions[condition_mask]
+
+run_labels = run_labels[condition_mask]
+
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
+from nilearn.image import index_img
+
 fmri_niimgs = index_img(fmri_img, condition_mask)
-y = y[condition_mask]
-runs = labels["chunks"][condition_mask]  # 12 runs total
-
 
 # %%
 # Tuning the ``screening_percentile`` parameter
@@ -107,13 +128,13 @@ def fit_decoder(X, y, screening_percentile, verbose=0):
 
 screening_percentiles = [2, 4, 8, 16, 32, 64]
 
-idx_train = runs < 10  # first 10 runs
+idx_train = run_labels < 10  # first 10 runs
 idx_val = ~idx_train  # remaining 2 runs
 
 X_train = index_img(fmri_niimgs, idx_train)
-y_train = y[idx_train]
+y_train = conditions[idx_train]
 X_val = index_img(fmri_niimgs, idx_val)
-y_val = y[idx_val]
+y_val = conditions[idx_val]
 
 validation_scores = {}  # {screening_percentile: validation_score}
 for screening_percentile in screening_percentiles:
@@ -182,7 +203,7 @@ test_scores = []
 # the test set here are left out from the entire model fitting and
 # selection process
 for idx_train_val, idx_test in outer_cv.split(
-    np.arange(len(runs)), groups=runs
+    np.arange(len(run_labels)), groups=run_labels
 ):
     # inner CV loop for hyperparameter tuning
     # the train set is used to fit the model and the validation set is used to
@@ -192,7 +213,7 @@ for idx_train_val, idx_test in outer_cv.split(
         inner_cv = GroupKFold(n_splits=3)
         val_scores = []
         for idx_train, idx_val in inner_cv.split(
-            idx_train_val, groups=runs.iloc[idx_train_val]
+            idx_train_val, groups=run_labels.iloc[idx_train_val]
         ):
             # inner_cv.split() returns indices relative to idx_train_val, so we
             # need to index into idx_train_val to get the actual indices for
@@ -201,9 +222,9 @@ for idx_train_val, idx_test in outer_cv.split(
             idx_val = idx_train_val[idx_val]
 
             X_train = index_img(fmri_niimgs, idx_train)
-            y_train = y.iloc[idx_train]
+            y_train = conditions.iloc[idx_train]
             X_val = index_img(fmri_niimgs, idx_val)
-            y_val = y.iloc[idx_val]
+            y_val = conditions.iloc[idx_val]
 
             decoder = fit_decoder(
                 X_train,
@@ -250,9 +271,9 @@ for idx_train_val, idx_test in outer_cv.split(
 
     # refit the model and evaluate on the test set
     X_train_val = index_img(fmri_niimgs, idx_train_val)
-    y_train_val = y.iloc[idx_train_val]
+    y_train_val = conditions.iloc[idx_train_val]
     X_test = index_img(fmri_niimgs, idx_test)
-    y_test = y.iloc[idx_test]
+    y_test = conditions.iloc[idx_test]
 
     decoder = fit_decoder(
         X_train_val,

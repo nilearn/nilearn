@@ -23,8 +23,10 @@ visualization & results checking are possible at each step.
     for automatic ROI extraction of brain connected networks
     given in 4D image.
 
-"""
+.. admonition:: dataset
 
+    This example uses the :ref:`Haxby dataset <haxby>`.
+"""
 # %%
 # Here are the coordinates of the slice we are interested in each direction.
 # We will be using them for visualization.
@@ -45,33 +47,25 @@ cut_coords = [sagittal, coronal, axial]
 # We will use the Haxby dataset to demonstrate the complete list of operations.
 # The data will then be automatically stored in our home directory under
 # ``nilearn_data/``.
+from nilearn.datasets import fetch_haxby
 
-from nilearn import datasets
+haxby_dataset = fetch_haxby()
 
-# First, we fetch EPI images and masks images from the Haxby dataset.
-haxby_dataset = datasets.fetch_haxby()
-
-# Print basic information on the dataset.
-
-# Functional data
-fmri_filename = haxby_dataset.func[0]
-
+func_filename = haxby_dataset.func[0]
 print(
-    f"First subject functional nifti image (4D) is located at: {fmri_filename}"
-)
-print(
-    "Labels of the Haxby dataset (text file) is located "
-    f"at: {haxby_dataset.session_target[0]}"
+    f"First subject functional nifti image (4D) is located at: {func_filename}"
 )
 
-# Second, load the labels stored in a text file into array using pandas.
+# %%
+# Load the events structure
+# -------------------------
 import pandas as pd
 
-run_target = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+print(haxby_dataset.description.content.session_target)
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
-# Now, we have the labels that will be useful while computing the
-# student's t-test.
-haxby_labels = run_target["labels"]
+# Get the labels that will be useful while computing the student's t-test.
+conditions = labels["labels"]
 
 # %%
 # We now have the paths to the images in this dataset. The next step is to do a
@@ -99,7 +93,7 @@ haxby_labels = run_target["labels"]
 # (integer) in second argument. Output is a Nifti image.
 from nilearn.image import smooth_img
 
-fmri_img = smooth_img(fmri_filename, fwhm=6)
+fmri_img = smooth_img(func_filename, fwhm=6)
 
 # Visualize the mean of the smoothed EPI image using plotting function
 # `plot_epi`.
@@ -148,8 +142,8 @@ import numpy as np
 from scipy import stats
 
 _, p_values = stats.ttest_ind(
-    fmri_data[..., haxby_labels == "face"],
-    fmri_data[..., haxby_labels == "house"],
+    fmri_data[..., conditions == "face"],
+    fmri_data[..., conditions == "house"],
     axis=-1,
 )
 
@@ -387,8 +381,8 @@ masker = NiftiLabelsMasker(
 # %%
 # Preparing for data extraction: setting number of conditions, size, etc. from
 # the Haxby dataset.
-condition_names = haxby_labels.unique()
-n_cond_img = fmri_data[..., haxby_labels == "house"].shape[-1]
+condition_names = conditions.unique()
+n_cond_img = fmri_data[..., conditions == "house"].shape[-1]
 n_conds = len(condition_names)
 
 X1, X2 = np.zeros((n_cond_img, n_conds)), np.zeros((n_cond_img, n_conds))
@@ -400,7 +394,7 @@ X1, X2 = np.zeros((n_cond_img, n_conds)), np.zeros((n_cond_img, n_conds))
 # specified by labels images.
 for i, cond in enumerate(condition_names):
     cond_maps = new_img_like(
-        fmri_img, fmri_data[..., haxby_labels == cond][..., :n_cond_img]
+        fmri_img, fmri_data[..., conditions == cond][..., :n_cond_img]
     )
     mask_data = masker.fit_transform(cond_maps)
     X1[:, i], X2[:, i] = mask_data[:, 0], mask_data[:, 1]

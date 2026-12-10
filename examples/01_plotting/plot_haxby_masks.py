@@ -3,17 +3,20 @@ Plot Haxby masks
 ================
 
 Small script to show how to plot several masks at the same time.
+
+.. admonition:: dataset
+
+   This example uses the :ref:`Haxby dataset <haxby>`.
 """
 
 # %%
 # Load Haxby dataset
 # ------------------
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 from nilearn.plotting import plot_anat, show
 
-haxby_dataset = datasets.fetch_haxby()
+haxby_dataset = fetch_haxby()
 
-# print basic information on the dataset
 print(
     f"First subject anatomical nifti image (3D) is at: {haxby_dataset.anat[0]}"
 )

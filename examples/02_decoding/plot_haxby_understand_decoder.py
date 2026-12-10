@@ -9,44 +9,56 @@ This example aims to provide a clear understanding of the
 :class:`~nilearn.decoding.Decoder` object by demonstrating these steps via a
 Scikit-Learn pipeline.
 
-We will use the :footcite:t:`Haxby2001` dataset where the participants were
-shown images of 8 different types as described in the
-:ref:`sphx_glr_auto_examples_02_decoding_plot_haxby_anova_svm.py` example.
 We will train a classifier to predict the label of the object in the stimulus
 image based on the subject's fMRI data from the Ventral Temporal cortex.
+
+.. admonition:: dataset
+
+    We will use the the :ref:`Haxby dataset <haxby>`.
 """
 
 # %%
 # Load the Haxby dataset
 # ----------------------
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 
-# By default 2nd subject data will be fetched on which we run our analysis
-haxby_dataset = datasets.fetch_haxby()
+haxby_dataset = fetch_haxby()
+
 fmri_img = haxby_dataset.func[0]
-# Pick the mask that we will use to extract the data from Ventral Temporal
-# cortex
+# Pick the mask that we will use
+# to extract the data from Ventral Temporal cortex
 mask_vt = haxby_dataset.mask_vt[0]
 
-# Load the behavioral data
+# %%
+# Load the events structure
+# -------------------------
 import pandas as pd
 
+print(haxby_dataset.description.content.session_target)
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+
+conditions = labels["labels"]
+
+run_labels = labels["chunks"]
+
+# %%
+# Restrict to the conditions of interest
+# --------------------------------------
+# We remove the ``"rest"`` condition, as it is of no interest to us.
+conditions_mask = conditions != "rest"
+
+y = conditions[conditions_mask].to_numpy()
+
+run_labels = run_labels[conditions_mask].to_numpy()
+
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
-behavioral_data = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-labels = behavioral_data["labels"]
-# Keep the trials corresponding to all the labels except the ``rest`` ones
-labels_mask = labels != "rest"
-y = labels[labels_mask]
-y = y.to_numpy()
+fmri_img = index_img(fmri_img, conditions_mask)
 
-# Load run information
-run = behavioral_data["chunks"][labels_mask]
-run = run.to_numpy()
-
-# Also keep the fmri data corresponding to these labels
-fmri_img = index_img(fmri_img, labels_mask)
-
+# %%
 # Overview of the input data
 import numpy as np
 
@@ -54,7 +66,7 @@ n_labels = len(np.unique(y))
 
 print(f"{n_labels} labels to predict (y): {np.unique(y)}")
 print(f"fMRI data shape (X): {fmri_img.shape}")
-print(f"Runs (groups): {np.unique(run)}")
+print(f"Runs (groups): {np.unique(run_labels)}")
 
 # %%
 # Preprocessing
@@ -242,13 +254,13 @@ classifier = LogisticRegressionCV(
 # set to evaluate the performance of the trained decoder on unseen data.
 
 test_run = 6
-test_mask = run == test_run
+test_mask = run_labels == test_run
 
 # training data for cross-validation
 fmri_img_cv = index_img(fmri_img, ~test_mask)
 y_cv = y[~test_mask]
 y_binary_cv = y_binary[~test_mask]
-run_cv = run[~test_mask]
+run_cv = run_labels[~test_mask]
 
 # Transform fMRI data into a 2D numpy array and standardize it with the masker
 X_cv = masker.fit_transform(fmri_img_cv)
@@ -257,7 +269,7 @@ X_cv = masker.fit_transform(fmri_img_cv)
 fmri_img_test = index_img(fmri_img, test_mask)
 X_test = masker.transform(fmri_img_test)
 y_test = y_binary[test_mask]
-run_test = run[test_mask]
+run_test = run_labels[test_mask]
 # %%
 # Train and cross-validate via an Scikit-Learn pipeline
 # -----------------------------------------------------
@@ -330,6 +342,48 @@ decoder = Decoder(
 )
 decoder.fit(fmri_img_cv, y_cv, groups=run_cv)
 scores_nilearn = np.concatenate(list(decoder.cv_scores_.values()))
+
+# %%
+# Which runs were held out?
+# -------------------------
+#
+# Each row shows the training and validation samples in one of the fitted
+# decoder's folds. The x-axis labels each block of samples by run, and the
+# y-axis identifies the run held out for validation. No run contributes
+# samples to both training and validation in the same fold. The separate
+# test run does not appear here. All runs come from one participant, so this
+# tests generalization to a new run, not a new participant. To evaluate
+# generalization to new participants, group samples by participant instead.
+
+fig, ax = plt.subplots(layout="constrained")
+held_out_runs = []
+for fold, (train, validation) in enumerate(decoder.cv_):
+    for indices, marker, color, label in (
+        (train, "|", "tab:blue", "Training"),
+        (validation, "s", "tab:orange", "Validation"),
+    ):
+        ax.scatter(
+            indices,
+            np.full(len(indices), fold),
+            marker=marker,
+            s=16,
+            color=color,
+            label=label if fold == 0 else None,
+        )
+    held_out_runs.append(run_cv[validation[0]])
+
+run_starts = np.r_[0, np.flatnonzero(run_cv[1:] != run_cv[:-1]) + 1]
+run_edges = np.r_[run_starts, len(run_cv)] - 0.5
+for boundary in run_edges[1:-1]:
+    ax.axvline(boundary, color="0.75", linewidth=1)
+run_centers = (run_edges[:-1] + run_edges[1:]) / 2
+ax.set_xticks(run_centers, labels=run_cv[run_starts])
+ax.set_yticks(range(len(held_out_runs)), labels=held_out_runs)
+ax.set(xlabel="Run in cross-validation set", ylabel="Held-out run")
+ax.set_xlim(run_edges[0], run_edges[-1])
+ax.set_ylim(len(held_out_runs) - 0.5, -0.5)
+ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=2)
+plt.show()
 
 # %%
 # Compare the results
