@@ -48,65 +48,75 @@ they cannot be represented in a
 # Prepare data
 # ------------
 #
-# Download the CIFTI file, the fsLR meshes and the events file.
+# Download the CIFTI file and the events file.
 # The CIFTI file is about 44 MB.
 from nilearn.datasets._utils import fetch_files, get_dataset_dir
 
 data_dir = get_dataset_dir("ds000114_cifti")
 
-cifti_file, mesh_left, mesh_right, sulcal_left, sulcal_right, events_file = (
-    fetch_files(
-        data_dir,
-        [
-            (
-                "sub-01_ses-test_task-linebisection_"
-                "space-fsLR_den-91k_bold.dtseries.nii",
-                "https://openneuro-derivatives.s3.amazonaws.com/"
-                "fmriprep/ds000114-fmriprep/sub-01/ses-test/func/"
-                "sub-01_ses-test_task-linebisection_"
-                "space-fsLR_den-91k_bold.dtseries.nii",
-                {},
-            ),
-            (
-                "tpl-fsLR_den-32k_hemi-L_midthickness.surf.gii",
-                "https://templateflow.s3.amazonaws.com/tpl-fsLR/"
-                "tpl-fsLR_den-32k_hemi-L_midthickness.surf.gii",
-                {},
-            ),
-            (
-                "tpl-fsLR_den-32k_hemi-R_midthickness.surf.gii",
-                "https://templateflow.s3.amazonaws.com/tpl-fsLR/"
-                "tpl-fsLR_den-32k_hemi-R_midthickness.surf.gii",
-                {},
-            ),
-            (
-                "tpl-fsLR_hemi-L_den-32k_desc-vaavg_midthickness.shape.gii",
-                "https://templateflow.s3.amazonaws.com/tpl-fsLR/"
-                "tpl-fsLR_hemi-L_den-32k_desc-vaavg_midthickness.shape.gii",
-                {},
-            ),
-            (
-                "tpl-fsLR_hemi-R_den-32k_desc-vaavg_midthickness.shape.gii",
-                "https://templateflow.s3.amazonaws.com/tpl-fsLR/"
-                "tpl-fsLR_hemi-R_den-32k_desc-vaavg_midthickness.shape.gii",
-                {},
-            ),
-            (
-                "sub-01_ses-test_task-linebisection_events.tsv",
-                "https://s3.amazonaws.com/openneuro.org/ds000114/"
-                "sub-01/ses-test/func/"
-                "sub-01_ses-test_task-linebisection_events.tsv",
-                {},
-            ),
-        ],
-    )
+cifti_file, events_file = fetch_files(
+    data_dir,
+    [
+        (
+            "sub-01_ses-test_task-linebisection_"
+            "space-fsLR_den-91k_bold.dtseries.nii",
+            "https://openneuro-derivatives.s3.amazonaws.com/"
+            "fmriprep/ds000114-fmriprep/sub-01/ses-test/func/"
+            "sub-01_ses-test_task-linebisection_"
+            "space-fsLR_den-91k_bold.dtseries.nii",
+            {},
+        ),
+        (
+            "sub-01_ses-test_task-linebisection_events.tsv",
+            "https://s3.amazonaws.com/openneuro.org/ds000114/"
+            "sub-01/ses-test/func/"
+            "sub-01_ses-test_task-linebisection_events.tsv",
+            {},
+        ),
+    ],
+)
+
+# The fsLR 32k meshes and the sulcal depth maps come from TemplateFlow.
+# The data are in fsLR space, so the fsaverage meshes shipped with Nilearn
+# would not match them.
+import templateflow.api as tflow
+
+mesh_left = tflow.get(
+    "fsLR",
+    density="32k",
+    hemi="L",
+    suffix="midthickness",
+    extension="surf.gii",
+)
+mesh_right = tflow.get(
+    "fsLR",
+    density="32k",
+    hemi="R",
+    suffix="midthickness",
+    extension="surf.gii",
+)
+sulcal_left = tflow.get(
+    "fsLR",
+    density="32k",
+    hemi="L",
+    desc="vaavg",
+    suffix="midthickness",
+    extension="shape.gii",
+)
+sulcal_right = tflow.get(
+    "fsLR",
+    density="32k",
+    hemi="R",
+    desc="vaavg",
+    suffix="midthickness",
+    extension="shape.gii",
 )
 
 # %%
 # Load the CIFTI file as a surface image
 # --------------------------------------
 #
-# We use :meth:`nilearn.surface.SurfaceImage.from_cifti`
+# We use :func:`~nilearn.surface.SurfaceImage.from_cifti`
 # to create a surface object instance
 # that contains both the mesh
 # (here the fsLR 32k meshes from TemplateFlow)

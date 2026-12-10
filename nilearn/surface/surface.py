@@ -14,7 +14,6 @@ import sklearn.cluster
 import sklearn.preprocessing
 from nibabel import freesurfer as fs
 from nibabel import gifti, load, nifti1
-from nibabel.cifti2 import BrainModelAxis, Cifti2Image, LabelAxis
 from nibabel.spatialimages import SpatialImage
 from scipy import interpolate
 from scipy.sparse import csr_array
@@ -29,6 +28,10 @@ from nilearn._utils.param_validation import (
     check_parameter_in_allowed,
 )
 from nilearn._utils.path_finding import resolve_globbing
+from nilearn.surface._cifti import (
+    _cifti_img_to_polydata,
+    _load_cifti_img,
+)
 
 
 class SurfaceMesh(abc.ABC):
@@ -670,9 +673,9 @@ class SurfaceImage:
 
         Parameters
         ----------
-        mesh : :obj:`nilearn.surface.PolyMesh` \
+        mesh : :obj:`~nilearn.surface.PolyMesh` \
              or :obj:`dict` of  \
-             :obj:`nilearn.surface.SurfaceMesh`, \
+             :obj:`~nilearn.surface.SurfaceMesh`, \
              :obj:`str`, \
              :obj:`pathlib.Path`
              Surface mesh.
@@ -753,7 +756,6 @@ class SurfaceImage:
         >>> img
         <SurfaceImage (8, 2)>
         """
-        mesh = mesh if isinstance(mesh, PolyMesh) else PolyMesh(**mesh)
         cifti_img = _load_cifti_img(cifti_img)
         data = _cifti_img_to_polydata(cifti_img, fill_value=fill_value)
         return cls(mesh=mesh, data=data, dtype=dtype)
@@ -1723,135 +1725,6 @@ def load_surf_data(surf_data) -> np.ndarray:
         data = surf_data
 
     return np.squeeze(data)
-
-
-def _load_cifti_img(cifti_img) -> Cifti2Image:
-    """Load a CIFTI-2 image from a file or return it as is.
-
-    Parameters
-    ----------
-    cifti_img : :obj:`str`, :obj:`pathlib.Path`, or \
-        :obj:`nibabel.cifti2.Cifti2Image`
-        CIFTI-2 file (``.dtseries.nii`` or ``.dscalar.nii``)
-        or an in-memory CIFTI-2 image.
-
-    Returns
-    -------
-    :obj:`nibabel.cifti2.Cifti2Image`
-    """
-    cifti_img = stringify_path(cifti_img)
-    if isinstance(cifti_img, str):
-        cifti_img = load(cifti_img)
-    if not isinstance(cifti_img, Cifti2Image):
-        raise TypeError(
-            "Expected a CIFTI-2 image "
-            "(.dtseries.nii or .dscalar.nii) "
-            "or a nibabel Cifti2Image. "
-            f"Got {cifti_img.__class__.__name__}."
-        )
-    return cifti_img
-
-
-# CIFTI brain structures that hold data sampled on a cortical surface,
-# mapped to the corresponding hemisphere key of a SurfaceImage.
-_CIFTI_CORTEX_STRUCTURES = {
-    "CIFTI_STRUCTURE_CORTEX_LEFT": "left",
-    "CIFTI_STRUCTURE_CORTEX_RIGHT": "right",
-}
-
-
-def _cifti_img_to_polydata(cifti_img, fill_value=0) -> dict[str, np.ndarray]:
-    """Extract left and right cortex data from a CIFTI-2 image.
-
-    Parameters
-    ----------
-    cifti_img : :obj:`nibabel.cifti2.Cifti2Image`
-        CIFTI-2 image with a brain-model axis.
-        Both dense time series (``.dtseries.nii``)
-        and dense scalars (``.dscalar.nii``) are supported.
-
-    fill_value : :obj:`float`, default=0
-        Value used for vertices that are not sampled
-        in the CIFTI file (for example the medial wall).
-
-    Returns
-    -------
-    :obj:`dict` of :obj:`numpy.ndarray`
-        Data for each hemisphere found in the file,
-        with shape ``(n_vertices, n_timepoints)``.
-        Vertices that are not sampled in the CIFTI file
-        (for example the medial wall)
-        are filled with ``fill_value``.
-        Data sampled on subcortical voxels is dropped:
-        it cannot be represented in a
-        :class:`~nilearn.surface.SurfaceImage`.
-        A warning is raised saying how many
-        grayordinates were dropped.
-    """
-    data_axis = cifti_img.header.get_axis(0)
-    if isinstance(data_axis, LabelAxis):
-        raise ValueError(
-            "Label CIFTI files (.dlabel.nii) are not supported: "
-            "their data are categorical labels, not numeric surface data."
-        )
-    brain_model_axis = cifti_img.header.get_axis(1)
-    if not isinstance(brain_model_axis, BrainModelAxis):
-        raise TypeError(
-            "Expected the second axis of the CIFTI file "
-            "to be a brain-model axis. "
-            f"Got {brain_model_axis.__class__.__name__}."
-        )
-
-    data = np.asarray(cifti_img.get_fdata())
-    parts = {}
-    dropped = {}
-    for structure, data_slice, sub_axis in brain_model_axis.iter_structures():
-        hemi = _CIFTI_CORTEX_STRUCTURES.get(structure)
-        if hemi is None:
-            # Volume structures (subcortical voxels, cerebellum, ...)
-            # cannot be represented in a SurfaceImage:
-            # drop them, but say so instead of losing data silently.
-            # The slice for the last structure is open-ended.
-            stop = (
-                data_slice.stop
-                if data_slice.stop is not None
-                else data.shape[1]
-            )
-            dropped[structure] = (
-                dropped.get(structure, 0) + stop - data_slice.start
-            )
-            continue
-        n_vertices = brain_model_axis.nvertices.get(structure)
-        if n_vertices is None:
-            n_vertices = int(sub_axis.vertex.max()) + 1
-        part = np.full(
-            (n_vertices, data.shape[0]), fill_value, dtype=data.dtype
-        )
-        part[sub_axis.vertex, :] = data[:, data_slice].T
-        parts[hemi] = part
-
-    if dropped:
-        n_dropped = sum(dropped.values())
-        structures = ", ".join(
-            f"{name} ({count})" for name, count in dropped.items()
-        )
-        warnings.warn(
-            f"The CIFTI file contains {n_dropped} subcortical "
-            "grayordinates that cannot be represented in a "
-            "SurfaceImage and were dropped: "
-            f"{structures}.",
-            UserWarning,
-            stacklevel=find_stack_level(),
-        )
-
-    if not parts:
-        raise ValueError(
-            "No cortical structure found in the CIFTI file: "
-            "expected at least one of "
-            "'CIFTI_STRUCTURE_CORTEX_LEFT' or "
-            "'CIFTI_STRUCTURE_CORTEX_RIGHT'."
-        )
-    return parts
 
 
 def check_extensions(

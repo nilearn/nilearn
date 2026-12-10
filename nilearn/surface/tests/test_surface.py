@@ -1448,6 +1448,28 @@ def test_from_cifti_error_no_cortex(surf_mesh):
         SurfaceImage.from_cifti(mesh=surf_mesh, cifti_img=cifti_img)
 
 
+def test_from_cifti_error_volumetric_cortex(surf_mesh):
+    """Cortical data stored as volume raises a ValueError.
+
+    A CIFTI file can store data for a cortical structure as voxels
+    instead of surface vertices; such data cannot be loaded into a
+    SurfaceImage, so loading must fail with a clear error instead
+    of crashing or silently misplacing the data.
+    """
+    axis = BrainModelAxis(
+        ["CIFTI_STRUCTURE_CORTEX_LEFT"] * 2,
+        voxel=[[0, 0, 0], [0, 0, 1]],
+        affine=np.eye(4),
+        volume_shape=(1, 1, 2),
+    )
+    cifti_img = Cifti2Image(
+        np.zeros((2, 2), dtype=np.float32),
+        header=(SeriesAxis(0, 2.0, 2), axis),
+    )
+    with pytest.raises(ValueError, match="stored as volume"):
+        SurfaceImage.from_cifti(mesh=surf_mesh, cifti_img=cifti_img)
+
+
 def test_from_cifti_error_mesh_mismatch():
     """A mesh with the wrong number of vertices raises a ValueError."""
     coords = np.asarray([[0.0, 0, 0], [1, 0, 0], [0, 1, 0]])
