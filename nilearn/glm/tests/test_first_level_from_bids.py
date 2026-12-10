@@ -637,10 +637,9 @@ def test_too_many_bold_files(bids_dataset):
         )
 
 
-@pytest.mark.thread_unsafe
-def test_with_missing_events(tmp_path_factory):
+def test_with_missing_events(tmp_path):
     """All events.tsv files are missing, should raise an error."""
-    bids_dataset = _new_bids_dataset(tmp_path_factory.mktemp("no_events"))
+    bids_dataset = _new_bids_dataset(tmp_path)
     events_files = get_bids_files(main_path=bids_dataset, file_tag="events")
     for f in events_files:
         Path(f).unlink()
@@ -698,12 +697,9 @@ def test_no_bold_file(tmp_path_factory):
         )
 
 
-@pytest.mark.thread_unsafe
-def test_with_one_events_missing(tmp_path_factory):
+def test_with_one_events_missing(tmp_path):
     """Only one events.tsv file is missing, should raise an error."""
-    bids_dataset = _new_bids_dataset(
-        tmp_path_factory.mktemp("one_event_missing")
-    )
+    bids_dataset = _new_bids_dataset(tmp_path)
     events_files = get_bids_files(main_path=bids_dataset, file_tag="events")
     Path(events_files[0]).unlink()
 
@@ -716,15 +712,12 @@ def test_with_one_events_missing(tmp_path_factory):
         )
 
 
-@pytest.mark.thread_unsafe
-def test_with_one_events_for_all_runs(tmp_path_factory):
+def test_with_one_events_for_all_runs(tmp_path):
     """Only one events.tsv in the root of the raw dataset for all runs.
 
     This should be OK as all runs will then use this event file.
     """
-    bids_dataset = _new_bids_dataset(
-        tmp_path_factory.mktemp("one_event_missing")
-    )
+    bids_dataset = _new_bids_dataset(tmp_path)
     events_files = get_bids_files(main_path=bids_dataset, file_tag="events")
 
     events = pd.read_table(events_files[0])
@@ -741,15 +734,12 @@ def test_with_one_events_for_all_runs(tmp_path_factory):
     )
 
 
-@pytest.mark.thread_unsafe
-def test_with_one_global_and_one_events_for_all_runs(tmp_path_factory):
+def test_with_one_global_and_one_events_for_all_runs(tmp_path):
     """Fail when one global events.tsv in the root + one for each run.
 
     We cannot decide which one should be used for each image
     """
-    bids_dataset = _new_bids_dataset(
-        tmp_path_factory.mktemp("one_event_missing")
-    )
+    bids_dataset = _new_bids_dataset(tmp_path)
     events_files = get_bids_files(main_path=bids_dataset, file_tag="events")
 
     events = pd.read_table(events_files[0])
@@ -767,15 +757,13 @@ def test_with_one_global_and_one_events_for_all_runs(tmp_path_factory):
         )
 
 
-@pytest.mark.thread_unsafe
-def test_one_confound_missing(tmp_path_factory):
+@pytest.mark.ai_generated
+def test_one_confound_missing(tmp_path):
     """There must be only one confound file per image or none.
 
     If only one is missing, it should raise an error.
     """
-    bids_dataset = _new_bids_dataset(
-        tmp_path_factory.mktemp("one_confound_missing")
-    )
+    bids_dataset = _new_bids_dataset(tmp_path)
     confound_files = get_bids_files(
         main_path=bids_dataset / "derivatives",
         file_tag="desc-confounds_timeseries",
@@ -883,13 +871,12 @@ def test_no_session(tmp_path):
         )
 
 
-@pytest.mark.thread_unsafe
-def test_mismatch_run_index(tmp_path_factory):
+def test_mismatch_run_index(tmp_path):
     """Test error when run index is zero padded in raw but not in derivatives.
 
     Regression test for https://github.com/nilearn/nilearn/issues/3029
     """
-    bids_dataset = _new_bids_dataset(tmp_path_factory.mktemp("renamed_runs"))
+    bids_dataset = _new_bids_dataset(tmp_path)
     files_to_rename = (bids_dataset / "derivatives").glob(
         "**/func/*_task-main_*desc-*"
     )

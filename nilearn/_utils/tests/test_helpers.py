@@ -29,7 +29,6 @@ def _mock_args_for_testing_replace_parameter():
     return mock_kwargs_with_deprecated_params_used, replacement_params
 
 
-@pytest.mark.thread_unsafe
 def test_rename_parameters():
     """Test deprecated mock parameters in a mock function.
 
@@ -101,7 +100,6 @@ def test_transfer_deprecated_param_none_value():
     assert actual_output == {"replacement_param": None}
 
 
-@pytest.mark.thread_unsafe
 def test_future_warn_deprecated_params():
     """Check that the correct warning is displayed."""
     mock_input, replacement_params = _mock_args_for_testing_replace_parameter()
