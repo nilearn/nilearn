@@ -2707,7 +2707,7 @@ def fetch_neurovault_ids(  # numpydoc ignore=RT05
     """Download specific images and collections from neurovault.org.
 
     For more information,
-    see the :ref:`neurovault description <neurovault>`.
+    see the :ref:`neurovault description <neurovault_ids>`.
 
     Parameters
     ----------

@@ -3,6 +3,10 @@
 Neurovault statistical maps
 ===========================
 
+Access
+------
+See :func:`nilearn.datasets.fetch_neurovault`
+
 Notes
 -----
 Neurovault is a public repository of unthresholded statistical
@@ -20,6 +24,10 @@ and :footcite:t:`Yarkoni2011`.
 Content
 -------
 .. nilearn_dataset_content:: neurovault
+
+See Also
+--------
+The :ref:`Neurovault guide`
 
 References
 ----------
