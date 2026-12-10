@@ -123,6 +123,8 @@ def pytest_collection_modifyitems(items):
         "check_verbosity_embedded_masker",
     }
 
+    single_process = {"check_verbosity_embedded_masker"}
+
     for item in items:
         if not isinstance(item, pytest.Function):
             continue
@@ -141,6 +143,8 @@ def pytest_collection_modifyitems(items):
                 item.add_marker(
                     pytest.mark.thread_unsafe(reason="captures stdout")
                 )
+            if getattr(check, "func", check).__name__ in single_process:
+                item.add_marker(pytest.mark.single_process)
 
 
 @pytest.fixture(autouse=True, scope="session")
