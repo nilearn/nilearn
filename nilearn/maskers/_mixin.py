@@ -365,6 +365,43 @@ class _LabelMaskerMixin:
     background_label: int | float
     lut_: pd.DataFrame
 
+    def _check_labels_removed_by_mask(
+        self, labels_before_mask: np.ndarray, labels_after_mask: np.ndarray
+    ) -> None:
+        """Check which labels were removed by applying a mask.
+
+        Raise an error if only the background is left after masking.
+        Warn if some labels were removed by masking.
+
+        Parameters
+        ----------
+        labels_before_mask : :class:`numpy.ndarray`
+            Labels data before masking.
+
+        labels_after_mask : :class:`numpy.ndarray`
+            Labels data after masking.
+        """
+        before = {int(x) for x in np.unique(labels_before_mask)}
+        after = {int(x) for x in np.unique(labels_after_mask)}
+
+        if not after - {int(self.background_label)}:
+            raise ValueError(
+                "No label left after applying mask to the labels image."
+            )
+
+        removed = before - after
+        if removed:
+            warnings.warn(
+                "After applying mask to the labels image, "
+                "the following labels were removed: "
+                f"{removed}. "
+                f"Out of {len(before)} labels, the "
+                "masked labels image only contains "
+                f"{len(after)} labels "
+                "(including background).",
+                stacklevel=find_stack_level(),
+            )
+
     @property
     def n_elements_(self) -> int:
         """Return number of regions.

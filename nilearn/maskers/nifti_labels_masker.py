@@ -612,26 +612,10 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
         mask_data = safe_get_data(self.mask_img_, ensure_finite=True).astype(
             bool
         )
-        labels_before_mask = {int(label) for label in np.unique(labels_data)}
+        labels_before_mask = labels_data.copy()
         labels_data[~mask_data] = self.background_label
-        labels_after_mask = {int(label) for label in np.unique(labels_data)}
-        labels_diff = labels_before_mask.difference(labels_after_mask)
+        self._check_labels_removed_by_mask(labels_before_mask, labels_data)
 
-        if labels_diff:
-            if len(labels_after_mask) <= 1:
-                raise ValueError(
-                    "No label left after applying mask to the labels image."
-                )
-            warnings.warn(
-                "After applying mask to the labels image, "
-                "the following labels were removed: "
-                f"{labels_diff}. "
-                f"Out of {len(labels_before_mask)} labels, the "
-                "masked labels image only contains "
-                f"{len(labels_after_mask)} labels "
-                "(including background).",
-                stacklevel=find_stack_level(),
-            )
         self.region_atlas_ = Nifti1Image(
             labels_data.astype(np.int32), self.labels_img_.affine
         )
