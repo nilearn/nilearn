@@ -18,11 +18,17 @@ from nilearn._utils.bids import (
     sanitize_look_up_table,
 )
 from nilearn._utils.docs import fill_doc
-from nilearn._utils.niimg import repr_niimgs
+from nilearn._utils.logger import find_stack_level
+from nilearn._utils.niimg import find_non_empty_maps, repr_niimgs
 from nilearn._utils.numpy_conversions import csv_to_array
 from nilearn._utils.param_validation import check_n_confounds_match_n_images
-from nilearn.image import high_variance_confounds
-from nilearn.image.image import get_indices_from_image, iter_check_niimg
+from nilearn.image.image import (
+    get_data,
+    get_indices_from_image,
+    high_variance_confounds,
+    index_img,
+    iter_check_niimg,
+)
 from nilearn.nilearn_typing import (
     DataFrameLike,
     MemoryLevel,
@@ -39,6 +45,7 @@ from nilearn.reporting.mixin import (
     _ReportDefaults,
 )
 from nilearn.surface.surface import SurfaceImage
+from nilearn.surface.surface import get_data as get_surface_data
 
 # The protocols below are only used for static type checking.
 #
@@ -319,6 +326,39 @@ class _MultiMixin:
             )
 
         return sample_mask
+
+
+class _MapMaskerMixin:
+    def _check_empty_maps(self):
+        """Check maps_img early in the fit.
+
+        Raise an error if the image is empty.
+
+        Drops any empty maps before anything else is done
+        on the image: resampling, masking...
+        """
+        # Drop empty maps so that later steps
+        # only report maps removed by resampling or masking.
+        if isinstance(self.maps_img_, SurfaceImage):
+            maps_data = get_surface_data(self.maps_img_)
+        else:
+            maps_data = get_data(self.maps_img_)
+
+        non_empty_maps = find_non_empty_maps(maps_data)
+        if len(non_empty_maps) == 0:
+            raise ValueError("maps_img contains no map.")
+
+        empty_maps = set(range(maps_data.shape[-1])).difference(non_empty_maps)
+        if empty_maps:
+            warnings.warn(
+                "The following maps are empty and were removed: "
+                f"{empty_maps}. "
+                f"Out of {maps_data.shape[-1]} maps, the "
+                "map image only contains "
+                f"{len(non_empty_maps)} non-empty maps.",
+                stacklevel=find_stack_level(),
+            )
+            self.maps_img_ = index_img(self.maps_img_, sorted(non_empty_maps))
 
 
 class _LabelMaskerMixin:

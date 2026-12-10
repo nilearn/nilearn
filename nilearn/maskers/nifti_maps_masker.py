@@ -166,7 +166,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
     %(clean_args_)s
 
     maps_img_ : :obj:`nibabel.nifti1.Nifti1Image`
-        The maps mask of the data.
+        ``maps_img`` after fit (potentially masked and resampled).
 
     %(nifti_mask_img_)s
 
@@ -384,26 +384,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
             ensure_finite=True,
         )
 
-        # Drop empty maps so that later steps
-        # only report maps removed by resampling or masking.
-        maps_data = get_data(self.maps_img_)
-        non_empty_maps = find_non_empty_maps(maps_data)
-        if len(non_empty_maps) == 0:
-            raise ValueError("maps_img contains no map.")
-
-        empty_maps = set(range(maps_data.shape[-1])).difference(non_empty_maps)
-        if empty_maps:
-            warnings.warn(
-                "The following maps are empty and were removed: "
-                f"{empty_maps}. "
-                f"Out of {maps_data.shape[-1]} maps, the "
-                "map image only contains "
-                f"{len(non_empty_maps)} non-empty maps.",
-                stacklevel=find_stack_level(),
-            )
-            self.maps_img_ = new_img_like(
-                self.maps_img_, maps_data[..., sorted(non_empty_maps)]
-            )
+        self._check_empty_maps()
 
         if imgs is not None:
             imgs_ = check_niimg(imgs)

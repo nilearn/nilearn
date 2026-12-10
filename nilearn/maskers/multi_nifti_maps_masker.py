@@ -115,7 +115,7 @@ class MultiNiftiMapsMasker(_MultiMixin, NiftiMapsMasker):
     %(clean_args_)s
 
     maps_img_ : :obj:`nibabel.nifti1.Nifti1Image`
-        The maps mask of the data.
+        ``maps_img`` after fit (potentially masked and resampled).
 
     %(nifti_mask_img_)s
 
