@@ -345,7 +345,7 @@ docdict["confounds_clean_img"] = confounds.format(
 docdict["confounds_multi"] = """
 confounds : confounds, or :obj:`list` or :obj:`tuple` of confounds, \
             default=None
-    Confounds (arrays, dataframes,
+    Confounds (arrays, dataframes (pandas or polars),
     str or path of files loadable into an array or dataframe)
     or list or tuples of confounds.
     As confounds are passed to :func:`nilearn.signal.clean`,
@@ -2043,6 +2043,7 @@ DATASET_DESCRIPTIONS: dict[str, TypedBunch] = {
         content=Bunch(lut=Bunch(type=pd.DataFrame, desc=lut)),
         license="See https://fsl.fmrib.ox.ac.uk/fsl/docs/license.html",
     ),
+    "haxby": Bunch(license="Creative Commons Attribution-Share Alike 3.0"),
     "icbm152_2009": Bunch(),
     "juelich_atlas": Bunch(
         content=Bunch(lut=Bunch(type=pd.DataFrame, desc=lut)),

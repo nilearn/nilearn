@@ -75,6 +75,7 @@ from nilearn._estimator_checks.utils import (
     generate_data_to_fit,
     generate_inverse_transform_signal,
     get_expected_dtype,
+    ignore_missing_plotting_engine_warning,
     requires_y,
     run_method,
     set_mask_if_nifti_spheres,
@@ -143,6 +144,7 @@ from nilearn.maskers import (
     SurfaceMasker,
 )
 from nilearn.maskers._mixin import _MultiMixin
+from nilearn.maskers.tests.conftest import nifti_masker_context
 from nilearn.maskers.tests.test_html_report import (
     generate_and_check_masker_report,
 )
@@ -2002,22 +2004,6 @@ def check_decoder_screening_n_features(estimator) -> None:
 # ------------------ MASKER CHECKS ------------------
 
 
-def _fit_masker_without_imgs(estimator) -> None:
-    """Fit a masker with imgs=None, asserting expected FutureWarning."""
-    # TODO (nilearn>=0.17) drop FutureWarning check when fit raises ValueError
-    if (
-        isinstance(estimator, NiftiLabelsMasker)
-        and estimator.resampling_target == "data"
-    ):
-        with pytest.warns(
-            FutureWarning,
-            match="resampling_target='data' was requested",
-        ):
-            estimator.fit()
-    else:
-        estimator.fit()
-
-
 def check_masker_clean_kwargs(estimator) -> None:
     """Check attributes for cleaning.
 
@@ -2178,7 +2164,9 @@ def check_masker_compatibility_mask_image(estimator_orig) -> None:
 
     estimator = clone(estimator_orig)
     estimator.mask_img = mask_img
-    _fit_masker_without_imgs(estimator)
+    with nifti_masker_context(estimator):
+        estimator.fit()
+
     with pytest.raises(TypeError):
         estimator.transform(image_to_transform)
 
@@ -2198,7 +2186,9 @@ def check_masker_no_mask_no_img(estimator) -> None:
         ):
             estimator.fit()
     else:
-        _fit_masker_without_imgs(estimator)
+        with nifti_masker_context(estimator):
+            estimator.fit()
+
         assert estimator.mask_img_ is None
 
 
@@ -2249,18 +2239,24 @@ def check_masker_mask_img(estimator_orig) -> None:
     non_binary_mask_img: Nifti1Image | SurfaceImage
     input_img: Nifti1Image | SurfaceImage
     if accepts_volume(estimator_orig):
-        # Small image with shape=(7, 8, 9) would fail with MultiNiftiMasker
+        # TODO
+        # Small image with shape=(7, 8, 9) would fail with NiftiLabelsMasker
+        # or RegionExtractor
         # giving mask_img_that mask all the data : do not know why!!!
-        mask_data = np.zeros(_shape_3d_large(), dtype="int8")
+        shape = (
+            _shape_3d_large()
+            if isinstance(estimator_orig, (NiftiLabelsMasker, RegionExtractor))
+            else _shape_3d_default()
+        )
+
+        mask_data = np.zeros(shape, dtype="int8")
         mask_data[2:-2, 2:-2, 2:-2] = 1
         binary_mask_img = Nifti1Image(mask_data, _affine_eye())
 
-        input_img = Nifti1Image(
-            _rng().random(_shape_3d_large()), _affine_eye()
-        )
+        input_img = Nifti1Image(_rng().random(shape), _affine_eye())
 
         non_binary_mask_img = Nifti1Image(
-            _rng().random((*_shape_3d_large(), 2)), _affine_eye()
+            _rng().random((*shape, 2)), _affine_eye()
         )
 
     else:
@@ -2274,7 +2270,8 @@ def check_masker_mask_img(estimator_orig) -> None:
     estimator.mask_img = binary_mask_img
     assert not hasattr(estimator, "mask_img_")
 
-    _fit_masker_without_imgs(estimator)
+    with nifti_masker_context(estimator):
+        estimator.fit()
 
     _check_mask_img_(estimator)
 
@@ -2283,7 +2280,8 @@ def check_masker_mask_img(estimator_orig) -> None:
     estimator.mask_img = non_binary_mask_img
     assert not hasattr(estimator, "mask_img_")
 
-    _fit_masker_without_imgs(estimator)
+    with nifti_masker_context(estimator):
+        estimator.fit()
 
     _check_mask_img_(estimator)
 
@@ -2295,8 +2293,12 @@ def check_masker_mask_img(estimator_orig) -> None:
     # when verbose masker says it's loading a mask
     estimator.verbose = 1
     buffer = io.StringIO()
-    with contextlib.redirect_stdout(buffer):
-        _fit_masker_without_imgs(estimator)
+    with (
+        contextlib.redirect_stdout(buffer),
+        nifti_masker_context(estimator),
+    ):
+        estimator.fit()
+
     output = buffer.getvalue()
     assert "Loading mask" in output
 
@@ -2512,7 +2514,7 @@ def check_masker_with_confounds(estimator) -> None:
     """Test fit_transform with confounds.
 
     Check different types of confounds
-    (array, dataframe, str or path to txt, csv, tsv)
+    (array, dataframe (pandas and polars), str or path to txt, csv, tsv)
     and ensure results is different
     than when not using confounds.
 
@@ -2530,18 +2532,20 @@ def check_masker_with_confounds(estimator) -> None:
     else:
         input_img = _make_surface_img(length)
 
-    signal_1 = estimator.fit_transform(input_img, confounds=None)
+    signal_1 = estimator.fit_transform(input_img)
 
     array = _rng().random((length, 3))
 
+    signal_2 = estimator.fit_transform(input_img, confounds=array)
+
     dataframe = pd.DataFrame(array)
 
-    confounds_path = NILEARN_DIR / "tests" / "data" / "spm_confounds.txt"
+    pl_dataframe = pl.from_numpy(array)
 
-    for confounds in [array, dataframe, confounds_path, str(confounds_path)]:
-        signal_2 = estimator.fit_transform(input_img, confounds=confounds)
-
-        assert_raises(AssertionError, assert_array_equal, signal_1, signal_2)
+    for confounds in [dataframe, pl_dataframe]:
+        signal_3 = estimator.fit_transform(input_img, confounds=confounds)
+        assert_raises(AssertionError, assert_array_equal, signal_1, signal_3)
+        assert_array_equal(signal_2, signal_3)
 
     with TemporaryDirectory() as tmp_dir:
         tmp_path = Path(tmp_dir)
@@ -2593,11 +2597,14 @@ def check_masker_refit(estimator) -> None:
         mask_img_2 = SurfaceImage(mask_img_1.mesh, data)
 
     estimator.mask_img = mask_img_1
-    _fit_masker_without_imgs(estimator)
+    with nifti_masker_context(estimator):
+        estimator.fit()
     fitted_mask_1 = estimator.mask_img_
 
     estimator.mask_img = mask_img_2
-    _fit_masker_without_imgs(estimator)
+    with nifti_masker_context(estimator):
+        estimator.fit()
+
     fitted_mask_2 = estimator.mask_img_
 
     if accepts_volume(estimator):
@@ -2636,7 +2643,10 @@ def check_masker_empty_data_messages(estimator) -> None:
         estimator.fit(imgs)
 
     estimator.mask_img = mask_img
-    _fit_masker_without_imgs(estimator)
+
+    with nifti_masker_context(estimator):
+        estimator.fit()
+
     with pytest.raises(ValueError, match="The image is empty"):
         estimator.transform(imgs)
 
@@ -2691,8 +2701,11 @@ def check_masker_fit_with_non_finite_in_mask(estimator) -> None:
         imgs = _make_surface_img(1)
 
     estimator.mask_img = mask_img
-    with pytest.warns(RuntimeWarning, match="Non-finite values detected."):
-        _fit_masker_without_imgs(estimator)
+    with (
+        pytest.warns(RuntimeWarning, match="Non-finite values detected."),
+        nifti_masker_context(estimator),
+    ):
+        estimator.fit()
 
     signal = estimator.transform(imgs)
     assert np.all(np.isfinite(signal))
@@ -2941,7 +2954,7 @@ def check_masker_transform_resampling(estimator_orig) -> None:
             # we are resampling
             if resampling_target == "data":
                 with pytest.warns(
-                    UserWarning, match="[maps|labels] at transform time"
+                    UserWarning, match="[maps|labels|mask] at transform time"
                 ):
                     estimator.transform(imgs_with_different_fov)
             elif resampling_target in ["maps", "labels"]:
@@ -3582,6 +3595,12 @@ def check_multimasker_with_confounds(estimator) -> None:
     ):
         assert_raises(AssertionError, assert_array_equal, signal_1, signal_2)
 
+    # test with polars dataframe
+    signals_list_3 = estimator.fit_transform(
+        single_img, confounds=[pl.from_numpy(array)]
+    )
+    assert_array_equal(signals_list_2, signals_list_3)
+
     # Mismatch n imgs and n confounds
     with pytest.raises(
         ValueError, match=r"Number of confounds .* must match number of images"
@@ -3783,6 +3802,7 @@ def _extra_kwargs(estimator):
 def _generate_report_with_no_warning(estimator) -> None:
     """Check that report generation throws no warning."""
     with warnings.catch_warnings(record=True) as warning_list:
+        warnings.simplefilter("always")
         estimator.generate_report(**_extra_kwargs(estimator))
 
         # TODO
@@ -3870,8 +3890,9 @@ def check_masker_generate_report_constant(estimator) -> None:
         input_img = _make_surface_img(2)
     estimator.fit(input_img)
 
-    report = estimator.generate_report(**_extra_kwargs(estimator))
-    report_new = estimator.generate_report(**_extra_kwargs(estimator))
+    with ignore_missing_plotting_engine_warning():
+        report = estimator.generate_report(**_extra_kwargs(estimator))
+        report_new = estimator.generate_report(**_extra_kwargs(estimator))
 
     report_str = str(report)
     report_new_str = str(report_new)
@@ -3905,7 +3926,8 @@ def check_nifti_masker_generate_report_after_fit_with_only_mask(
 
     assert not hasattr(estimator, "mask_img_")
 
-    _fit_masker_without_imgs(estimator)
+    with nifti_masker_context(estimator):
+        estimator.fit()
 
     assert estimator._report_warnings == []
 
