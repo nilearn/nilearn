@@ -13,7 +13,6 @@ from nilearn._utils.docs import fill_doc
 from nilearn._utils.helpers import is_matplotlib_installed
 from nilearn._utils.logger import find_stack_level
 from nilearn._utils.niimg import (
-    apply_mask_to_maps_img,
     find_non_empty_maps,
 )
 from nilearn._utils.param_validation import (
@@ -519,9 +518,11 @@ class NiftiMapsMasker(
         # drop the maps that are fully excluded by the mask
         # so that n_elements_ does not change at transform time.
         if self.mask_img_ is not None:
-            maps_data, _, _ = apply_mask_to_maps_img(
-                self.mask_img_, self.maps_img_
-            )
+            maps_data = get_data(self.maps_img_)
+            mask_data = get_data(self.mask_img_).astype(bool)
+            maps_kept = self._check_maps_removed_by_mask(maps_data, mask_data)
+            maps_data = maps_data[..., maps_kept]
+            maps_data[~mask_data, :] = 0
             self.maps_img_ = new_img_like(self.maps_img_, maps_data)
 
         self._report_content["reports_at_fit_time"] = self.reports

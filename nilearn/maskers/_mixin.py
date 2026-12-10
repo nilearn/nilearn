@@ -360,6 +360,52 @@ class _MapMaskerMixin:
             )
             self.maps_img_ = index_img(self.maps_img_, sorted(non_empty_maps))
 
+    def _check_maps_removed_by_mask(
+        self, maps_data: np.ndarray, mask_data: np.ndarray
+    ) -> list[int]:
+        """Check which maps are left after applying a mask.
+
+        Raise an error if no map is left after masking.
+        Warn if some maps were removed by masking.
+
+        Parameters
+        ----------
+        maps_data : :class:`numpy.ndarray`
+            Maps data, with maps along the last dimension.
+            Assumed to only contain non-empty maps.
+
+        mask_data : :class:`numpy.ndarray`
+            Mask data, with the same shape as a single map.
+
+        Returns
+        -------
+        :obj:`list` of :obj:`int`
+            Sorted indices of the maps left after masking.
+        """
+        maps_before_mask = set(range(maps_data.shape[-1]))
+        maps_after_mask = find_non_empty_maps(
+            maps_data[mask_data.astype(bool), ...]
+        )
+
+        if len(maps_after_mask) == 0:
+            raise ValueError(
+                "No map left after applying mask to the maps image."
+            )
+
+        maps_diff = maps_before_mask - maps_after_mask
+        if maps_diff:
+            warnings.warn(
+                "After applying mask to the maps image, "
+                "maps with the following indices were "
+                f"removed: {maps_diff}. "
+                f"Out of {len(maps_before_mask)} maps, the "
+                "masked map image only contains "
+                f"{len(maps_after_mask)} maps.",
+                stacklevel=find_stack_level(),
+            )
+
+        return sorted(maps_after_mask)
+
 
 class _LabelMaskerMixin:
     background_label: int | float

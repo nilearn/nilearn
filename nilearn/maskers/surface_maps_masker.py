@@ -20,7 +20,6 @@ from nilearn._utils.logger import find_stack_level
 from nilearn._utils.masker_validation import (
     check_compatibility_mask_and_images,
 )
-from nilearn._utils.niimg import find_non_empty_maps
 from nilearn._utils.param_validation import check_params
 from nilearn.image import index_img, mean_img
 from nilearn.maskers._mixin import _MapMaskerMixin, _MaskerReportDefaults
@@ -267,35 +266,11 @@ class SurfaceMapsMasker(
         if self.mask_img_ is not None:
             check_polymesh_equal(self.maps_img.mesh, self.mask_img_.mesh)
 
-            maps_data = get_data(self.maps_img_)
-            mask_data = get_data(self.mask_img_).astype(bool)
-            masked_map_data = maps_data[mask_data, ...]
-            if np.all(masked_map_data == 0):
-                raise ValueError(
-                    "No map left after applying mask to the maps image."
-                )
-
-            # TODO: Potentially extract in the mixin
-            # if it is common enough between surface and volume
-            # Empty maps were already dropped by _check_empty_maps,
-            # so all remaining maps are non-empty before masking.
-            maps_before_mask = set(range(maps_data.shape[-1]))
-            maps_after_mask = find_non_empty_maps(masked_map_data)
-
-            maps_diff = maps_before_mask - maps_after_mask
-            if maps_diff:
-                warnings.warn(
-                    "After applying mask to the maps image, "
-                    "maps with the following indices were "
-                    f"removed: {maps_diff}. "
-                    f"Out of {len(maps_before_mask)} maps, the "
-                    "masked map image only contains "
-                    f"{len(maps_after_mask)} non-empty maps.",
-                    stacklevel=find_stack_level(),
-                )
-                self.maps_img_ = index_img(
-                    self.maps_img_, sorted(maps_after_mask)
-                )
+            maps_kept = self._check_maps_removed_by_mask(
+                get_data(self.maps_img_), get_data(self.mask_img_)
+            )
+            if len(maps_kept) < self.maps_img_.shape[1]:
+                self.maps_img_ = index_img(self.maps_img_, maps_kept)
 
         self.n_elements_ = self.maps_img_.shape[1]
 
