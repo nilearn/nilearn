@@ -316,7 +316,6 @@ def test_fit_transform_with_confounds_dataframe(
     n_parcel,
     image_2,
     rng,
-    dataframe_backend,  # noqa : ARG001
     to_dataframe_backend,
 ):
     """Smoke test of transform with confounds as dataframe."""

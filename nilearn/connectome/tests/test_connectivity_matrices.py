@@ -960,10 +960,7 @@ def test_confounds_connectome_measure():
     assert isinstance(cleaned_vectors, np.ndarray)
 
 
-def test_confounds_connectome_measure_dataframes(
-    dataframe_backend,  # noqa : ARG001
-    to_dataframe_backend,
-):
+def test_confounds_connectome_measure_dataframes(to_dataframe_backend):
     """Smoke test too ensure dataframes can be used as confounds inputs.
 
     Test both polars and pandas.

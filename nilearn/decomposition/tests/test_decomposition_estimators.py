@@ -168,7 +168,6 @@ def test_confounds_dataframe(
     data_type,
     canica_data,
     estimator,
-    dataframe_backend,  # noqa : ARG001
     to_dataframe_backend,
 ):
     """Test confounds as dataframe."""
