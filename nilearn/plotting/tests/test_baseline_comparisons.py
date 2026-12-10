@@ -5,6 +5,9 @@ See the  maintenance page of our documentation for more information
 https://nilearn.github.io/dev/maintenance.html#generating-new-baseline-figures-for-plotting-tests
 """
 
+import os
+import time
+
 import matplotlib as mpl
 import numpy as np
 import pandas as pd
@@ -536,6 +539,45 @@ def test_plot_img_on_surf(bg_on_data, symmetric_cmap, colorbar, title):
     return fig
 
 
+@pytest.fixture(scope="session")
+def _fetch_fsaverage_once(tmp_path_factory):
+    """Download fsaverage3 and fsaverage4 a single time.
+
+    Unlike fsaverage5, those meshes are not shipped with nilearn.
+    When several pytest-xdist workers fetch the same dataset concurrently,
+    they share the same temporary download directory
+    and end up deleting or reading each others' partial downloads.
+    So workers take turns via a lock directory
+    (``mkdir`` is atomic) shared by all workers of this session.
+    """
+    meshes = ("fsaverage3", "fsaverage4")
+    if os.environ.get("PYTEST_XDIST_WORKER") is None:
+        for mesh in meshes:
+            fetch_surf_fsaverage(mesh=mesh)
+        return
+
+    lock = tmp_path_factory.getbasetemp().parent / "fsaverage_download.lock"
+    timeout = 600
+    start = time.monotonic()
+    while True:
+        try:
+            lock.mkdir()
+            break
+        except FileExistsError:
+            if time.monotonic() - start > timeout:
+                raise TimeoutError(
+                    f"Could not acquire {lock} after {timeout} seconds."
+                ) from None
+            time.sleep(0.5)
+    try:
+        for mesh in meshes:
+            fetch_surf_fsaverage(mesh=mesh)
+    finally:
+        lock.rmdir()
+
+
+@pytest.mark.ai_generated
+@pytest.mark.usefixtures("_fetch_fsaverage_once")
 @pytest.mark.mpl_image_compare(tolerance=5)
 @pytest.mark.parametrize(
     "resolution", ["fsaverage3", "fsaverage4", "fsaverage5"]
@@ -607,6 +649,8 @@ def test_surface_fs_data(hemi, resolution):
     return fig
 
 
+@pytest.mark.ai_generated
+@pytest.mark.usefixtures("_fetch_fsaverage_once")
 @pytest.mark.mpl_image_compare(tolerance=5)
 @pytest.mark.parametrize("hemi", ["left", "right"])
 def test_surface_fs_vertices_order(hemi):
