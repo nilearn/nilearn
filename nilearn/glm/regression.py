@@ -187,8 +187,10 @@ class OLSModel:
         # squares models assume covariance is diagonal, i.e. heteroscedastic).
         wY = self.whiten(Y)
         beta = np.dot(self.calc_beta, wY)
-        wresid = wY - np.dot(self.whitened_design, beta)
-        dispersion = np.sum(wresid**2, 0) / self.df_residuals
+        wresid = np.dot(self.whitened_design, beta)
+        wresid = np.subtract(wY, wresid, out=wresid)
+        # wresid = wY - np.dot(self.whitened_design, beta)
+        dispersion = np.einsum("ij,ij->j", wresid, wresid) / self.df_residuals
         lfit = RegressionResults(
             beta,
             Y,
@@ -249,9 +251,7 @@ class ARModel(OLSModel):
         X = np.asarray(X, np.float64)
         whitened_X = X.copy()
         for i in range(self.order):
-            whitened_X[(i + 1) :] = (
-                whitened_X[(i + 1) :] - self.rho[i] * X[: -(i + 1)]
-            )
+            whitened_X[(i + 1) :] -= self.rho[i] * X[: -(i + 1)]
         return whitened_X
 
 
@@ -289,7 +289,9 @@ class RegressionResults(LikelihoodModelResults):
     @auto_attr
     def residuals(self):
         """Return residuals from the fit."""
-        return self.Y - self.predicted
+        result = np.dot(self.whitened_design, self.theta)
+        result = np.subtract(self.Y, result, out=result)
+        return result
 
     @auto_attr
     def normalized_residuals(self):
