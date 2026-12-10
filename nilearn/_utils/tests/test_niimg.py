@@ -7,6 +7,7 @@ import joblib
 import numpy as np
 import pytest
 from nibabel import Nifti1Header, Nifti1Image, load
+from numpy.testing import assert_almost_equal, assert_equal
 
 from nilearn._utils.niimg import (
     _get_data,
@@ -16,10 +17,14 @@ from nilearn._utils.niimg import (
     is_binary_niimg,
     load_niimg,
     repr_niimgs,
+    trim_maps,
 )
 from nilearn._utils.numpy_conversions import get_target_dtype
 from nilearn._utils.testing import write_imgs_to_path
+from nilearn.conftest import _img_3d_ones
 from nilearn.image import get_data, new_img_like
+
+N_REGIONS = 8
 
 
 @pytest.fixture
@@ -105,7 +110,6 @@ def test_img_data_dtype(rng, affine_eye, tmp_path):
     assert not all(dtype_matches)
 
 
-@pytest.mark.thread_unsafe
 def test_load_niimg(img1, tmp_path):
     filename = write_imgs_to_path(img1, file_path=tmp_path, create_files=True)
     filename = Path(filename)
@@ -274,15 +278,18 @@ def test_repr_niimgs_with_niimg_pathlib():
     assert repr_niimgs(list_of_paths, shorten=False) == long_list_of_paths
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("shorten", [True, False])
 def test_repr_niimgs_with_niimg(
-    shorten, tmp_path, affine_eye, img_3d_ones_eye, shape_3d_default
+    shorten, tmp_path, affine_eye, shape_3d_default
 ):
     """Test repr_niimgs with actual image objects.
 
     Shorten has no effect in this case.
     """
+    # saving modifies the image: do not use the img_3d_ones_eye fixture
+    # as it would be shared across threads
+    img_3d_ones_eye = _img_3d_ones()
+
     assert repr_niimgs(img_3d_ones_eye, shorten=shorten).replace(
         "10L", "10"
     ) == (
@@ -391,16 +398,18 @@ def data_with_non_finite():
 @pytest.mark.parametrize("verbose", [1, 2, True])
 def test_ensure_finite_data_warns(data_with_non_finite, verbose):
     """Warn when non-finite values are replaced."""
+    # modified in place, and the fixture is shared across threads
     with pytest.warns(RuntimeWarning, match="Non-finite values detected"):
-        ensure_finite_data(data_with_non_finite, verbose=verbose)
+        ensure_finite_data(data_with_non_finite.copy(), verbose=verbose)
 
 
 @pytest.mark.parametrize("verbose", [0, False])
 def test_ensure_finite_data_silent(data_with_non_finite, verbose):
     """Do not warn when verbose is off."""
+    # modified in place, and the fixture is shared across threads
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        ensure_finite_data(data_with_non_finite, verbose=verbose)
+        ensure_finite_data(data_with_non_finite.copy(), verbose=verbose)
 
 
 def test_ensure_finite_data_copy_warns(data_with_non_finite):
@@ -411,10 +420,12 @@ def test_ensure_finite_data_copy_warns(data_with_non_finite):
 
 def test_ensure_finite_data_in_place(data_with_non_finite):
     """Modify the input when copy is False."""
-    cleaned = ensure_finite_data(data_with_non_finite, verbose=0)
+    # modified in place, and the fixture is shared across threads
+    data = data_with_non_finite.copy()
+    cleaned = ensure_finite_data(data, verbose=0)
 
-    assert cleaned is data_with_non_finite
-    assert np.isfinite(data_with_non_finite).all()
+    assert cleaned is data
+    assert np.isfinite(data).all()
 
 
 def test_ensure_finite_data_copy(data_with_non_finite):
@@ -455,3 +466,87 @@ def test_is_binary_niimg(img_binary, accept_non_finite, expected):
         is_binary_niimg(img_binary, accept_non_finite=accept_non_finite)
         == expected
     )
+
+
+def test_trim_maps_all_regions(shape_3d_default):
+    """Use mask intersecting all regions."""
+    maps_data = np.zeros((*shape_3d_default, N_REGIONS), dtype=np.float32)
+    h0, h1, h2 = (s // 2 for s in shape_3d_default)
+    maps_data[:h0, :h1, :h2, 0] = 1
+    maps_data[:h0, :h1, h2:, 1] = 1.1
+    maps_data[:h0, h1:, :h2, 2] = 1
+    maps_data[:h0, h1:, h2:, 3] = 0.5
+    maps_data[h0:, :h1, :h2, 4] = 1
+    maps_data[h0:, :h1, h2:, 5] = 1.4
+    maps_data[h0:, h1:, :h2, 6] = 1
+    maps_data[h0:, h1:, h2:, 7] = 1
+
+    mask_data = np.zeros(shape_3d_default, dtype=np.int8)
+    mask_data[1:-1, 1:-1, 1:-1] = 1
+
+    maps_i_correct = maps_data.copy()
+    maps_i_correct[np.logical_not(mask_data), :] = 0
+
+    maps_i, maps_i_mask, maps_i_indices = trim_maps(maps_data, mask_data)
+
+    assert maps_i.flags["F_CONTIGUOUS"]
+    assert len(maps_i_indices) == maps_i.shape[-1]
+    assert maps_i.shape == maps_data.shape
+    assert_almost_equal(maps_i_correct, maps_i)
+    assert_equal(mask_data, maps_i_mask)
+    assert_equal(np.asarray(list(range(8))), maps_i_indices)
+
+
+def test_trim_maps_half_regions(shape_3d_default):
+    """Use mask intersecting half of the regions."""
+    # maps
+    maps_data = np.zeros((*shape_3d_default, N_REGIONS), dtype=np.float32)
+    h0, h1, h2 = (s // 2 for s in shape_3d_default)
+    maps_data[:h0, :h1, :h2, 0] = 1
+    maps_data[:h0, :h1, h2:, 1] = 1.1
+    maps_data[:h0, h1:, :h2, 2] = 1
+    maps_data[:h0, h1:, h2:, 3] = 0.5
+    maps_data[h0:, :h1, :h2, 4] = 1
+    maps_data[h0:, :h1, h2:, 5] = 1.4
+    maps_data[h0:, h1:, :h2, 6] = 1
+    maps_data[h0:, h1:, h2:, 7] = 1
+    maps_data[1, 1, 1, 0] = 0  # remove one point inside mask
+
+    mask_data = np.zeros(shape_3d_default, dtype=np.int8)
+    mask_data[1:2, 1:-1, 1:-1] = 1
+
+    maps_i_correct = maps_data[..., :4].copy()
+    maps_i_correct[np.logical_not(mask_data), :] = 0
+
+    maps_i, maps_i_mask, maps_i_indices = trim_maps(maps_data, mask_data)
+
+    assert maps_i.flags["F_CONTIGUOUS"]
+    assert len(maps_i_indices) == maps_i.shape[-1]
+    assert maps_i.shape == ((*maps_data.shape[:3], 4))
+    assert_almost_equal(maps_i_correct, maps_i)
+
+    mask_data[1, 1, 1] = 0  # for test to succeed
+    assert_equal(mask_data, maps_i_mask)
+
+    mask_data[1, 1, 1] = 1  # reset, just in case.
+    assert_equal(np.asarray(list(range(4))), maps_i_indices)
+
+
+@pytest.mark.parametrize("weight", [3.0, -3.0])
+def test_trim_maps_support_covers_negative_weights(shape_3d_default, weight):
+    """A kept map must contribute its voxels to the support, whatever its sign.
+
+    Which maps are kept is decided with abs(), so a negative-weighted map
+    survives the trim. The support must agree, otherwise the map is declared
+    present while covering no voxel at all.
+    """
+    maps_data = np.zeros((*shape_3d_default, 2), dtype=np.float32)
+    maps_data[0, 0, 0, 0] = weight
+    maps_data[1, 1, 1, 1] = 5.0
+
+    mask_data = np.ones(shape_3d_default, dtype=np.int8)
+
+    _, maps_i_mask, maps_i_indices = trim_maps(maps_data, mask_data)
+
+    assert len(maps_i_indices) == 2
+    assert maps_i_mask.sum() == 2

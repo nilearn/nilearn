@@ -75,7 +75,7 @@ Fixes
 
 - :bdg-dark:`Code` Fix :func:`~nilearn.image.crop_img` computing a wrong cropping threshold for images with integer data, because negating the minimum of the data could overflow (:gh:`6735` by `Rémi Gau`_).
 
-- :bdg-dark:`Code` Prevent :class:`~nilearn.maskers.NiftiLabelsMasker` from mutating fitted attributes during :meth:`~nilearn.maskers.NiftiLabelsMasker.transform` (:gh:`6658` by `Yuvraj Lamba`_).
+- :bdg-dark:`Code` Prevent :class:`~nilearn.maskers.NiftiLabelsMasker` and :class:`~nilearn.maskers.NiftiMapsMasker` from mutating fitted attributes during calls to ``transform`` (:gh:`6658` and :gh:`6680` by `Yuvraj Lamba`_ and `Rémi Gau`_).
 
 
 Enhancements
@@ -159,3 +159,5 @@ Changes
 - :bdg-success:`API` The default value of ``n_clusters`` parameter of :class:`~nilearn.regions.HierarchicalKMeans` is changed from ``None`` to ``2``. (:gh:`6585` by `Hande Gözükan`_).
 
 - :bdg-danger:`Deprecation` The parameters ``data_name`` of the :func:`~datasets.fetch_spm_multimodal_fmri` and :func:`~datasets.fetch_spm_auditory` are deprecated and will be removed in Nilearn version 0.17.0 (:gh:`6624` and :gh:`6689` by `Rémi Gau`_).
+
+- :bdg-success:`API` Calling ``fit`` in :class:`~nilearn.maskers.NiftiLabelsMasker` and :class:`~nilearn.maskers.NiftiMapsMasker` without passing any data will raise a warning if ``resampling_target="data"``. This will raise an error in a future version. To avoid this, it recommended to directly call ``fit_transform`` (:gh:`6658` and :gh:`6680` by `Yuvraj Lamba`_ and `Rémi Gau`_).
