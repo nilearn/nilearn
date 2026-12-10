@@ -161,3 +161,5 @@ Changes
 - :bdg-danger:`Deprecation` The parameter ``data_name`` of the :func:`~datasets.fetch_spm_multimodal_fmri` is deprecated and will be removed in Nilearn version 0.17.0 (:gh:`6624` by `Rémi Gau`_).
 
 - :bdg-success:`API` Calling ``fit`` in :class:`~nilearn.maskers.NiftiLabelsMasker` and :class:`~nilearn.maskers.NiftiMapsMasker` without passing any data will raise a warning if ``resampling_target="data"``. This will raise an error in a future version. To avoid this, it recommended to directly call ``fit_transform`` (:gh:`6658` and :gh:`6680` by `Yuvraj Lamba`_ and `Rémi Gau`_).
+
+- :bdg-success:`API` :class:`~nilearn.maskers.SurfaceMapsMasker` and :class:`~nilearn.maskers.MultiSurfaceMapsMasker` now drop, with a warning, the maps that are empty or that are completely excluded by the mask image, like :class:`~nilearn.maskers.NiftiMapsMasker` does. ``maps_img_`` and ``n_elements_`` reflect the maps that are kept, so ``transform`` returns one column per kept map (:gh:`XXXX` by `Rémi Gau`_).

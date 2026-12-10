@@ -145,8 +145,8 @@ def test_empty_maps_dropped_warning(surf_mesh):
     assert masker.n_elements_ == 1
 
 
-def test_mask_img_masks_some_maps_warning(surf_mesh):
-    """Warn about maps that become empty after masking."""
+def test_mask_img_masks_some_maps_warning(surf_mesh, surf_img_2d):
+    """Warn about and drop maps that become empty after masking."""
     maps_img = SurfaceImage(
         mesh=surf_mesh,
         data={
@@ -169,7 +169,19 @@ def test_mask_img_masks_some_maps_warning(surf_mesh):
             r"Out of 2 maps"
         ),
     ):
-        SurfaceMapsMasker(maps_img=maps_img, mask_img=mask_img).fit()
+        masker = SurfaceMapsMasker(maps_img=maps_img, mask_img=mask_img).fit()
+
+    assert masker.maps_img_.shape == (9, 1)
+    assert masker.n_elements_ == 1
+    # the remaining map is the one that was at index 1 in the input
+    np.testing.assert_array_equal(
+        masker.maps_img_.data.parts["left"][:, 0],
+        maps_img.data.parts["left"][:, 1],
+    )
+
+    signals = masker.transform(surf_img_2d(5))
+    assert signals.shape == (5, 1)
+    assert masker.inverse_transform(signals).shape == (9, 5)
 
 
 @pytest.fixture

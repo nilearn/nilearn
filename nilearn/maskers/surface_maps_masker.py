@@ -263,8 +263,6 @@ class SurfaceMapsMasker(
 
         self._check_empty_maps()
 
-        self.n_elements_ = self.maps_img_.shape[1]
-
         self.mask_img_ = self._load_mask(imgs)
         if self.mask_img_ is not None:
             check_polymesh_equal(self.maps_img.mesh, self.mask_img_.mesh)
@@ -295,6 +293,11 @@ class SurfaceMapsMasker(
                     f"{len(maps_after_mask)} non-empty maps.",
                     stacklevel=find_stack_level(),
                 )
+                self.maps_img_ = index_img(
+                    self.maps_img_, sorted(maps_after_mask)
+                )
+
+        self.n_elements_ = self.maps_img_.shape[1]
 
         self._report_content["reports_at_fit_time"] = self.reports
         # initialize reporting content and data
