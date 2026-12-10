@@ -51,6 +51,8 @@ Fixes
 
 - :bdg-warning:`Test` Use deterministic parameter order in plotting tests so parallel workers collect the same cases (:gh:`6664` by `Jeffrey Cooney`_).
 
+- :bdg-warning:`Test` Fix flaky plotting baseline tests caused by several parallel workers downloading the fsaverage3 and fsaverage4 meshes at the same time (:gh:`6818` by `Rémi Gau`_).
+
 - :bdg-dark:`Code` Fix :meth:`~nilearn.glm.Contrast.z_score` returning stale z-scores when called with a different ``baseline`` than a previous call on the same object (:gh:`6642` by `Ishaan Gupta`_).
 
 - :bdg-dark:`Code` Use mesh faces, rather than adjacent vertex indices, when computing clusters for surface cluster-level inference (:gh:`6608` by `Donncha O'Toole`_).
