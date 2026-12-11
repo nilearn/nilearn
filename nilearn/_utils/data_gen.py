@@ -254,6 +254,7 @@ def generate_labeled_regions(
     labels: Collection[int] | None = None,
     affine: np.ndarray | None = None,
     dtype: DTypeLike = "int32",
+    negative_regions: bool = True,
 ) -> Nifti1Image:
     """Generate a 3D volume with labeled regions.
 
@@ -280,6 +281,12 @@ def generate_labeled_regions(
     dtype : :obj:`type`, default='int32'
         Data type of image.
 
+    negative_regions : :obj:`bool`, default=False
+        If True, creates negative and positive valued regions randomly; all
+        generated region values are positive otherwise.
+
+        .. nilearn_versionadded:: 0.15.0
+
     Returns
     -------
     Nifti1Image
@@ -294,7 +301,12 @@ def generate_labeled_regions(
     else:
         n_regions = len(labels)
 
-    regions = generate_regions_ts(n_voxels, n_regions, rand_gen=rand_gen)
+    regions = generate_regions_ts(
+        n_voxels,
+        n_regions,
+        rand_gen=rand_gen,
+        negative_regions=negative_regions,
+    )
     # replace weights with labels
     for n, row in zip(labels, regions, strict=False):
         row[row > 0] = n

@@ -494,7 +494,7 @@ def test_generate_regions_ts_no_overlap(window):
     n_regions = 10
 
     regions = generate_regions_ts(
-        n_voxels, n_regions, overlap=0, window=window
+        n_voxels, n_regions, overlap=0, window=window, negative_regions=False
     )
 
     assert regions.shape == (n_regions, n_voxels)
@@ -514,7 +514,7 @@ def test_generate_regions_ts_with_overlap(window):
     n_regions = 10
 
     regions = generate_regions_ts(
-        n_voxels, n_regions, overlap=1, window=window
+        n_voxels, n_regions, overlap=1, window=window, negative_regions=False
     )
 
     assert regions.shape == (n_regions, n_voxels)
@@ -530,7 +530,9 @@ def test_generate_labeled_regions():
     """Minimal testing of generate_labeled_regions."""
     shape = (3, 4, 5)
     n_regions = 10
-    regions = generate_labeled_regions(shape, n_regions)
+    regions = generate_labeled_regions(
+        shape, n_regions, negative_regions=False
+    )
     assert regions.shape == shape
     assert len(np.unique(get_data(regions))) == n_regions + 1
 
