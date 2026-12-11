@@ -722,7 +722,6 @@ def test_plot_matrix_grid(matrix_to_plot, tri):
     return ax.get_figure()
 
 
-@pytest.mark.ai_generated
 @pytest.mark.mpl_image_compare
 def test_plot_matrix_symmetric_range(rng):
     """Test color range is centered on 0 for values from -1 to 5.
