@@ -121,7 +121,13 @@ def mean_scaling(Y, axis=0) -> tuple[np.ndarray, np.ndarray]:
             stacklevel=find_stack_level(),
         )
     mean = np.maximum(mean, 1)
-    Y = 100 * (Y / mean - 1)
+
+    # Y = 100 * (Y / mean - 1)
+    # Each operation is carried out individually to conserve memory
+    np.divide(Y, mean, out=Y)
+    np.subtract(Y, 1, out=Y)
+    np.multiply(Y, 100, out=Y)
+
     return Y, mean
 
 
@@ -150,6 +156,7 @@ def _yule_walker(x, order):
     r[:, 0] += (y[:, np.newaxis, :] @ y[:, :, np.newaxis])[:, 0, 0]
     for k in range(1, order + 1):
         r[:, k] += (y[:, np.newaxis, 0:-k] @ y[:, k:, np.newaxis])[:, 0, 0]
+    del y
     r /= denom * x.shape[-1]
     rt = np.array([toeplitz(rr[:-1]) for rr in r], np.float64)
 
