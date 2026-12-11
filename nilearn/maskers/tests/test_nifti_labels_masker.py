@@ -25,6 +25,7 @@ from nilearn.maskers import (
     NiftiLabelsMasker,
     NiftiMasker,
 )
+from nilearn.maskers.tests.conftest import check_signal_and_inverse_transform
 
 
 def test_nifti_labels_masker(
@@ -469,21 +470,15 @@ def test_resampling_to_labels(label_masker, affine_eye, length, img_labels):
 
     n_regions_left = 2
 
+    assert masker.n_elements_ == n_regions_left
+
     assert_almost_equal(masker.labels_img_.affine, img_labels.affine)
     assert masker.labels_img_.shape == img_labels.shape
 
     assert_almost_equal(masker.mask_img_.affine, masker.labels_img_.affine)
     assert masker.mask_img_.shape == masker.labels_img_.shape[:3]
 
-    if not isinstance(masker, MultiNiftiLabelsMasker):
-        signals = [signals]
-
-    for t in signals:
-        assert t.shape == (length, n_regions_left)
-
-        fmri11_img_r = masker.inverse_transform(t)
-        assert_almost_equal(fmri11_img_r.affine, masker.labels_img_.affine)
-        assert fmri11_img_r.shape == ((*masker.labels_img_.shape[:3], length))
+    check_signal_and_inverse_transform(masker, signals, expected_length=length)
 
 
 @pytest.mark.parametrize(
@@ -523,6 +518,8 @@ def test_resampling_clipped_labels(
 
     n_regions_left = 5
 
+    assert masker.n_elements_ == n_regions_left
+
     assert_almost_equal(masker.labels_img_.affine, img_labels.affine)
     assert masker.labels_img_.shape == img_labels.shape
     assert_almost_equal(masker.mask_img_.affine, masker.labels_img_.affine)
@@ -536,14 +533,10 @@ def test_resampling_clipped_labels(
         signals = [signals]
 
     for t in signals:
-        assert t.shape == (length, n_regions_left)
         # Some regions have been clipped. Resulting signal must be zero
         assert (t.var(axis=0) == 0).sum() < n_regions
 
-        fmri11_img_r = masker.inverse_transform(t)
-
-        assert_almost_equal(fmri11_img_r.affine, masker.labels_img_.affine)
-        assert fmri11_img_r.shape == ((*masker.labels_img_.shape[:3], length))
+    check_signal_and_inverse_transform(masker, signals, expected_length=length)
 
 
 def test_with_mask(shape_3d_default, affine_eye, length, img_labels):
