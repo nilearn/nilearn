@@ -195,7 +195,9 @@ class OLSModel:
 
         # einsum is more memory efficient
         # dispersion = np.sum(wresid**2, 0) / self.df_residuals
-        dispersion = np.einsum("ij,ij->j", wresid, wresid) / self.df_residuals
+        dispersion = (
+            np.einsum("i...,i...->...", wresid, wresid) / self.df_residuals
+        )
 
         lfit = RegressionResults(
             beta,
