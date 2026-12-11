@@ -81,6 +81,8 @@ Fixes
 Enhancements
 ------------
 
+- :bdg-dark:`Code` :func:`~nilearn.masking.intersect_masks` now accepts a list of :obj:`~nilearn.surface.SurfaceImage` masks (:gh:`6809` by `Rémi Gau`_).
+
 - :bdg-success:`API` Add :func:`~decoding.cross_val_decoder_score` to evaluate image-based decoders with outer cross-validation using scikit-learn scoring and splitters (issue :gh:`6068`, PR :gh:`6552` by `Mohammad Sadeghi Hardengi`_).
 
 - :bdg-primary:`Doc` Visualize the cross-validation folds in the Haxby decoding and OASIS VBM examples, contrasting held-out runs with held-out participants (:gh:`6779` by `Amirali Moradniaei`_).
