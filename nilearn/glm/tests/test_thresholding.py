@@ -70,17 +70,21 @@ def data_norm_isf(shape_3d_default) -> np.ndarray:
     return _data_norm_isf(shape_3d_default)
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("height_control", [None, "fpr", "fdr", "bonferroni"])
 def test_threshold_stats_img_warn_threshold_unused(
-    data_norm_isf, affine_eye, height_control
+    shape_3d_default, affine_eye, height_control
 ):
     """Warn if non default threshold used with height_control != None."""
-    data = data_norm_isf
+    # data modified in place: do not use the data_norm_isf fixture
+    # as it would be shared across threads
+    data = _data_norm_isf(shape_3d_default)
     data[2:4, 5:7, 6:8] = 5.0
     stat_img = Nifti1Image(data, affine_eye)
 
     with warnings.catch_warnings(record=True) as warnings_list:
+        # otherwise python only shows a given warning once,
+        # so only one of the threads would record it
+        warnings.simplefilter("always")
         threshold_stats_img(
             stat_img,
             threshold=2,
@@ -532,11 +536,13 @@ def test_all_resolution_inference_height_control(
         assert_equal(np.sum(vals < 0), 0)
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("height_control", [None, "bonferroni", "fdr", "fpr"])
 def test_threshold_stats_img_surface(surf_img_1d, height_control):
     """Smoke test threshold_stats_img works on surface."""
     with warnings.catch_warnings(record=True) as warning_list:
+        # otherwise python only shows a given warning once,
+        # so only one of the threads would record it
+        warnings.simplefilter("always")
         threshold_stats_img(
             surf_img_1d,
             height_control=height_control,

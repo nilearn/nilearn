@@ -93,9 +93,8 @@ haxby = fetch_haxby(n_subjects=[1, 2])
 # subjects using the `*` wildcard
 from pathlib import Path
 
-from nilearn.datasets import get_data_dirs
-
-anats_all_subjects = Path(get_data_dirs()[0]) / "haxby2001" / "subj*" / "anat*"
+haxby_folder = Path(haxby.mask).parents[0]
+anats_all_subjects = haxby_folder / "subj*" / "anat*"
 
 # %%
 # Now we can smooth all the anatomical images at once

@@ -510,20 +510,21 @@ def test_resample_img_copied_header(img_4d_mni_tr2, force_resample):
     )
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("force_resample", [False, True])
-def test_4d_affine_bounding_box_error(affine_eye, force_resample):
+def test_4d_affine_bounding_box_error(force_resample):
     """Check that resampling a small image into a bigger one \
     with a 4x4 or 3x3 target affine keeps all the data.
     """
     bigger_data = np.zeros([10, 10, 10])
-    bigger_img = Nifti1Image(bigger_data, affine_eye)
+    bigger_img = Nifti1Image(bigger_data, _affine_eye())
 
     # use 2 to avoid having an image of 1s and 0s
     # that would count as binary
     # and throw warnings.
     small_data = np.full([4, 4, 4], 2.0)
-    small_data_4D_affine = affine_eye
+    # affine modified in place: do not use the affine_eye fixture
+    # as it would be shared across threads
+    small_data_4D_affine = _affine_eye()
     small_data_4D_affine[:3, -1] = np.array([5, 4, 5])
     small_img = Nifti1Image(small_data, small_data_4D_affine)
 
@@ -677,14 +678,11 @@ def test_raises_bbox_error_if_data_outside_box(force_resample):
             )
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("force_resample", [False, True])
 @pytest.mark.parametrize(
     "axis_permutation", [[0, 1, 2], [1, 0, 2], [2, 1, 0], [0, 2, 1]]
 )
-def test_resampling_result_axis_permutation(
-    affine_eye, axis_permutation, force_resample
-):
+def test_resampling_result_axis_permutation(axis_permutation, force_resample):
     """Transform real data using easily checkable transformations.
 
     For now: axis permutations
@@ -697,7 +695,7 @@ def test_resampling_result_axis_permutation(
     full_data = np.zeros(full_data_shape)
     full_data[tuple(slice(1, 1 + s) for s in core_shape)] = core_data
 
-    source_img = Nifti1Image(full_data, affine_eye)
+    source_img = Nifti1Image(full_data, _affine_eye())
 
     # check 3x3 transformation matrix
     target_affine = np.eye(3)[axis_permutation]
@@ -713,7 +711,9 @@ def test_resampling_result_axis_permutation(
     # check 4x4 transformation matrix
     offset = np.array([-2, 1, -3])
 
-    target_affine = affine_eye
+    # affine modified in place: do not use the affine_eye fixture
+    # as it would be shared across threads
+    target_affine = _affine_eye()
     target_affine[:3, :3] = np.eye(3)[axis_permutation]
     target_affine[:3, 3] = offset
 
