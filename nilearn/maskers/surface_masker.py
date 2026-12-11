@@ -23,6 +23,7 @@ from nilearn.maskers._mixin import _MaskerReportDefaults
 from nilearn.maskers.base_masker import _BaseSurfaceMasker, mask_logger
 from nilearn.nilearn_typing import (
     ColormapLike,
+    DataFrameLike,
     Detrend,
     DType,
     HighPass,
@@ -305,7 +306,10 @@ class SurfaceMasker(ClassNamePrefixFeaturesOutMixin, _BaseSurfaceMasker):
     def transform_single_imgs(
         self,
         imgs,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
     ):
         """Extract signals from fitted surface object.
@@ -317,7 +321,7 @@ class SurfaceMasker(ClassNamePrefixFeaturesOutMixin, _BaseSurfaceMasker):
             Images to process.
             Mesh and data for both hemispheres/parts.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 

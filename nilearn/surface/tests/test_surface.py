@@ -13,6 +13,7 @@ from sklearn.exceptions import EfficiencyWarning
 
 from nilearn import datasets, image
 from nilearn._utils import data_gen
+from nilearn.conftest import _img_3d_rand, _img_4d_rand_eye, _surf_img_1d
 from nilearn.image import resampling
 from nilearn.surface.surface import (
     FileMesh,
@@ -33,6 +34,7 @@ from nilearn.surface.surface import (
     _sample_locations_between_surfaces,
     _uniform_ball_cloud,
     _vertex_outer_normals,
+    at_least_2d,
     check_mesh_and_data,
     check_mesh_is_fsaverage,
     check_surf_img,
@@ -699,7 +701,6 @@ def test_vol_to_surf_errors():
         vol_to_surf(img, mesh, interpolation="bad")
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("kind", ["line", "ball"])
 @pytest.mark.parametrize("n_scans", [1, 20])
 @pytest.mark.parametrize("use_mask", [True, False])
@@ -1224,17 +1225,19 @@ def test_load_save_data_1d(rng, tmp_path, surf_mesh):
         bool,
     ],
 )
-def test_save_dtype(surf_img_1d, tmp_path, dtype):
+def test_save_dtype(tmp_path, dtype):
     """Check saving several data type."""
-    surf_img_1d.data.parts["right"] = surf_img_1d.data.parts["right"].astype(
-        dtype
-    )
-    surf_img_1d.data.to_filename(tmp_path / "data.gii")
+    img = _surf_img_1d()
+    img.data.parts["right"] = img.data.parts["right"].astype(dtype)
+    img.data.to_filename(tmp_path / "data.gii")
 
 
-@pytest.mark.thread_unsafe
-def test_load_from_volume_3d_nifti(img_3d_rand_eye, surf_mesh, tmp_path):
+def test_load_from_volume_3d_nifti(surf_mesh, tmp_path):
     """Instantiate surface image with 3D Niftiimage object or file for data."""
+    # saving modifies the image: do not use the img_3d_rand_eye fixture
+    # as it would be shared across threads
+    img_3d_rand_eye = _img_3d_rand()
+
     SurfaceImage.from_volume(mesh=surf_mesh, volume_img=img_3d_rand_eye)
 
     img_3d_rand_eye.to_filename(tmp_path / "tmp.nii.gz")
@@ -1245,9 +1248,12 @@ def test_load_from_volume_3d_nifti(img_3d_rand_eye, surf_mesh, tmp_path):
     )
 
 
-@pytest.mark.thread_unsafe
-def test_load_from_volume_4d_nifti(img_4d_rand_eye, surf_mesh, tmp_path):
+def test_load_from_volume_4d_nifti(surf_mesh, tmp_path):
     """Instantiate surface image with 4D Niftiimage object or file for data."""
+    # saving modifies the image: do not use the img_4d_rand_eye fixture
+    # as it would be shared across threads
+    img_4d_rand_eye = _img_4d_rand_eye()
+
     img = SurfaceImage.from_volume(mesh=surf_mesh, volume_img=img_4d_rand_eye)
     # check that we have the correct number of time points
     assert img.shape[1] == img_4d_rand_eye.shape[3]
@@ -1308,19 +1314,18 @@ def test_get_data(surf_img_1d):
 
 
 @pytest.mark.parametrize("ensure_finite", [True, False])
-def test_get_data_ensure_finite(surf_img_1d, ensure_finite):
+def test_get_data_ensure_finite(ensure_finite):
     """Check get data can deal with non finite values."""
-    surf_img_1d.data.parts["left"][1] = np.nan
-    surf_img_1d.data.parts["left"][2] = np.inf
+    img = _surf_img_1d()
+    img.data.parts["left"][1] = np.nan
+    img.data.parts["left"][2] = np.inf
 
     if ensure_finite is True:
         with pytest.warns(RuntimeWarning, match="Non-finite values detected."):
-            data_from_image = get_data(
-                surf_img_1d, ensure_finite=ensure_finite
-            )
+            data_from_image = get_data(img, ensure_finite=ensure_finite)
         assert np.all(np.isfinite(data_from_image))
     else:
-        data_from_image = get_data(surf_img_1d, ensure_finite=ensure_finite)
+        data_from_image = get_data(img, ensure_finite=ensure_finite)
         assert np.logical_not(np.all(np.isfinite(data_from_image)))
 
 
@@ -1411,3 +1416,23 @@ def test_find_surface_clusters_4_faces(mask, expected_n_clusters, surf_mesh):
 def test_find_surface_clusters_5_faces(mask, expected_n_clusters, surf_mesh):
     clusters, _ = find_surface_clusters(surf_mesh.parts["right"], mask)
     assert len(clusters) == expected_n_clusters
+
+
+def test_at_least_2d_does_not_modify_input(surf_img_1d):
+    """Check at_least_2d returns 2D data and leaves its input unchanged."""
+    n_vertices = surf_img_1d.shape[0]
+    parts_shapes = {k: v.shape for k, v in surf_img_1d.data.parts.items()}
+    assert len(surf_img_1d.shape) == 1
+
+    img_2d = at_least_2d(surf_img_1d)
+
+    assert img_2d.shape == (n_vertices, 1)
+    assert surf_img_1d.shape == (n_vertices,)
+    assert {
+        k: v.shape for k, v in surf_img_1d.data.parts.items()
+    } == parts_shapes
+
+    data_2d = at_least_2d(surf_img_1d.data)
+
+    assert data_2d.shape == (n_vertices, 1)
+    assert surf_img_1d.data.shape == (n_vertices,)

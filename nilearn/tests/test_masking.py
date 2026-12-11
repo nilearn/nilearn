@@ -23,6 +23,7 @@ from nilearn.masking import (
     compute_background_mask,
     compute_brain_mask,
     compute_epi_mask,
+    compute_multi_background_mask,
     compute_multi_brain_mask,
     compute_multi_epi_mask,
     extrapolate_out_mask,
@@ -59,7 +60,6 @@ def _cov_conf(tseries, conf) -> np.ndarray:
     return cov_mat
 
 
-@pytest.mark.thread_unsafe
 def test_load_mask_img_error_inputs(surf_img_2d, img_4d_ones_eye):
     """Check input validation of load_mask_img."""
     with pytest.raises(
@@ -79,7 +79,6 @@ def test_load_mask_img_error_inputs(surf_img_2d, img_4d_ones_eye):
         load_mask_img(surf_img_2d())
 
 
-@pytest.mark.thread_unsafe
 def test_load_mask_img_surface(surf_mask_1d):
     """Check load_mask_img returns a boolean surface image \
     when SurfaceImage is used as input.
@@ -209,6 +208,25 @@ def test_compute_mask_error(fn):
     """Check that an empty list of images creates a meaningful error."""
     with pytest.raises(TypeError, match="Cannot concatenate empty objects"):
         fn([])
+
+
+@pytest.mark.parametrize(
+    "fn",
+    [
+        compute_multi_background_mask,
+        compute_multi_brain_mask,
+        compute_multi_epi_mask,
+    ],
+)
+@pytest.mark.parametrize("imgs", [[], ()])
+def test_compute_multi_mask_empty_input(fn, imgs):
+    """Empty inputs should appear in the intended validation error."""
+    message = (
+        f"An empty object - {imgs!r} - was passed instead of an "
+        "image or a list of images"
+    )
+    with pytest.raises(TypeError, match=re.escape(message)):
+        fn(imgs)
 
 
 def test_compute_epi_mask(affine_eye):
@@ -732,7 +750,6 @@ def img_2d_mask_center(affine_eye) -> Nifti1Image:
     return Nifti1Image(mask_b.astype("int32"), affine_eye)
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("create_files", (False, True))
 def test_intersect_masks_filename(
     tmp_path, img_2d_mask_bottom_right, img_2d_mask_center, create_files

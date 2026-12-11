@@ -31,11 +31,25 @@ HIGHLIGHTS
 Fixes
 -----
 
+- :bdg-info:`Plotting` Fix :func:`~nilearn.plotting.plot_matrix` not centering the color range on 0 for matrices with both positive and negative values (:gh:`6804` by `Rohan Thomas Jepegnanam`_).
+
+- :bdg-dark:`Code` Fix :func:`~nilearn.image.concat_imgs` ignoring ``dtype`` when concatenating a single surface image (:gh:`6745` by `Tanmay Pandor`_).
+
+- :bdg-dark:`Code` Fix :func:`~nilearn.connectome.group_sparse_covariance` and :class:`~nilearn.connectome.GroupSparseCovariance` returning divergent, non-positive-definite precision matrices when ``alpha=0`` (:gh:`6681` by `Yuvraj Lamba`_).
+
+- :bdg-dark:`Code` Fix error messages for empty inputs to multi-image mask functions and arrays with more than two dimensions in mass-univariate normalization (:gh:`6760` by `Eva B`_).
+
+- :bdg-dark:`Code` Fix :func:`~nilearn.signal.clean` interpolating the wrong volumes when ``sample_mask`` is combined with ``filter="butterworth"``: the volumes mirrored from the end of the run were filled instead of the censored ones, so censored volumes could keep their raw values, shifting the output (:gh:`6771` by `Brent McPherson`_).
+
+- :bdg-dark:`Code` Fix division of a :class:`~nilearn.glm.Contrast` by a scalar on Python 3 (:gh:`6756` by `Eva B`_).
+
 - :bdg-dark:`Code` Fix :class:`~nilearn.maskers.MultiNiftiMasker` and other multi-image maskers raising a ``ValueError`` or ``AttributeError`` when ``high_variance_confounds=True`` was combined with a per-image ``confounds`` entry that was itself a list or tuple of several confound sources (:gh:`6726` by `Siddhardha Nanda`_).
+
+- :bdg-dark:`Code` Fix functions like :func:`~nilearn.image.concat_imgs` or :func:`~nilearn.glm.second_level.non_parametric_inference` reshaping in place the data of the 1D :class:`~nilearn.surface.SurfaceImage` passed as input. As a consequence, ``transform`` of :class:`~nilearn.maskers.SurfaceLabelsMasker` and :class:`~nilearn.maskers.SurfaceMapsMasker` now returns a 1D array for a single 1D surface image, and ``inverse_transform`` returns a 1D surface image for a 1D array, like other surface maskers (:gh:`6772` by `Rémi Gau`_).
 
 - :bdg-dark:`Code` Fix :func:`~nilearn.image.clean_img` reshaping its output using the raw ``sample_mask`` shape instead of the actual cleaned-signal shape, which raised a ``ValueError`` whenever ``sample_mask`` was passed as a boolean array (:gh:`6709` by `Siddhardha Nanda`_).
 
-- :bdg-dark:`Code` Check tar extraction destinations by path components so sibling directories with a shared name prefix are rejected (:gh:`6654` by `Jeffrey Cooney <https://github.com/jdotc1>`_).
+- :bdg-dark:`Code` Check tar extraction destinations by path components so sibling directories with a shared name prefix are rejected (:gh:`6654` by `Jeffrey Cooney`_).
 
 - :bdg-warning:`Test` Use deterministic parameter order in plotting tests so parallel workers collect the same cases (:gh:`6664` by `Jeffrey Cooney`_).
 
@@ -63,11 +77,23 @@ Fixes
 
 - :bdg-dark:`Code` Fix :func:`~nilearn.image.crop_img` computing a wrong cropping threshold for images with integer data, because negating the minimum of the data could overflow (:gh:`6735` by `Rémi Gau`_).
 
+- :bdg-dark:`Code` Prevent :class:`~nilearn.maskers.NiftiLabelsMasker` and :class:`~nilearn.maskers.NiftiMapsMasker` from mutating fitted attributes during calls to ``transform`` (:gh:`6658` and :gh:`6680` by `Yuvraj Lamba`_ and `Rémi Gau`_).
+
 
 Enhancements
 ------------
 
+- :bdg-success:`API` Add :func:`~decoding.cross_val_decoder_score` to evaluate image-based decoders with outer cross-validation using scikit-learn scoring and splitters (issue :gh:`6068`, PR :gh:`6552` by `Mohammad Sadeghi Hardengi`_).
+
+- :bdg-primary:`Doc` Visualize the cross-validation folds in the Haxby decoding and OASIS VBM examples, contrasting held-out runs with held-out participants (:gh:`6779` by `Amirali Moradniaei`_).
+
+- :bdg-success:`API` The ``confounds`` parameter of :func:`~nilearn.signal.clean` and :func:`~nilearn.image.clean_img`, of the "transforms" methods of the maskers (``transform``, ``fit_transform``, ``transform_single_imgs``, ``transform_imgs``), of the ``fit``, ``transform``, ``fit_transform`` and ``score`` methods of :class:`~regions.Parcellations`, :class:`~decomposition.CanICA` and :class:`~decomposition.DictLearning`,  now also accepts polars dataframes (:gh:`6730` by `Rémi Gau`_).
+
+- :bdg-success:`API` The ``index`` parameter of :func:`~nilearn.image.index_img` now also accepts polars dataframes and series, as well as pandas dataframes for surface images. Dataframes passed as ``index`` must have a single column: they used to be flattened, which gave an index longer than the image (:gh:`6730` and :gh:`6790` by `Rémi Gau`_).
+
 - :bdg-primary:`Doc` Add privacy-friendly page view analytics with `GoatCounter <https://www.goatcounter.com/>`_ to the documentation website (:gh:`6393` by `Rémi Gau`_).
+
+- :bdg-success:`API` Add an ``exchangeability_blocks`` parameter to :func:`~nilearn.mass_univariate.permuted_ols` and :func:`~nilearn.glm.second_level.non_parametric_inference` to restrict permutations and sign flips to exchangeable samples (:gh:`6686` by `Mohammad Sadeghi Hardengi`_).
 
 - :bdg-dark:`Code` Use a `rich <https://github.com/Textualize/rich>`_ progress bar to report dataset download progress when it is installed (:gh:`6434` by `Rémi Gau`_).
 
@@ -83,19 +109,34 @@ Enhancements
 
 - :bdg-success:`API` :func:`~masking.apply_mask` now honors ``ensure_finite`` for surface data (:gh:`6530` by `Cedric Conday`_).
 
-- :bdg-success:`API` Warnings about non-finite values in images are now ``RuntimeWarning`` instead of ``UserWarning`` (:gh:`6530` by `Cedric Conday`_).
+- :bdg-success:`API` Warnings about non-finite values in images are now ``RuntimeWarning`` instead of ``UserWarning`` (:gh:`6778` by `Cedric Conday`_).
 
 - :bdg-dark:`Code` Name columns of signals extracted as dataframes by :meth:`~maskers.NiftiSpheresMasker.transform` (:gh:`6599` by `Rémi Gau`_).
 
-- :bdg-info:`Plotting` add a ``plot_predicted_signal_and_residuals`` method to :class:`~glm.first_level.FirstLevelModel` and :class:`~glm.second_level.SecondLevelModel` to easily visualize predicted VS observed time series as well as residuals time series and distribution at given coordinates or for some regions (:gh:`5761` by `Fernanda Ponce`_).
+- :bdg-info:`Plotting` Add a ``plot_predicted_signal_and_residuals`` method to :class:`~glm.first_level.FirstLevelModel` and :class:`~glm.second_level.SecondLevelModel` to easily visualize predicted VS observed time series as well as residuals time series and distribution at given coordinates or for some regions (:gh:`5761` by `Fernanda Ponce`_).
+
+- :bdg-info:`Plotting` Add mean and CI of difference to the bland-altman plots produced by :func:`~plotting.plot_bland_altman` (:gh:`6697` by `Rémi Gau`_).
 
 - :bdg-secondary:`Maint` Refactor ``math_img`` and ``new_img_like`` to reduce complexity (:gh:`6676` by `Akaash P`_)
 
+- :bdg-secondary:`Maint` Refactor ``threshold_img`` to reduce complexity (:gh:`6629` by `Yuvraj Lamba`_).
+
+- :bdg-warning:`Test` Give explicit names to the tests in ``nilearn/glm/tests/test_hemodynamic_models.py`` (:gh:`6747` by `Rishit Garg`_).
+
 - :bdg-success:`API` The ``seeds`` parameter of :class:`~maskers.NiftiSpheresMasker` now also accepts a single triplet of coordinates, for example ``NiftiSpheresMasker(seeds=(0, -52, 18))`` (:gh:`6700` by `Rémi Gau`_).
+
+- :bdg-info:`Plotting` Allow passing ``cmap`` and ``gridsize`` to :func:`~nilearn.plotting.plot_img_comparison`; both were hardcoded to ``inferno`` and ``100`` (:gh:`6752` by `Plato Ism`_).
 
 Changes
 -------
 
+- :bdg-secondary:`Maint` The data downloaded by the following fetchers is now hosted on `Zenodo <https://zenodo.org/>`_ instead of OSF or FTP servers: :func:`~datasets.fetch_atlas_allen_2011`, :func:`~datasets.fetch_atlas_talairach`, :func:`~datasets.fetch_atlas_aal`, :func:`~datasets.fetch_atlas_yeo_2011`, :func:`~datasets.fetch_ds000030_urls`, :func:`~datasets.fetch_icbm152_2009`, :func:`~datasets.fetch_language_localizer_demo_dataset`, :func:`~datasets.fetch_localizer_first_level` and :func:`~datasets.fetch_surf_fsaverage` (for ``fsaverage3``, ``fsaverage4``, ``fsaverage6`` and ``fsaverage7``). The Yeo 2011 atlas is now stored in a ``yeo_2011_atlas`` folder in the nilearn data directory, so it will be downloaded again (:gh:`6641` by `Rémi Gau`_).
+
+- :bdg-secondary:`Maint` Dataset fetchers now retry downloads up to 3 times, with an increasing pause between attempts, when a server times out or returns a transient error (``429``, ``500``, ``502``, ``503`` or ``504``). This makes fetching data from occasionally unreliable servers (like OSF) more robust (:gh:`6641` by `Rémi Gau`_).
+
+- :bdg-secondary:`Maint` Dataset fetchers now only display a ``rich`` download progress bar when the output is an interactive terminal or a notebook (Jupyter or marimo). Otherwise (for example in continuous integration or when the output is redirected to a file) a simpler text report is used, to avoid stray terminal control characters and repeated progress lines in logs (:gh:`6641` by `Rémi Gau`_).
+
+- :bdg-secondary:`Maint` `narwhals <https://narwhals-dev.github.io/narwhals/>`_ (version 2.0.1 or higher) is now a required dependency of Nilearn. It will be used to support dataframes from other libraries than pandas (for example polars) in the public API (:gh:`6730` by `Rémi Gau`_).
 
 - :bdg-danger:`Deprecation` The ``return_label_maps`` parameter of :func:`~reporting.get_clusters_table` is deprecated and will be removed in version 0.17.0, when cluster label maps will always be returned together with the table (:gh:`6376` by `Mohammad Sadeghi Hardengi`_).
 
@@ -124,3 +165,5 @@ Changes
 - :bdg-success:`API` The default value of ``n_clusters`` parameter of :class:`~nilearn.regions.HierarchicalKMeans` is changed from ``None`` to ``2``. (:gh:`6585` by `Hande Gözükan`_).
 
 - :bdg-danger:`Deprecation` The parameter ``data_name`` of the :func:`~datasets.fetch_spm_multimodal_fmri` is deprecated and will be removed in Nilearn version 0.17.0 (:gh:`6624` by `Rémi Gau`_).
+
+- :bdg-success:`API` Calling ``fit`` in :class:`~nilearn.maskers.NiftiLabelsMasker` and :class:`~nilearn.maskers.NiftiMapsMasker` without passing any data will raise a warning if ``resampling_target="data"``. This will raise an error in a future version. To avoid this, it recommended to directly call ``fit_transform`` (:gh:`6658` and :gh:`6680` by `Yuvraj Lamba`_ and `Rémi Gau`_).

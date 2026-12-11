@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import warnings
+from copy import deepcopy
 from pathlib import Path
 
 # we use memory_profiler library for memory consumption checks
@@ -150,8 +151,9 @@ def write_imgs_to_path(
             for i, img in enumerate(imgs):
                 filename = file_path / (prefix + str(i) + suffix)
                 filenames.append(str(filename))
-                img.to_filename(filename)
-                del img
+                # saving modifies the image (file_map, header):
+                # use a copy as it may be shared across threads
+                deepcopy(img).to_filename(filename)
 
             if use_wildcards:
                 return str(file_path / f"{prefix}*{suffix}")

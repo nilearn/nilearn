@@ -23,6 +23,7 @@ from nilearn.glm.first_level import check_design_matrix
 from nilearn.glm.first_level.experimental_paradigm import check_events
 from nilearn.nilearn_typing import ColorBar, OutputFile, TableLike, Title
 from nilearn.plotting._engine_utils import save_figure_if_needed
+from nilearn.plotting._utils import get_colorbar_and_data_ranges
 from nilearn.plotting.matrix._utils import (
     mask_matrix,
     pad_contrast_matrix,
@@ -252,6 +253,9 @@ def plot_matrix(
 
     kwargs : extra keyword arguments, optional
         Extra keyword arguments are sent to pylab.imshow.
+        If none of ``vmin``, ``vmax`` or ``norm`` is passed
+        and the matrix has both positive and negative values,
+        the color range is made symmetric around 0.
 
     Returns
     -------
@@ -285,6 +289,15 @@ def plot_matrix(
         mat = mask_matrix(mat, tri)
 
     kwargs |= {"aspect": "equal", "interpolation": "nearest"}
+
+    if (
+        kwargs.get("vmin") is None
+        and kwargs.get("vmax") is None
+        and kwargs.get("norm") is None
+    ):
+        _, _, kwargs["vmin"], kwargs["vmax"] = get_colorbar_and_data_ranges(
+            mat, symmetric_cbar="auto"
+        )
 
     display = axes.imshow(mat, cmap=cmap, **kwargs)
 

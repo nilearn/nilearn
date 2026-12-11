@@ -4,9 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from nibabel import Nifti1Image, load
-from numpy.testing import (
-    assert_array_equal,
-)
+from numpy.testing import assert_array_equal
 from scipy import stats
 
 from nilearn._utils.data_gen import (
@@ -184,6 +182,35 @@ def test_permutation_computation(n_subjects):
     )
 
     assert get_data(neg_log_pvals_img).shape == SHAPE[:3]
+
+
+def test_permutation_computation_with_exchangeability_blocks():
+    """Second-level inference forwards blocks for repeated observations."""
+    func_img, mask = fake_fmri_data()
+    n_subjects = 3
+    n_conditions = 2
+    blocks = np.repeat(np.arange(n_subjects), n_conditions)
+    design_matrix = pd.DataFrame(
+        {
+            "condition": np.tile([0, 1], n_subjects),
+            "subject_1": np.repeat([1, 0, 0], n_conditions),
+            "subject_2": np.repeat([0, 1, 0], n_conditions),
+            "subject_3": np.repeat([0, 0, 1], n_conditions),
+        }
+    )
+
+    out = non_parametric_inference(
+        [func_img] * blocks.size,
+        design_matrix=design_matrix,
+        second_level_contrast="condition",
+        model_intercept=False,
+        mask=mask,
+        n_perm=N_PERM,
+        random_state=0,
+        exchangeability_blocks=blocks,
+    )
+
+    assert get_data(out).shape == SHAPE[:3]
 
 
 def test_tfce(n_subjects):
@@ -415,7 +442,6 @@ def test_contrast_computation_errors(rng, n_subjects):
         )
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("two_sided_test", [True, False])
 def test_with_surface_images(two_sided_test, n_subjects, surf_imgs_with_noise):
     """Smoke test non_parametric_inference on list of 1D surfaces."""
@@ -470,7 +496,6 @@ def test_with_surface_images_smoothing(surf_imgs_with_noise, n_subjects):
     )
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("kwargs", [{"tfce": True}, {"threshold": 0.001}])
 def test_with_surface_images_warnings(
     surf_imgs_with_noise, n_subjects, kwargs

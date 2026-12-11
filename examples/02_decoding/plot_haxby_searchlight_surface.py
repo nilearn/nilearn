@@ -19,9 +19,12 @@ as described in :footcite:t:`Chen2011`.
 
     This example uses:
 
-    - the :ref:`Haxby dataset <haxby_dataset>`
+    - the :ref:`Haxby dataset <haxby>`
     - the :ref:`fsaverage template <fsaverage>`
 """
+# %%
+#
+# .. include:: ../../../examples/mni_to_fsaverage.rst
 
 # %%
 # Load Haxby dataset
@@ -30,23 +33,36 @@ import pandas as pd
 
 from nilearn.datasets import fetch_haxby
 
-# We fetch 2nd subject from the Haxby datasets (which is default)
 haxby_dataset = fetch_haxby()
 
-fmri_filename = haxby_dataset.func[0]
+func_filename = haxby_dataset.func[0]
+
+# %%
+# Load the events structure
+# -------------------------
+
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-y = labels["labels"]
-run = labels["chunks"]
+
+conditions = labels["labels"]
+
+run_labels = labels["chunks"]
 
 # %%
 # Restrict to faces and houses
 # ----------------------------
+condition_mask = conditions.isin(["face", "house"])
+
+y = conditions[condition_mask]
+
+run = run_labels[condition_mask]
+
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
-condition_mask = y.isin(["face", "house"])
-
-fmri_img = index_img(fmri_filename, condition_mask)
-y, run = y[condition_mask], run[condition_mask]
+fmri_img = index_img(func_filename, condition_mask)
 
 # %%
 # Surface :term:`BOLD` response

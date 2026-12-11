@@ -8,7 +8,7 @@ using a feature selection, followed by an SVM.
 
 .. admonition:: dataset
 
-    This example uses the :ref:`Haxby dataset <haxby_dataset>`.
+    This example uses the :ref:`Haxby dataset <haxby>`.
 """
 
 import warnings
@@ -20,37 +20,44 @@ warnings.filterwarnings(
 # %%
 # Retrieve the files of the Haxby dataset
 # ---------------------------------------
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 
-# By default 2nd subject will be fetched
-haxby_dataset = datasets.fetch_haxby()
+haxby_dataset = fetch_haxby()
 func_img = haxby_dataset.func[0]
-# print basic information on the dataset
-print(f"Mask nifti image (3D) is located at: {haxby_dataset.mask}")
+
+print(haxby_dataset.description.content.func)
 print(f"Functional nifti image (4D) is located at: {func_img}")
 
 # %%
-# Load the behavioral data
-# ------------------------
+# Load the events structure
+# -------------------------
 import pandas as pd
 
-# Load target information as string and give a numerical identifier to each
-behavioral = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-conditions = behavioral["labels"]
+print(haxby_dataset.description.content.session_target)
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
-# Restrict the analysis to faces and places
+conditions = labels["labels"]
+
+run_labels = labels["chunks"]
+
+# %%
+# Restrict to the conditions of interest
+# --------------------------------------
+condition_mask = conditions.isin(["face", "house"])
+
+conditions = conditions[condition_mask]
+# Confirm that we now have 2 conditions
+assert len(conditions.unique()) == 2
+
+run_labels = run_labels[condition_mask]
+
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
-condition_mask = behavioral["labels"].isin(["face", "house"])
-conditions = conditions[condition_mask]
 func_img = index_img(func_img, condition_mask)
 
-# Confirm that we now have 2 conditions
-print(conditions.unique())
-
-# The number of the run is stored in the CSV file giving the behavioral data.
-# We have to apply our run mask, to select only faces and houses.
-run_label = behavioral["chunks"][condition_mask]
 
 # %%
 # :term:`ANOVA` pipeline with :class:`~nilearn.decoding.Decoder` object
@@ -87,8 +94,8 @@ decoder.fit(func_img, conditions)
 y_pred = decoder.predict(func_img)
 
 # %%
-# Obtain prediction scores via cross validation
-# ---------------------------------------------
+# Inspect the decoder's internal cross-validation scores
+# ------------------------------------------------------
 # Define the cross-validation scheme used for validation. Here we use a
 # LeaveOneGroupOut cross-validation on the run group which corresponds to a
 # leave a run out scheme, then pass the cross-validator object
@@ -109,10 +116,43 @@ decoder = Decoder(
     verbose=2,
 )
 # Compute the prediction accuracy for the different folds (i.e. run)
-decoder.fit(func_img, conditions, groups=run_label)
+decoder.fit(func_img, conditions, groups=run_labels)
 
-# Print the CV scores
+# These internal scores are used for model selection.
 print(decoder.cv_scores_["face"])
+
+# %%
+# Evaluate the decoder on held-out runs
+# -------------------------------------
+# Use :func:`~nilearn.decoding.cross_val_decoder_score` to evaluate the full
+# decoder with an outer cross-validation loop. Each outer fold fits a fresh
+# clone, including its masker, feature selection, and internal model selection.
+# The returned scores measure prediction accuracy on runs that were held out
+# from all these steps.
+#
+# We use three outer folds to limit computation.
+# ``groups`` keeps runs together in the outer splits,
+# while ``params`` also passes the training runs
+# to the decoder's internal ``LeaveOneGroupOut`` splitter.
+# Thus, runs remain separate in both cross-validation loops.
+from sklearn.model_selection import GroupKFold
+
+from nilearn.decoding import cross_val_decoder_score
+
+scores = cross_val_decoder_score(
+    decoder,
+    func_img,
+    conditions,
+    cv=GroupKFold(n_splits=3),
+    groups=run_labels,
+    params={"groups": run_labels},
+    scoring="accuracy",
+)
+
+# %%
+print(f"Held-out run accuracies: {scores}")
+print(f"Mean accuracy: {scores.mean():.3f} +/- {scores.std():.3f}")
+# The original decoder remains fitted on all runs for visualization below.
 
 # %%
 # Visualize the results

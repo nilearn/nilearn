@@ -10,7 +10,6 @@ from nilearn._estimator_checks.nilearn_checks import (
 from nilearn.maskers.base_masker import BaseMasker
 
 
-@pytest.mark.thread_unsafe
 def test_check_estimator_has_sklearn_is_fitted():
     """Check errors are thrown for unfitted estimator.
 

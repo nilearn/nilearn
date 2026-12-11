@@ -34,6 +34,7 @@ from nilearn.maskers import (
     SurfaceMapsMasker,
     SurfaceMasker,
 )
+from nilearn.maskers.tests.conftest import nifti_masker_context
 from nilearn.masking import apply_mask
 from nilearn.reporting import HTMLReport
 from nilearn.reporting.tests._testing import generate_and_check_report
@@ -197,7 +198,8 @@ def test_displayed_maps_valid_inputs(
 ):
     """Test valid inputs for displayed_maps/spheres."""
     masker = masker_class(**input_parameters)
-    masker.fit()
+    with nifti_masker_context(masker):
+        masker.fit()
 
     if isinstance(masker, NiftiSpheresMasker):
         html = masker.generate_report(displayed_spheres=displayed_maps)
@@ -225,7 +227,8 @@ def test_displayed_maps_valid_inputs(
 def test_displayed_maps_error(masker_class, input_parameters, displayed_maps):
     """Test invalid inputs for displayed_maps/spheres."""
     masker = masker_class(**input_parameters)
-    masker.fit()
+    with nifti_masker_context(masker):
+        masker.fit()
     with pytest.raises(
         TypeError,
         match=(
@@ -249,7 +252,8 @@ def test_displayed_maps_warning_too_many(
 ):
     """Test invalid inputs for displayed_maps/spheres."""
     masker = masker_class(**input_parameters)
-    masker.fit()
+    with nifti_masker_context(masker):
+        masker.fit()
     with pytest.warns(
         UserWarning,
         match="Report cannot display the following",
@@ -267,7 +271,8 @@ def test_displayed_maps_warning_too_many(
 def test_displayed_maps_warning_int_too_large(masker_class, input_parameters):
     """Test invalid inputs for displayed_maps/spheres."""
     masker = masker_class(**input_parameters)
-    masker.fit()
+    with nifti_masker_context(masker):
+        masker.fit()
     with pytest.warns(UserWarning, match="was set to 6"):
         if isinstance(masker, NiftiSpheresMasker):
             masker.generate_report(displayed_spheres=7)
@@ -298,7 +303,10 @@ def test_nifti_labels_masker_report_no_image_for_fit(
 ):
     """Check no contour in image when no image was provided to fit."""
     masker = NiftiLabelsMasker(img_labels, labels=labels)
-    masker.fit()
+    with pytest.warns(
+        FutureWarning, match="resampling_target='data' was requested"
+    ):
+        masker.fit()
 
     # No image was provided to fit, regions are plotted using
     # plot_roi such that no contour should be in the image
@@ -402,7 +410,10 @@ def test_nifti_labels_masker_report_cut_coords(
     masker = masker_class(**input_parameters, reports=True)
 
     # Get display without data
-    masker.fit()
+    with pytest.warns(
+        FutureWarning, match="resampling_target='data' was requested"
+    ):
+        masker.fit()
     display = masker._load_report_displays()
 
     # Get display with data
@@ -582,7 +593,10 @@ def test_nifti_label_masker_brainsprite(
     generate_and_check_masker_report(
         masker, extra_warnings_allowed=True, engine="brainsprite"
     )
-    masker.fit()
+    with pytest.warns(
+        FutureWarning, match="resampling_target='data' was requested"
+    ):
+        masker.fit()
     generate_and_check_masker_report(
         masker, extra_warnings_allowed=True, engine="brainsprite"
     )

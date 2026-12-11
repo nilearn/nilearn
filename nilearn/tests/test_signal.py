@@ -17,6 +17,7 @@ from nilearn.signal import (
     _create_cosine_drift_terms,
     _detrend,
     _handle_scrubbed_volumes,
+    _interpolate_volumes,
     _mean_of_squares,
     butterworth,
     clean,
@@ -145,7 +146,6 @@ def data_butterworth_multiple_timeseries(
     return data
 
 
-@pytest.mark.thread_unsafe
 def test_butterworth(data_butterworth_single_timeseries):
     """Check butterworth onsingle timeseries."""
     sampling = 100
@@ -154,7 +154,8 @@ def test_butterworth(data_butterworth_single_timeseries):
 
     # Compare output for different options.
     # single timeseries
-    data = data_butterworth_single_timeseries
+    # modified in place, and the fixture is shared across threads
+    data = data_butterworth_single_timeseries.copy()
     data_original = data.copy()
 
     out_single = butterworth(
@@ -171,7 +172,6 @@ def test_butterworth(data_butterworth_single_timeseries):
     assert id(out_single) != id(data)
 
 
-@pytest.mark.thread_unsafe
 def test_butterworth_multiple_timeseries(
     data_butterworth_single_timeseries, data_butterworth_multiple_timeseries
 ):
@@ -180,7 +180,8 @@ def test_butterworth_multiple_timeseries(
     low_pass = 30
     high_pass = 10
 
-    data = data_butterworth_multiple_timeseries
+    # modified in place, and the fixture is shared across threads
+    data = data_butterworth_multiple_timeseries.copy()
     data_original = data.copy()
 
     out_single = butterworth(
@@ -340,7 +341,6 @@ def test_standardize_error(rng):
         standardize_signal(a, standardize="foo")
 
 
-@pytest.mark.thread_unsafe
 def test_standardize(rng):
     """Test standardize_signal with several options."""
     n_features = 10
@@ -766,7 +766,6 @@ def test_clean_errors(signals):
         clean(signals, ensure_finite=None)
 
 
-@pytest.mark.thread_unsafe
 def test_clean_confounds():
     """Check output of cleaning when counfoun is passed."""
     signals, noises, confounds = generate_signals(
@@ -841,7 +840,6 @@ def test_clean_confounds_detrending():
     assert (abs(coeffs) < 1000.0 * EPS).all()  # trend removed
 
 
-@pytest.mark.thread_unsafe
 def test_clean_standardize_none_zscore():
     """Check difference between standardize None and zscore_sample."""
     signals, _, _ = generate_signals(n_features=41, n_confounds=5, length=45)
@@ -1008,6 +1006,49 @@ def test_clean_warning(signals):
             ).mean(),
             np.zeros((20, 2)),
         )
+
+
+def test_clean_confounds_dataframe(signals, confounds, to_dataframe_backend):
+    """Check confounds as a dataframe of each library (polars, pandas, ...) \
+    give the same result as an array.
+    """
+    confounds_df = to_dataframe_backend(
+        DataFrame(
+            confounds, columns=[f"c{i}" for i in range(confounds.shape[1])]
+        )
+    )
+
+    expected = clean(
+        signals, detrend=False, standardize=None, confounds=confounds
+    )
+    result = clean(
+        signals, detrend=False, standardize=None, confounds=confounds_df
+    )
+
+    assert_almost_equal(result, expected)
+
+
+@pytest.mark.parametrize("container", [list, tuple])
+def test_clean_confounds_collection_of_dataframes(
+    signals, confounds, to_dataframe_backend, container
+):
+    """Check a list or tuple of dataframes \
+        of each library (polars, pandas, ...) \
+    gives the same result as all confounds in a single array.
+    """
+    confounds_dfs = container(
+        to_dataframe_backend(DataFrame(block, columns=["a", "b"]))
+        for block in (confounds[:, :2], confounds[:, 2:4])
+    )
+
+    expected = clean(
+        signals, detrend=False, standardize=None, confounds=confounds[:, :4]
+    )
+    result = clean(
+        signals, detrend=False, standardize=None, confounds=confounds_dfs
+    )
+
+    assert_almost_equal(result, expected)
 
 
 def test_clean_confounds_are_removed(signals, confounds):
@@ -1689,6 +1730,66 @@ def test_handle_scrubbed_volumes_without_extrapolation():
     )
 
 
+@pytest.mark.parametrize("extrapolate", [True, False])
+@pytest.mark.parametrize(
+    "scrub_index",
+    [[0, 1, 38, 39], [0, 1, 2, 20], [20, 21], [37, 38, 39]],
+    ids=["both-ends", "head-and-interior", "interior", "tail"],
+)
+def test_clean_butterworth_ignores_censored_volumes(
+    scrub_index, extrapolate, rng
+):
+    """Censored volumes must not leak into the cleaned signal.
+
+    With a butterworth filter the censored volumes are replaced by an
+    interpolation of the kept ones before filtering, so the output must not
+    depend on their original values, and it must hold one row per kept
+    volume that lies within the interpolated range.
+
+    Regression test for:
+    https://github.com/nilearn/nilearn/issues/6768
+    """
+    signals = rng.standard_normal((40, 3))
+    sample_mask = np.delete(np.arange(40), scrub_index)
+    spiked = signals.copy()
+    spiked[scrub_index] += 50.0
+
+    kwargs = {
+        "sample_mask": sample_mask,
+        "filter": "butterworth",
+        "low_pass": 0.1,
+        "t_r": 2.0,
+        "detrend": False,
+        "standardize": None,
+        "extrapolate": extrapolate,
+    }
+    cleaned = clean(signals.copy(), **kwargs)
+    cleaned_spiked = clean(spiked.copy(), **kwargs)
+
+    assert cleaned.shape == (len(sample_mask), signals.shape[1])
+    assert_almost_equal(cleaned, cleaned_spiked)
+
+
+def test_interpolate_volumes_fills_only_censored_volumes():
+    """Kept volumes are untouched and every censored volume is filled.
+
+    Regression test for:
+    https://github.com/nilearn/nilearn/issues/6768
+    """
+    signals = np.arange(20, dtype=float)[:, None] * np.ones((1, 2))
+    signals_with_spikes = signals.copy()
+    scrub_index = [0, 1, 9, 18, 19]
+    signals_with_spikes[scrub_index] = 100.0
+    sample_mask = np.delete(np.arange(20), scrub_index)
+
+    interpolated = _interpolate_volumes(
+        signals_with_spikes.copy(), sample_mask, 1.0, True
+    )
+
+    # a linear signal is reproduced exactly by the cubic spline
+    assert_almost_equal(interpolated, signals)
+
+
 def test_handle_scrubbed_volumes_exception():
     """Check if an exception is raised when the sample mask is empty."""
     signals, _, confounds = generate_signals(
@@ -1750,10 +1851,11 @@ def test_create_cosine_drift_terms():
 # load the spm file to test cosine basis
 my_path = Path(__file__).parents[1] / "glm" / "tests"
 full_path_design_matrix_file = my_path / "spm_dmtx.npz"
-DESIGN_MATRIX = np.load(full_path_design_matrix_file)
+# load all arrays now: reading lazily from the npz file is not thread safe
+with np.load(full_path_design_matrix_file) as npz_file:
+    DESIGN_MATRIX = dict(npz_file)
 
 
-@pytest.mark.thread_unsafe
 def test_cosine_drift():
     """Check cosine drift created by nilearn."""
     spm_drifts = DESIGN_MATRIX["cosbf_dt_1_nt_20_hcut_0p1"]

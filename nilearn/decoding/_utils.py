@@ -35,14 +35,14 @@ MAX_ITER = 10000
 # Volume of a standard (MNI152) brain mask in mm^3
 MNI152_BRAIN_VOLUME = 1882989.0
 
-kwarg_logistic_regression_cv = {}
+kwarg_logistic_regression_cv: dict[str, Any] = {}
 if SKLEARN_GTE_1_8:
     # TODO (sklearn 1.8) remove if
     # TODO (sklearn 1.10) remove 'use_legacy_attributes'
-    kwarg_logistic_regression_cv = {
-        "use_legacy_attributes": False,
-        "scoring": "neg_log_loss",
-    }
+    kwarg_logistic_regression_cv["scoring"] = "neg_log_loss"
+    if not SKLEARN_GT_1_9:
+        # deprecated in sklearn 1.10, where False becomes the default
+        kwarg_logistic_regression_cv["use_legacy_attributes"] = False
 
 
 class EstimatorConfig(TypedDict):

@@ -9,6 +9,7 @@ from sklearn.covariance import EmpiricalCovariance
 from nilearn._estimator_checks.nilearn_check_generator import (
     nilearn_check_estimator,
 )
+from nilearn._estimator_checks.utils import clone
 from nilearn._utils.data_gen import generate_maps
 from nilearn.conftest import (
     _affine_eye,
@@ -153,29 +154,31 @@ def _estimators_to_test():
     If ``tests_to_run.txt`` file does not exist, it returns all estimators.
     """
     path = Path(__file__).resolve().parent.parent.parent / "tests_to_run.txt"
-    if path.exists():
-        data = pd.read_csv(path, sep=" ")
-        packages = data.columns
-        estimator_list = []
 
-        if packages is not None:
-            for package in packages:
-                if "connectome" in package:
-                    estimator_list.extend(CONNECTOME)
-                elif "decoding" in package:
-                    estimator_list.extend(DECODING)
-                elif "decomposition" in package:
-                    estimator_list.extend(DECOMPOSITION)
-                elif "glm" in package:
-                    estimator_list.extend(GLM)
-                elif "maskers" in package:
-                    estimator_list.extend(MASKERS)
-                elif "regions" in package:
-                    estimator_list.extend(REGIONS)
-    else:
-        estimator_list = ESTIMATORS_TO_CHECK
+    if not path.exists():
+        return ESTIMATORS_TO_CHECK
 
-    return estimator_list
+    data = pd.read_csv(path, sep=" ")
+    packages = data.columns
+
+    estimator_list = []
+
+    if packages is not None:
+        if "maskers" in packages:
+            return ESTIMATORS_TO_CHECK
+        for package in packages:
+            if "connectome" in package:
+                estimator_list.extend(CONNECTOME)
+            elif "decoding" in package:
+                estimator_list.extend(DECODING)
+            elif "glm" in package:
+                estimator_list.extend(GLM)
+            elif "regions" in package:
+                estimator_list.extend([*REGIONS, *DECODING])
+            elif "decomposition" in package:
+                estimator_list.extend([*DECOMPOSITION, *REGIONS, *DECODING])
+
+    return tuple(set(estimator_list))
 
 
 def test_check_estimator_count():
@@ -193,5 +196,12 @@ def test_check_estimator_count():
     nilearn_check_estimator(estimators=_estimators_to_test()),
 )
 def test_check_estimator_nilearn(estimator, name, check):  # noqa: ARG001
-    """Check compliance with nilearn estimators rules."""
-    check(estimator)
+    """Check compliance with nilearn estimators rules.
+
+    Use a clone of the estimator (with random_state set):
+    cloning here is required to ensure that,
+    when the same test is run across several threads
+    (parallel with pytest-run-parallel),
+    the different threads do not share the same estimator in memory.
+    """
+    check(clone(estimator))
