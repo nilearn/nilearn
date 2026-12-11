@@ -1,3 +1,4 @@
 *.nii
 *.nii.gz
 *.png
+*.json
