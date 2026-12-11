@@ -4,12 +4,11 @@ Preprocessing functions for images.
 See also nilearn.signal.
 """
 
-import collections.abc
 import glob
 import itertools
 import math
 import warnings
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, TypeGuard, overload
@@ -73,9 +72,7 @@ from nilearn.surface.utils import assert_polymesh_equal, check_polymesh_equal
 
 
 def _is_iterable_not_str(imgs: object) -> TypeGuard[Iterable[Any]]:
-    return isinstance(imgs, collections.abc.Iterable) and not isinstance(
-        imgs, str
-    )
+    return isinstance(imgs, Iterable) and not isinstance(imgs, str)
 
 
 def is_volume_image(imgs) -> bool:
@@ -885,7 +882,7 @@ def _is_surface_img_or_iterable(
     imgs: object,
 ) -> TypeGuard[SurfaceImage | Iterable[SurfaceImage]]:
     return isinstance(imgs, SurfaceImage) or (
-        isinstance(imgs, collections.abc.Iterable)
+        isinstance(imgs, Iterable)
         and all(isinstance(x, SurfaceImage) for x in imgs)
     )
 
@@ -991,18 +988,14 @@ def mean_img(
     """
     check_params(locals())
     if _is_surface_img_or_iterable(imgs):
-        surface_imgs = (
-            imgs if isinstance(imgs, collections.abc.Iterable) else [imgs]
-        )
+        surface_imgs = imgs if isinstance(imgs, Iterable) else [imgs]
         all_means = concat_imgs(
             [_compute_surface_mean(x) for x in surface_imgs]
         )
         return _compute_surface_mean(all_means)
 
     niimgs = stringify_path(imgs)
-    if isinstance(niimgs, str) or not isinstance(
-        niimgs, collections.abc.Iterable
-    ):
+    if isinstance(niimgs, str) or not isinstance(niimgs, Iterable):
         niimgs = [niimgs]
 
     imgs_iter = iter(niimgs)
@@ -1252,7 +1245,9 @@ def iter_img(imgs: SurfaceImage) -> Iterator[SurfaceImage]: ...
 
 
 @overload
-def iter_img(imgs: NiimgLike) -> Iterator[Nifti1Image]: ...
+def iter_img(
+    imgs: NiimgLike | Sequence[NiimgLike],
+) -> Iterator[Nifti1Image]: ...
 
 
 def iter_img(imgs) -> Iterator[Nifti1Image | SurfaceImage]:

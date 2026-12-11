@@ -24,7 +24,6 @@ from numpy.testing import (
 
 import nilearn as ni
 from nilearn import signal
-from nilearn._utils import testing
 from nilearn._utils.data_gen import (
     _basic_confounds,
     generate_fake_fmri,
@@ -171,11 +170,13 @@ def _mean_ground_truth(imgs) -> np.ndarray:
 
 @pytest.fixture(scope="session")
 def smooth_array_data() -> np.ndarray:
+    """Return data for smooth_array."""
     return _new_data_for_smooth_array()
 
 
 @pytest.fixture(scope="session")
 def stat_img_test_data() -> Nifti1Image:
+    """Return image with specific clusters sizes."""
     shape = (20, 20, 30)
     affine = _affine_eye()
     data = np.zeros(shape, dtype="int32")
@@ -192,6 +193,7 @@ def stat_img_test_data() -> Nifti1Image:
 
 
 def test_get_data(tmp_path, shape_3d_default):
+    """Test get_data."""
     img, *_ = generate_fake_fmri(shape=shape_3d_default)
 
     data = get_data(img)
@@ -285,6 +287,7 @@ def test_high_variance_confounds_surface(surf_mask_1d, surface_glm_data):
 
 
 def test_fast_smooth_array():
+    """Test _fast_smooth_array."""
     N = 4
     shape = (N, N, N)
     # hardcoded in _fast_smooth_array
@@ -371,6 +374,7 @@ def test_smooth_array_same_result_with_fwhm_none_or_zero(
 def test_fast_smooth_array_give_same_result_as_smooth_array(
     smooth_array_data, affine
 ):
+    """Ensure smooth_array and _fast_smooth_array give same results."""
     assert_equal(
         smooth_array(smooth_array_data, affine, fwhm="fast"),
         _fast_smooth_array(smooth_array_data),
@@ -414,7 +418,7 @@ def test_smooth_img(tmp_path, create_files):
     img1, _ = generate_fake_fmri(shape=shapes[0], length=lengths[0])
     img2, _ = generate_fake_fmri(shape=shapes[1], length=lengths[1])
 
-    imgs = testing.write_imgs_to_path(
+    imgs = write_imgs_to_path(
         img1, img2, file_path=tmp_path, create_files=create_files
     )
     # List of images as input
@@ -587,6 +591,7 @@ def test_smooth_surface_niter(surf_img_1d):
 
 
 def test_smooth_surface_img_errors(surf_img_1d):
+    """Test _smooth_surface_img errors."""
     with pytest.raises(TypeError, match="'vertex_weights'"):
         _smooth_surface_img(
             surf_img_1d,
@@ -602,6 +607,7 @@ def test_smooth_img_surface_errors_fwhm(surf_img_1d, fwhm):
 
 
 def test_crop_img_to():
+    """Test _crop_img_to."""
     data = np.zeros((5, 6, 7))
     data[2:4, 1:5, 3:6] = 1
     affine = np.diag((4, 3, 2, 1))
@@ -768,6 +774,7 @@ def test_crop_image_empty_image(affine_eye, pad):
 
 @pytest.mark.parametrize("images_to_mean", _images_to_mean())
 def test_mean_img(images_to_mean, tmp_path):
+    """Test mean_img."""
     affine = np.diag((4, 3, 2, 1))
 
     truth = _mean_ground_truth(images_to_mean)
@@ -778,7 +785,7 @@ def test_mean_img(images_to_mean, tmp_path):
     assert_array_equal(get_data(img), truth)
 
     # Test with files
-    imgs = testing.write_imgs_to_path(*images_to_mean, file_path=tmp_path)
+    imgs = write_imgs_to_path(*images_to_mean, file_path=tmp_path)
     img = mean_img(imgs)
 
     assert_array_equal(img.affine, affine)
@@ -798,7 +805,7 @@ def test_mean_img(images_to_mean, tmp_path):
 
 
 def test_mean_img_resample(rng):
-    # Test resampling in mean_img with a permutation of the axes
+    """Test resampling in mean_img with a permutation of the axes."""
     data = rng.uniform(size=(5, 6, 7, 40))
     affine = np.diag((4, 3, 2, 1))
     img = Nifti1Image(data, affine=affine)
@@ -822,7 +829,7 @@ def test_mean_img_resample(rng):
 
 
 def test_mean_img_copied_header(img_4d_mni_tr2):
-    # Test equality of header fields between input and output
+    """Test equality of header fields between input and output."""
     result = mean_img(img_4d_mni_tr2)
     match_headers_keys(
         result,
@@ -867,7 +874,7 @@ def test_mean_img_surface_list(surf_img_2d):
 
 
 def test_swap_img_hemispheres(affine_eye, shape_3d_default, rng):
-    # make sure input image data is not overwritten inside function
+    """Make sure input image data is not overwritten inside function."""
     data = rng.standard_normal(size=shape_3d_default)
     data_img = Nifti1Image(data, affine_eye)
 
@@ -1071,6 +1078,7 @@ def test_index_img_dataframe_several_columns_error(
 
 
 def test_iter_img_3d_imag_error(affine_eye):
+    """Test iter_img error."""
     img_3d = Nifti1Image(np.ones((3, 4, 5)), affine_eye)
     expected_error_msg = (
         "Input data has incompatible dimensionality: "
@@ -1082,6 +1090,7 @@ def test_iter_img_3d_imag_error(affine_eye):
 
 
 def test_iter_img(tmp_path):
+    """Test iter_img."""
     img_4d, _ = generate_fake_fmri(affine=NON_EYE_AFFINE)
 
     for i, img in enumerate(iter_img(img_4d)):
@@ -1090,7 +1099,7 @@ def test_iter_img(tmp_path):
         assert_array_equal(get_data(img), expected_data_3d)
         assert_array_equal(img.affine, img_4d.affine)
 
-    img_4d_filename = testing.write_imgs_to_path(img_4d, file_path=tmp_path)
+    img_4d_filename = write_imgs_to_path(img_4d, file_path=tmp_path)
     for i, img in enumerate(iter_img(img_4d_filename)):
         expected_data_3d = get_data(img_4d)[..., i]
 
@@ -1107,9 +1116,7 @@ def test_iter_img(tmp_path):
         assert_array_equal(get_data(img), expected_data_3d)
         assert_array_equal(img.affine, img_4d.affine)
 
-    img_3d_filenames = testing.write_imgs_to_path(
-        *img_3d_list, file_path=tmp_path
-    )
+    img_3d_filenames = write_imgs_to_path(*img_3d_list, file_path=tmp_path)
     for i, img in enumerate(iter_img(img_3d_filenames)):
         expected_data_3d = get_data(img_4d)[..., i]
 
@@ -1168,6 +1175,7 @@ def test_new_img_like_mgz():
 
 
 def test_new_img_like():
+    """Test new_img_like."""
     # Give a list to new_img_like
     data = np.zeros((5, 6, 7))
     data[2:4, 1:5, 3:6] = 1
@@ -1236,6 +1244,7 @@ def test_new_img_like_non_iterable_header_copy(rng, shape_4d_default):
 
 
 def test_new_img_like_int64(shape_3d_default):
+    """Test new_img_like with int64."""
     img = generate_labeled_regions(shape=shape_3d_default, n_regions=2)
 
     data = get_data(img).astype("int32")
@@ -1704,7 +1713,7 @@ def test_isnan_threshold_img_data(affine_eye, shape_3d_default):
 
 
 def test_threshold_img_copied_header(img_4d_mni_tr2):
-    # Test equality of header fields between input and output
+    """Test equality of header fields between input and output."""
     thr_img = threshold_img(img_4d_mni_tr2, threshold=0.5)
     # only the min value should be different
     match_headers_keys(
@@ -1717,6 +1726,7 @@ def test_threshold_img_copied_header(img_4d_mni_tr2):
 
 
 def test_math_img_exceptions(affine_eye, img_4d_ones_eye, surf_img_2d):
+    """Test error math_img errors."""
     img1 = img_4d_ones_eye
     img2 = Nifti1Image(np.zeros((10, 20, 10, 10)), affine_eye)
     img3 = img_4d_ones_eye
@@ -1777,13 +1787,14 @@ def test_math_img_warnings(img_4d_ones_eye):
 def test_math_img(
     affine_eye, img_4d_ones_eye, img_4d_zeros_eye, shape_3d_default, tmp_path
 ):
+    """Test math_img."""
     img1 = img_4d_ones_eye
     img2 = img_4d_zeros_eye
     expected_result = Nifti1Image(np.ones(shape_3d_default), affine_eye)
 
     formula = "np.mean(img1, axis=-1) - np.mean(img2, axis=-1)"
     for create_files in (True, False):
-        imgs = testing.write_imgs_to_path(
+        imgs = write_imgs_to_path(
             img1, img2, file_path=tmp_path, create_files=create_files
         )
         result = math_img(formula, img1=imgs[0], img2=imgs[1])
@@ -1840,8 +1851,9 @@ def test_math_img_copy_default_header(
 
 
 def test_math_img_copied_header_from_img(img_4d_mni_tr2):
-    # case where data values are not changed but header values are copied
-    # the result should have the same header values as the given image
+    """Test case where data values are not changed but header values are copied
+    the result should have the same header values as the given image.
+    """
     formula_no_change = "img * 1"
     result = math_img(
         formula_no_change, img=img_4d_mni_tr2, copy_header_from="img"
@@ -1853,10 +1865,11 @@ def test_math_img_copied_header_from_img(img_4d_mni_tr2):
 def test_math_img_copied_header_data_values_changed(
     img_4d_ones_eye_default_header, img_4d_ones_eye_tr2
 ):
-    # case where data values are changed and header values are copied from one
-    # of the input images
-    # the result should have the same header values as img_4d_ones_eye_tr2,
-    # except for cal_max and cal_min that should be different
+    """Test case where data values are changed
+    and header values are copied from one of the input images
+    the result should have the same header values as img_4d_ones_eye_tr2,
+    except for cal_max and cal_min that should be different.
+    """
     formula_change_min_max = "img1 - img2"
     result = math_img(
         formula_change_min_max,
@@ -1878,6 +1891,7 @@ def test_math_img_copied_header_data_values_changed(
 
 
 def test_binarize_img(img_4d_rand_eye):
+    """Test binarize_img."""
     # Test that all output values are 1.
     img1 = binarize_img(img_4d_rand_eye)
 
@@ -1933,7 +1947,7 @@ def test_binarize_negative_img(rng, affine_eye):
 
 
 def test_binarize_img_copied_header(img_4d_mni_tr2):
-    # Test equality of header fields between input and output
+    """Test equality of header fields between input and output."""
     result = binarize_img(img_4d_mni_tr2, threshold=0.5)
     # only the min value should be different
     match_headers_keys(
@@ -1948,7 +1962,7 @@ def test_binarize_img_copied_header(img_4d_mni_tr2):
 
 
 def test_binarize_img_no_userwarning(img_4d_rand_eye):
-    # Test that a UserWarning is not thrown for a float64 img
+    """Test that a UserWarning is not thrown for a float64 img."""
     with warnings.catch_warnings():
         warnings.simplefilter("error", category=UserWarning)
         binarize_img(img_4d_rand_eye)
@@ -2132,7 +2146,7 @@ def test_largest_cc_img(create_files, tmp_path):
     # Test whether dimension of 3Dimg and list of 3Dimgs are kept.
     img1, img2, shapes = _make_largest_cc_img_test_data()
 
-    imgs = testing.write_imgs_to_path(
+    imgs = write_imgs_to_path(
         img1, img2, file_path=tmp_path, create_files=create_files
     )
     # List of images as input
@@ -2152,6 +2166,7 @@ def test_largest_cc_img(create_files, tmp_path):
 
 @pytest.mark.parametrize("create_files", [True, False])
 def test_largest_cc_img_non_native_endian_type(create_files, tmp_path):
+    """Test largest_connected_component_img with non native endian.pra."""
     # Test whether dimension of 3Dimg and list of 3Dimgs are kept.
     img1, img2, shapes = _make_largest_cc_img_test_data()
 
@@ -2163,7 +2178,7 @@ def test_largest_cc_img_non_native_endian_type(create_files, tmp_path):
         get_data(img2).astype(">f8"), affine=img2.affine
     )
 
-    imgs = testing.write_imgs_to_path(
+    imgs = write_imgs_to_path(
         img1_change_dtype,
         img2_change_dtype,
         file_path=tmp_path,
@@ -2191,7 +2206,7 @@ def test_largest_cc_img_non_native_endian_type(create_files, tmp_path):
 
 
 def test_largest_cc_img_error(shape_3d_default):
-    # Test whether 4D Nifti throws the right error.
+    """Test whether 4D Nifti throws the right error."""
     img_4D = generate_fake_fmri(shape_3d_default)
 
     with pytest.raises(DimensionError, match="dimension"):
@@ -2199,6 +2214,7 @@ def test_largest_cc_img_error(shape_3d_default):
 
 
 def test_new_img_like_mgh_image(affine_eye, shape_3d_default):
+    """Generate new image from mgh image."""
     data = np.zeros(shape_3d_default, dtype=np.uint8)
     niimg = MGHImage(dataobj=data, affine=affine_eye)
 
@@ -2266,6 +2282,7 @@ def test_clean_img_sample_mask(
 
 
 def test_concat_niimgs_errors(affine_eye, shape_3d_default):
+    """Check errors concat_niimgs."""
     img1 = Nifti1Image(np.ones(shape_3d_default), affine_eye)
     img2 = Nifti1Image(np.ones(shape_3d_default), 2 * affine_eye)
     img4d = Nifti1Image(np.ones((*shape_3d_default, 2)), affine_eye)
@@ -2334,6 +2351,7 @@ def test_concat_niimgs(affine_eye, tmp_path):
 
 
 def test_concat_niimg_dtype(affine_eye):
+    """Ensure concat_imgs returns the correct dtype."""
     shape = [2, 3, 4]
     vols = [
         Nifti1Image(np.zeros([*shape, n_scans]).astype(np.int16), affine_eye)
@@ -2341,6 +2359,7 @@ def test_concat_niimg_dtype(affine_eye):
     ]
     nimg = concat_imgs(vols)
     assert get_data(nimg).dtype == np.float32
+
     nimg = concat_imgs(vols, dtype=None)
     assert get_data(nimg).dtype == np.int16
 
@@ -2384,12 +2403,14 @@ def test_concat_imgs_surface_1d_input_unchanged(surf_img_1d):
 
 
 def nifti_generator(buffer):
+    """Return a generate of nifti image."""
     for _ in range(10):
         buffer.append(_img_3d_rand())
         yield buffer[-1]
 
 
-def test_iterator_generator(img_3d_rand_eye):
+def test_concat_imgs_list_iterator_generator(img_3d_rand_eye):
+    """Test concat_imgs with input as list, iterator, generator."""
     # Create a list of random images
     list_images = [img_3d_rand_eye for _ in range(10)]
     cc = concat_imgs(list_images)
@@ -2410,14 +2431,16 @@ def test_iterator_generator(img_3d_rand_eye):
     assert len(b) == 10
 
 
-def test_copy_img():
+def test_copy_img_error():
+    """Check error of copy_img."""
     with pytest.raises(TypeError, match="must be of type"):
         copy_img(3)
 
 
 def test_copy_img_side_effect(img_4d_ones_eye):
-    # load data from proxy array to ndarray to make sure that
-    # data is not changed
+    """Load data from proxy array to ndarray to make sure that
+    data is not changed.
+    """
     _get_data(img_4d_ones_eye)
     hash1 = joblib.hash(img_4d_ones_eye)
     copy_img(img_4d_ones_eye)

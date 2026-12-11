@@ -500,7 +500,6 @@ max-complexity = 23
 "nilearn/glm/tests/test_contrasts.py" = ["D103"]  # 17 errors to fix
 "nilearn/glm/tests/test_design_matrix.py" = ["D103"]  # 22 errors to fix
 "nilearn/glm/tests/test_second_level.py" = ["D103"]  # 17 errors to fix
-"nilearn/image/tests/test_image.py" = ["D103"]  # 37 errors to fix
 "nilearn/image/tests/test_resampling.py" = ["D103"]  # 29 errors to fix
 "nilearn/surface/tests/test_surface.py" = ["D103"]  # 44 errors to fix
 

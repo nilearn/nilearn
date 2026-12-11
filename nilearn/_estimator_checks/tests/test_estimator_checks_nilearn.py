@@ -190,7 +190,6 @@ def test_check_estimator_count():
     )
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize(
     "estimator, name, check",
     nilearn_check_estimator(estimators=_estimators_to_test()),

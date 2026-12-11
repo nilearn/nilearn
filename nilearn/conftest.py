@@ -123,6 +123,14 @@ def pytest_collection_modifyitems(items):
         "check_verbosity_embedded_masker",
     }
 
+    single_process = {"check_verbosity_embedded_masker"}
+
+    slow = {
+        "_check_img_estimator_dtypes",
+        "check_img_estimator_cache_warning",
+        "check_img_estimator_standardization",
+    }
+
     for item in items:
         if not isinstance(item, pytest.Function):
             continue
@@ -141,6 +149,13 @@ def pytest_collection_modifyitems(items):
                 item.add_marker(
                     pytest.mark.thread_unsafe(reason="captures stdout")
                 )
+            if getattr(check, "func", check).__name__ in single_process:
+                item.add_marker(pytest.mark.single_process)
+            if (
+                item.callspec.params.get("name") == "CanICA"
+                and getattr(check, "func", check).__name__ in slow
+            ):
+                item.add_marker(pytest.mark.slow)
 
 
 @pytest.fixture(autouse=True, scope="session")
