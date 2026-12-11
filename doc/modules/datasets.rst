@@ -164,7 +164,7 @@ Datasets descriptions
     description/miyawaki2008.rst
     description/spm_auditory.rst
     description/spm_multimodal.rst
-    description/nki_enhanced_surface.rst
+    description/nki.rst
     description/brainomics_localizer.rst
 
 Statistical maps/derivatives
@@ -225,3 +225,5 @@ General functions descriptions
     :titlesonly:
 
     description/neurovault.rst
+    description/neurovault_ids.rst
+    description/sample_motor_activation_image.rst
