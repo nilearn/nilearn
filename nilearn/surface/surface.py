@@ -28,6 +28,10 @@ from nilearn._utils.param_validation import (
     check_parameter_in_allowed,
 )
 from nilearn._utils.path_finding import resolve_globbing
+from nilearn.surface._cifti import (
+    _cifti_img_to_polydata,
+    _load_cifti_img,
+)
 
 
 class SurfaceMesh(abc.ABC):
@@ -658,6 +662,103 @@ class SurfaceImage:
         data = PolyData(left=texture_left, right=texture_right)
 
         return cls(mesh=mesh, data=data)
+
+    @classmethod
+    def from_cifti(
+        cls, mesh, cifti_img, dtype=None, fill_value=0
+    ) -> "SurfaceImage":
+        """Create surface image from a CIFTI-2 file.
+
+        .. nilearn_versionadded:: 0.15.0
+
+        Parameters
+        ----------
+        mesh : :obj:`~nilearn.surface.PolyMesh` \
+             or :obj:`dict` of  \
+             :obj:`~nilearn.surface.SurfaceMesh`, \
+             :obj:`str`, \
+             :obj:`pathlib.Path`
+             Surface mesh.
+             Its number of vertices per hemisphere
+             must match the CIFTI file
+             (for example 32492 vertices per hemisphere
+             for fsLR 32k CIFTI files).
+
+        cifti_img : :obj:`str`, :obj:`pathlib.Path`, or \
+            ``Cifti2Image``
+            CIFTI-2 file to load the data from.
+            Both dense time series (``.dtseries.nii``)
+            and dense scalars (``.dscalar.nii``) are supported.
+            Only the cortical data
+            (``CIFTI_STRUCTURE_CORTEX_LEFT`` and
+            ``CIFTI_STRUCTURE_CORTEX_RIGHT``)
+            is kept: data sampled on subcortical voxels
+            cannot be represented in a
+            :class:`~nilearn.surface.SurfaceImage`
+            and is dropped, with a warning saying
+            how many grayordinates were dropped.
+            Vertices that are not sampled in the CIFTI file
+            (for example the medial wall)
+            are filled with ``fill_value``.
+
+        dtype : DTypeLike object, default=None
+            dtype to enforce on the data.
+            If ``None`` the original dtype is used.
+
+        fill_value : :obj:`float`, default=0
+            Value used for vertices that are not sampled
+            in the CIFTI file (for example the medial wall).
+            The default of 0 keeps the result usable
+            with the GLM and plotting, but a zero is treated
+            as measured data by downstream analysis:
+            it pulls means toward zero and is fitted
+            as if it were observed.
+            Pass ``numpy.nan`` to mark unsampled vertices
+            as missing instead.
+
+        Returns
+        -------
+        :obj:`~nilearn.surface.SurfaceImage`
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from nibabel.cifti2 import (
+        ...     BrainModelAxis,
+        ...     Cifti2Image,
+        ...     SeriesAxis,
+        ... )
+        >>> from nilearn.surface import InMemoryMesh, SurfaceImage
+        >>> coords = np.asarray(
+        ...     [[0.0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]]
+        ... )
+        >>> faces = np.asarray(
+        ...     [[1, 0, 2], [0, 1, 3], [0, 3, 2], [1, 2, 3]]
+        ... )
+        >>> mesh = {
+        ...     "left": InMemoryMesh(coords, faces),
+        ...     "right": InMemoryMesh(coords, faces),
+        ... }
+        >>> axis = BrainModelAxis(
+        ...     ["CIFTI_STRUCTURE_CORTEX_LEFT"] * 3
+        ...     + ["CIFTI_STRUCTURE_CORTEX_RIGHT"] * 3,
+        ...     vertex=[0, 1, 2, 0, 1, 2],
+        ...     nvertices={
+        ...         "CIFTI_STRUCTURE_CORTEX_LEFT": 4,
+        ...         "CIFTI_STRUCTURE_CORTEX_RIGHT": 4,
+        ...     },
+        ... )
+        >>> cifti_img = Cifti2Image(
+        ...     np.arange(12, dtype=np.float32).reshape(2, 6),
+        ...     header=(SeriesAxis(0, 2.0, 2), axis),
+        ... )
+        >>> img = SurfaceImage.from_cifti(mesh, cifti_img)
+        >>> img
+        <SurfaceImage (8, 2)>
+        """
+        cifti_img = _load_cifti_img(cifti_img)
+        data = _cifti_img_to_polydata(cifti_img, fill_value=fill_value)
+        return cls(mesh=mesh, data=data, dtype=dtype)
 
 
 def _uniform_ball_cloud(n_points=20, dim=3, n_monte_carlo=50000):

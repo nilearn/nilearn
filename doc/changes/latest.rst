@@ -121,6 +121,8 @@ Enhancements
 
 - :bdg-info:`Plotting` Allow passing ``cmap`` and ``gridsize`` to :func:`~nilearn.plotting.plot_img_comparison`; both were hardcoded to ``inferno`` and ``100`` (:gh:`6752` by `Plato Ism`_).
 
+- :bdg-success:`API` Add :meth:`~nilearn.surface.SurfaceImage.from_cifti` to create a surface image from a CIFTI-2 file (``.dtseries.nii`` or ``.dscalar.nii``), with an example of a first-level analysis of CIFTI data (:gh:`2388` by `Ilyass Emssaad <https://github.com/eliem08>`_).
+
 Changes
 -------
 
