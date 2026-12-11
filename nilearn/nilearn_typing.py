@@ -87,6 +87,7 @@ else:
     SeriesLike: TypeAlias = pd.Series
 DataDir: TypeAlias = str | pathlib.Path | None
 Detrend: TypeAlias = bool
+DesignOnly: TypeAlias = bool
 DisplayMode: TypeAlias = Literal[
     "ortho", "tiled", "mosaic", "x", "y", "z", "yx", "xz", "yz"
 ]

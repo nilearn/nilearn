@@ -50,6 +50,7 @@ class BaseGLM(GLMReportMixin, CacheMixin, NilearnBaseEstimator):
     """
 
     _estimator_type = "glm"  # TODO (sklearn >= 1.8) remove
+    design_only: bool
 
     def _doc_link_url_param_generator(self, *args):  # noqa : ARG002
         """Return doc URL components for GLM estimators.
@@ -105,10 +106,15 @@ class BaseGLM(GLMReportMixin, CacheMixin, NilearnBaseEstimator):
             return self.mask_img
 
     @property
-    def mask_img_(self) -> Nifti1Image | SurfaceImage:
-        """Return mask image using during fit."""
+    def mask_img_(self) -> Nifti1Image | SurfaceImage | None:
+        """Return mask image using during fit.
+
+        When fit happened with ``design_only = True``,
+        it is possible that implicit mask was computed,
+        in this case ``None`` will be returned.
+        """
         check_is_fitted(self)
-        return self.masker_.mask_img_
+        return getattr(self.masker_, "mask_img_", None)
 
     def _attributes_to_dict(self) -> dict[str, Any]:
         """Return dict with pertinent model attributes & information.
@@ -440,7 +446,7 @@ class BaseGLM(GLMReportMixin, CacheMixin, NilearnBaseEstimator):
     def _get_masker_info(self):
         masker_info = {}
 
-        if self.__sklearn_is_fitted__():
+        if self.__sklearn_is_fitted__() and not self.design_only:
             masker_info["n_elements"] = self.masker_._report_content[
                 "n_elements"
             ]
@@ -494,28 +500,30 @@ class BaseGLM(GLMReportMixin, CacheMixin, NilearnBaseEstimator):
         bg_img = self._load_bg_img(bg_img, self._is_volume_glm())
         self._report_content["mask_plot"] = mask_to_plot(self, bg_img)
         self._report_content.update(self._get_masker_info())
-        self._report_content["results"] = make_stat_maps_contrast_clusters(
-            model=self,
-            contrasts=contrasts,
-            output=output,
-            first_level_contrast=first_level_contrast,
-            threshold_orig=threshold,
-            alpha=alpha,
-            cluster_threshold=cluster_threshold,
-            height_control=height_control,
-            two_sided=two_sided,
-            min_distance=min_distance,
-            bg_img=bg_img,
-            cut_coords=cut_coords,
-            display_mode=display_mode,
-            plot_type=plot_type,
-        )
+        self._report_content["design_only"] = self.design_only
+        if not self.design_only:
+            self._report_content["results"] = make_stat_maps_contrast_clusters(
+                model=self,
+                contrasts=contrasts,
+                output=output,
+                first_level_contrast=first_level_contrast,
+                threshold_orig=threshold,
+                alpha=alpha,
+                cluster_threshold=cluster_threshold,
+                height_control=height_control,
+                two_sided=two_sided,
+                min_distance=min_distance,
+                bg_img=bg_img,
+                cut_coords=cut_coords,
+                display_mode=display_mode,
+                plot_type=plot_type,
+            )
         self._report_content["run_wise_dict"] = self._get_runwise_dict(
             contrasts, output
         )
         # for methods writing, only keep the contrast expressed as strings
         if contrasts is not None:
-            contrasts = [x for x in contrasts.values() if isinstance(x, str)]
+            contrasts = [str(x) for x in contrasts if isinstance(x, str)]
 
         self._report_content["contrasts"] = contrasts
         self._report_content["reporting_data"] = Bunch(**self._reporting_data)
