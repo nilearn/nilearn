@@ -49,7 +49,6 @@ def image_2() -> Nifti1Image:
     return Nifti1Image(data, affine=_affine_eye())
 
 
-@pytest.mark.slow
 def test_error_parcellation_method_none(image_1):
     """Check error when method is None."""
     with pytest.raises(
@@ -58,7 +57,6 @@ def test_error_parcellation_method_none(image_1):
         Parcellations(method=None).fit(image_1)
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("method", ["kmens", "avg", "completed"])
 def test_errors_raised_in_check_parameters_fit(method, image_1):
     """Test whether an error is raised or not given a false method type."""
@@ -69,7 +67,6 @@ def test_errors_raised_in_check_parameters_fit(method, image_1):
         Parcellations(method=method).fit(image_1)
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("n_parcel", [5, 10, 15])
 def test_fit_on_single_nifti_image(method, n_parcel, image_1):
@@ -109,7 +106,6 @@ def test_fit_on_single_nifti_image(method, n_parcel, image_1):
         assert parcellator.connectivity_ is not None
 
 
-@pytest.mark.slow
 def test_warnings(img_4d_zeros_eye):
     """Check warning when n_parcels cannot be reached."""
     parcellator = Parcellations(method="kmeans", n_parcels=7)
@@ -142,7 +138,6 @@ def test_no_int64_warnings(img_4d_zeros_eye):
             assert "image contains 64-bit ints" not in str(r.message)
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("method", METHODS)
 def test_fit_on_multi_nifti_images(method, image_1, affine_eye):
     """Check fit on a list of images, with and without mask."""
@@ -160,7 +155,6 @@ def test_fit_on_multi_nifti_images(method, image_1, affine_eye):
     parcellator.fit(fmri_imgs)
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("n_parcel", [5])
 def test_transform_single_nifti_image(method, n_parcel, image_2):
@@ -180,7 +174,6 @@ def test_transform_single_nifti_image(method, n_parcel, image_2):
     assert signals.shape == (image_2.shape[3], n_parcel)
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("verbose", [True, False, -1, 0, 1, 2])
 def test_transform_verbose(image_2, verbose):
     """Test verbose mostly for coverage purpose."""
@@ -189,7 +182,6 @@ def test_transform_verbose(image_2, verbose):
     parcellator.transform(image_2)
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("n_parcel", [5])
 def test_transform_multi_nifti_images(method, n_parcel, image_2):
@@ -209,7 +201,6 @@ def test_transform_multi_nifti_images(method, n_parcel, image_2):
     assert len(signals) == len(fmri_imgs)
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("masker", [NiftiMasker, MultiNiftiMasker])
 def test_transform_nifti_masker(masker, image_2, affine_eye):
     """Smoke test that 'mask' can be (multi)NiftiMasker.
@@ -268,7 +259,6 @@ def test_check_parameters_transform(image_2, rng):
         _check_parameters_transform(fmri_imgs, not_match_confounds_list)
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("n_parcel", [5])
 def test_transform_with_multi_confounds_multi_images(
@@ -289,7 +279,6 @@ def test_transform_with_multi_confounds_multi_images(
     assert signals[0].shape == (10, n_parcel)
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("n_parcel", [5])
 def test_fit_transform(method, n_parcel, image_2):
@@ -305,7 +294,6 @@ def test_fit_transform(method, n_parcel, image_2):
     assert parcellator.masker_ is not None
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("n_parcel", [5])
 def test_fit_transform_with_confounds(method, n_parcel, image_2, rng):
@@ -321,7 +309,24 @@ def test_fit_transform_with_confounds(method, n_parcel, image_2, rng):
     assert signals[0].shape == (10, n_parcel)
 
 
-@pytest.mark.slow
+@pytest.mark.parametrize("n_parcel", [5])
+@pytest.mark.parametrize("method", METHODS)
+def test_fit_transform_with_confounds_dataframe(
+    method,
+    n_parcel,
+    image_2,
+    rng,
+    to_dataframe_backend,
+):
+    """Smoke test of transform with confounds as dataframe."""
+    fmri_imgs = [image_2] * 3
+    confounds = to_dataframe_backend(rng.standard_normal(size=(10, 3)))
+    confounds_list = [confounds] * 3
+
+    parcellator = Parcellations(method=method, n_parcels=n_parcel)
+    parcellator.fit_transform(fmri_imgs, confounds=confounds_list)
+
+
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("n_parcel", [5])
 def test_inverse_transform_single_nifti_image(method, n_parcel, image_2):
@@ -353,7 +358,6 @@ def test_inverse_transform_single_nifti_image(method, n_parcel, image_2):
     assert fmri_compressed.shape == image_2.shape
 
 
-@pytest.mark.slow
 def test_transform_single_3d_input_images(affine_eye):
     """Test fit_transform single 3D image."""
     data = np.ones((10, 11, 12))
@@ -369,7 +373,6 @@ def test_transform_single_3d_input_images(affine_eye):
     assert X.shape == (1, 20)
 
 
-@pytest.mark.slow
 def test_transform_list_3d_input_images(affine_eye):
     """Test fit_transform list 3D image."""
     data = np.ones((10, 11, 12))
@@ -507,7 +510,6 @@ def test_with_surface_mask(method, surface_img_for_parcellation, n_samples):
     assert X_transformed.shape == (n_samples, 5)
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("masker", [SurfaceMasker, MultiSurfaceMasker])
 def test_transform_surface_masker(masker, surface_img_for_parcellation):
     """Smoke test that 'mask' can be (multi)SurfaceMasker.
