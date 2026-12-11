@@ -1,6 +1,7 @@
 """Parcellation tools such as KMeans or Ward for fMRI images."""
 
 import warnings
+from collections.abc import Sequence
 from typing import ClassVar
 
 import numpy as np
@@ -27,7 +28,7 @@ from nilearn.decomposition._multi_pca import _MultiPCA
 from nilearn.image.image import iter_check_niimg, new_img_like
 from nilearn.maskers import NiftiLabelsMasker, SurfaceLabelsMasker
 from nilearn.maskers.surface_labels_masker import signals_to_surf_img_labels
-from nilearn.nilearn_typing import SingleConfound
+from nilearn.nilearn_typing import SingleConfound, TableLike
 from nilearn.regions.hierarchical_kmeans_clustering import HierarchicalKMeans
 from nilearn.regions.rena_clustering import ReNA, make_edges_surface
 from nilearn.surface import SurfaceImage
@@ -583,7 +584,10 @@ class Parcellations(_MultiPCA):
     def transform(
         self,
         imgs,
-        confounds: SingleConfound | list[SingleConfound | None] | None = None,
+        confounds: SingleConfound
+        | TableLike
+        | Sequence[SingleConfound | TableLike | None]
+        | None = None,
     ):
         """Extract signals from :term:`parcellations<parcellation>` learned \
         on :term:`fMRI` images.
@@ -657,7 +661,10 @@ class Parcellations(_MultiPCA):
         self,
         imgs,
         y: None = None,
-        confounds: SingleConfound | list[SingleConfound | None] | None = None,
+        confounds: SingleConfound
+        | TableLike
+        | Sequence[SingleConfound | TableLike | None]
+        | None = None,
     ):
         """Fit the images to :term:`parcellations<parcellation>` and \
         then transform them.

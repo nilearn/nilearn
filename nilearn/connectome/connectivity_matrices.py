@@ -18,6 +18,7 @@ from nilearn._utils.docs import fill_doc
 from nilearn._utils.extmath import is_spd
 from nilearn._utils.logger import find_stack_level, log
 from nilearn._utils.param_validation import check_parameter_in_allowed
+from nilearn.nilearn_typing import DataFrameLike, SingleConfound
 
 
 def _check_square(matrix: np.ndarray) -> None:
@@ -700,7 +701,7 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
         self,
         X,
         y: None = None,
-        confounds: pd.DataFrame | np.ndarray | None = None,
+        confounds: SingleConfound | DataFrameLike = None,
     ):
         """Fit the covariance estimator to the given time series \
         for each subject. \
@@ -715,12 +716,13 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
 
         %(y_dummy)s
 
-        confounds : np.ndarray with shape (n_samples) or \
-                    (n_samples, n_confounds), or pandas DataFrame, default=None
-            Confounds to be cleaned on the vectorized matrices. Only takes
-            into effect when vetorize=True.
-            This parameter is passed to signal.clean. Please see the related
-            documentation for details.
+        confounds :  np.ndarray with shape (n_samples) or \
+                    (n_samples, n_confounds), \
+                    pandas or polars DataFrame, or None, default=None
+            Confounds to be cleaned on the vectorized matrices.
+            Only takes into effect when vetorize=True.
+            This parameter is passed to signal.clean.
+            Please see the related documentation for details.
 
         Returns
         -------
@@ -737,7 +739,9 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
         connectivities = self._fit(X)
         return self._transform_connectivities(connectivities, confounds)
 
-    def transform(self, X, confounds: pd.DataFrame | np.ndarray | None = None):
+    def transform(
+        self, X, confounds: DataFrameLike | np.ndarray | None = None
+    ):
         """Apply transform to covariances matrices to get the connectivity \
         matrices for the chosen kind.
 
@@ -748,12 +752,13 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
             Each :class:`numpy.ndarray` represents a subject's time series.
             The number of samples may differ from one subject to another.
 
-        confounds : numpy.ndarray with shape (n_samples) or \
-                    (n_samples, n_confounds), default=None
-            Confounds to be cleaned on the vectorized matrices. Only takes
-            into effect when vetorize=True.
-            This parameter is passed to signal.clean. Please see the related
-            documentation for details.
+        confounds :  np.ndarray with shape (n_samples) or \
+                    (n_samples, n_confounds), \
+                    pandas or polars DataFrame, or None, default=None
+            Confounds to be cleaned on the vectorized matrices.
+            Only takes into effect when vetorize=True.
+            This parameter is passed to signal.clean.
+            Please see the related documentation for details.
 
         Returns
         -------
