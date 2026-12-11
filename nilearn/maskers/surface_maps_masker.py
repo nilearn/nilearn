@@ -22,7 +22,7 @@ from nilearn._utils.masker_validation import (
 )
 from nilearn._utils.param_validation import check_params
 from nilearn.image import index_img, mean_img
-from nilearn.maskers._mixin import _MaskerReportDefaults
+from nilearn.maskers._mixin import _MapMaskerMixin, _MaskerReportDefaults
 from nilearn.maskers.base_masker import (
     _BaseSurfaceMasker,
     check_displayed_maps,
@@ -57,7 +57,9 @@ from nilearn.surface.utils import check_polymesh_equal
 
 
 @fill_doc
-class SurfaceMapsMasker(ClassNamePrefixFeaturesOutMixin, _BaseSurfaceMasker):
+class SurfaceMapsMasker(
+    ClassNamePrefixFeaturesOutMixin, _MapMaskerMixin, _BaseSurfaceMasker
+):
     """Extract data from a SurfaceImage, using maps of potentially overlapping
     brain regions.
 
@@ -123,8 +125,7 @@ class SurfaceMapsMasker(ClassNamePrefixFeaturesOutMixin, _BaseSurfaceMasker):
     %(clean_args_)s
 
     maps_img_ : :obj:`~nilearn.surface.SurfaceImage`
-        The same as the input `maps_img`, kept solely for consistency
-        across maskers.
+        ``maps_img`` after fit (potentially masked).
 
     mask_img_ : A 1D binary :obj:`~nilearn.surface.SurfaceImage` or None.
         The mask of the data.
@@ -257,24 +258,21 @@ class SurfaceMapsMasker(ClassNamePrefixFeaturesOutMixin, _BaseSurfaceMasker):
         # check maps_img data is 2D
         self.maps_img.data._check_ndims(2, "maps_img")
 
-        maps_data = get_data(self.maps_img)
-        if np.all(maps_data == 0):
-            raise ValueError("maps_img contains no map.")
-
         self.maps_img_ = self.maps_img
 
-        self.n_elements_ = self.maps_img.shape[1]
+        self._check_empty_maps()
 
         self.mask_img_ = self._load_mask(imgs)
         if self.mask_img_ is not None:
             check_polymesh_equal(self.maps_img.mesh, self.mask_img_.mesh)
 
-            mask_data = get_data(self.mask_img_).astype(bool)
-            masked_map_data = maps_data[mask_data, ...]
-            if np.all(masked_map_data == 0):
-                raise ValueError(
-                    "No map left after applying mask to the maps image."
-                )
+            maps_kept = self._check_maps_removed_by_mask(
+                get_data(self.maps_img_), get_data(self.mask_img_)
+            )
+            if len(maps_kept) < self.maps_img_.shape[1]:
+                self.maps_img_ = index_img(self.maps_img_, maps_kept)
+
+        self.n_elements_ = self.maps_img_.shape[1]
 
         self._report_content["reports_at_fit_time"] = self.reports
         # initialize reporting content and data

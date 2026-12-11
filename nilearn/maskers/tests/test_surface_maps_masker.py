@@ -127,6 +127,63 @@ def test_mask_img_masks_all_maps_error(surf_mesh):
         SurfaceMapsMasker(maps_img=maps_img, mask_img=mask_img).fit()
 
 
+def test_empty_maps_dropped_warning(surf_mesh):
+    """Warn and drop empty maps at fit time."""
+    maps_img = SurfaceImage(
+        mesh=surf_mesh,
+        data={
+            "left": np.asarray([[0.5, 0, 0, 0], [0, 0, 0, 0]]).T,
+            "right": np.asarray([[0.6, 0, 0, 0, 0], [0, 0, 0, 0, 0]]).T,
+        },
+    )
+    with pytest.warns(
+        UserWarning, match=r"following maps are empty and were removed: \{1\}"
+    ):
+        masker = SurfaceMapsMasker(maps_img=maps_img).fit()
+
+    assert masker.maps_img_.shape == (9, 1)
+    assert masker.n_elements_ == 1
+
+
+def test_mask_img_masks_some_maps_warning(surf_mesh, surf_img_2d):
+    """Warn about and drop maps that become empty after masking."""
+    maps_img = SurfaceImage(
+        mesh=surf_mesh,
+        data={
+            "left": np.asarray([[0.5, 0, 0, 0], [0, 0, 0.3, 0.2]]).T,
+            "right": np.asarray([[0, 0, 0, 0, 0], [0, 0, 0.7, 0, 0]]).T,
+        },
+    )
+    mask_img = SurfaceImage(
+        mesh=surf_mesh,
+        data={
+            "left": np.asarray([0, 0, 1, 1]),
+            "right": np.asarray([0, 0, 1, 1, 1]),
+        },
+    )
+    with pytest.warns(
+        UserWarning,
+        match=(
+            r"After applying mask to the maps image, "
+            r"maps with the following indices were removed: \{0\}. "
+            r"Out of 2 maps"
+        ),
+    ):
+        masker = SurfaceMapsMasker(maps_img=maps_img, mask_img=mask_img).fit()
+
+    assert masker.maps_img_.shape == (9, 1)
+    assert masker.n_elements_ == 1
+    # the remaining map is the one that was at index 1 in the input
+    np.testing.assert_array_equal(
+        masker.maps_img_.data.parts["left"][:, 0],
+        maps_img.data.parts["left"][:, 1],
+    )
+
+    signals = masker.transform(surf_img_2d(5))
+    assert signals.shape == (5, 1)
+    assert masker.inverse_transform(signals).shape == (9, 5)
+
+
 @pytest.fixture
 def non_overlapping_maps(surf_mesh) -> SurfaceImage:
     """Generate maps with non-overlapping regions.

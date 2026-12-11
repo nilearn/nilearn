@@ -18,11 +18,17 @@ from nilearn._utils.bids import (
     sanitize_look_up_table,
 )
 from nilearn._utils.docs import fill_doc
-from nilearn._utils.niimg import repr_niimgs
+from nilearn._utils.logger import find_stack_level
+from nilearn._utils.niimg import find_non_empty_maps, repr_niimgs
 from nilearn._utils.numpy_conversions import csv_to_array
 from nilearn._utils.param_validation import check_n_confounds_match_n_images
-from nilearn.image import high_variance_confounds
-from nilearn.image.image import get_indices_from_image, iter_check_niimg
+from nilearn.image.image import (
+    get_data,
+    get_indices_from_image,
+    high_variance_confounds,
+    index_img,
+    iter_check_niimg,
+)
 from nilearn.nilearn_typing import (
     DataFrameLike,
     MemoryLevel,
@@ -39,6 +45,7 @@ from nilearn.reporting.mixin import (
     _ReportDefaults,
 )
 from nilearn.surface.surface import SurfaceImage
+from nilearn.surface.surface import get_data as get_surface_data
 
 # The protocols below are only used for static type checking.
 #
@@ -321,9 +328,125 @@ class _MultiMixin:
         return sample_mask
 
 
+class _MapMaskerMixin:
+    def _check_empty_maps(self):
+        """Check maps_img early in the fit.
+
+        Raise an error if the image is empty.
+
+        Drops any empty maps before anything else is done
+        on the image: resampling, masking...
+        """
+        # Drop empty maps so that later steps
+        # only report maps removed by resampling or masking.
+        if isinstance(self.maps_img_, SurfaceImage):
+            maps_data = get_surface_data(self.maps_img_)
+        else:
+            maps_data = get_data(self.maps_img_)
+
+        non_empty_maps = find_non_empty_maps(maps_data)
+        if len(non_empty_maps) == 0:
+            raise ValueError("maps_img contains no map.")
+
+        empty_maps = set(range(maps_data.shape[-1])).difference(non_empty_maps)
+        if empty_maps:
+            warnings.warn(
+                "The following maps are empty and were removed: "
+                f"{empty_maps}. "
+                f"Out of {maps_data.shape[-1]} maps, the "
+                "map image only contains "
+                f"{len(non_empty_maps)} non-empty maps.",
+                stacklevel=find_stack_level(),
+            )
+            self.maps_img_ = index_img(self.maps_img_, sorted(non_empty_maps))
+
+    def _check_maps_removed_by_mask(
+        self, maps_data: np.ndarray, mask_data: np.ndarray
+    ) -> list[int]:
+        """Check which maps are left after applying a mask.
+
+        Raise an error if no map is left after masking.
+        Warn if some maps were removed by masking.
+
+        Parameters
+        ----------
+        maps_data : :class:`numpy.ndarray`
+            Maps data, with maps along the last dimension.
+            Assumed to only contain non-empty maps.
+
+        mask_data : :class:`numpy.ndarray`
+            Mask data, with the same shape as a single map.
+
+        Returns
+        -------
+        :obj:`list` of :obj:`int`
+            Sorted indices of the maps left after masking.
+        """
+        maps_before_mask = set(range(maps_data.shape[-1]))
+        maps_after_mask = find_non_empty_maps(
+            maps_data[mask_data.astype(bool), ...]
+        )
+
+        if len(maps_after_mask) == 0:
+            raise ValueError(
+                "No map left after applying mask to the maps image."
+            )
+
+        maps_diff = maps_before_mask - maps_after_mask
+        if maps_diff:
+            warnings.warn(
+                "After applying mask to the maps image, "
+                "maps with the following indices were "
+                f"removed: {maps_diff}. "
+                f"Out of {len(maps_before_mask)} maps, the "
+                "masked map image only contains "
+                f"{len(maps_after_mask)} maps.",
+                stacklevel=find_stack_level(),
+            )
+
+        return sorted(maps_after_mask)
+
+
 class _LabelMaskerMixin:
     background_label: int | float
     lut_: pd.DataFrame
+
+    def _check_labels_removed_by_mask(
+        self, labels_before_mask: np.ndarray, labels_after_mask: np.ndarray
+    ) -> None:
+        """Check which labels were removed by applying a mask.
+
+        Raise an error if only the background is left after masking.
+        Warn if some labels were removed by masking.
+
+        Parameters
+        ----------
+        labels_before_mask : :class:`numpy.ndarray`
+            Labels data before masking.
+
+        labels_after_mask : :class:`numpy.ndarray`
+            Labels data after masking.
+        """
+        before = {int(x) for x in np.unique(labels_before_mask)}
+        after = {int(x) for x in np.unique(labels_after_mask)}
+
+        if not after - {int(self.background_label)}:
+            raise ValueError(
+                "No label left after applying mask to the labels image."
+            )
+
+        removed = before - after
+        if removed:
+            warnings.warn(
+                "After applying mask to the labels image, "
+                "the following labels were removed: "
+                f"{removed}. "
+                f"Out of {len(before)} labels, the "
+                "masked labels image only contains "
+                f"{len(after)} labels "
+                "(including background).",
+                stacklevel=find_stack_level(),
+            )
 
     @property
     def n_elements_(self) -> int:

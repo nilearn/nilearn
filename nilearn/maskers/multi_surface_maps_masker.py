@@ -96,8 +96,7 @@ class MultiSurfaceMapsMasker(_MultiMixin, SurfaceMapsMasker):
     %(clean_args_)s
 
     maps_img_ : :obj:`~nilearn.surface.SurfaceImage`
-        The same as the input `maps_img`, kept solely for consistency
-        across maskers.
+        ``maps_img`` after fit (potentially masked).
 
     mask_img_ : A 1D binary :obj:`~nilearn.surface.SurfaceImage` or None.
         The mask of the data.
