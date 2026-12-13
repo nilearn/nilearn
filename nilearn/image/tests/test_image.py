@@ -354,6 +354,44 @@ def test_smooth_array_nan_do_not_propagate():
     assert np.all(np.isfinite(filtered))
 
 
+def test_smooth_array_warns_on_non_finite():
+    """Warn when non-finite values are replaced."""
+    data = _new_data_for_smooth_array()
+    data[10, 10, 10] = np.nan
+
+    with pytest.warns(RuntimeWarning, match="Non-finite values detected"):
+        smooth_array(data, AFFINE_TO_TEST[2], fwhm=9)
+
+
+@pytest.mark.parametrize("verbose", [0, False])
+def test_smooth_array_verbose_0_does_not_warn(verbose):
+    """Replace non-finite values without warning when verbose is off."""
+    data = _new_data_for_smooth_array()
+    data[10, 10, 10] = np.nan
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        filtered = smooth_array(
+            data, AFFINE_TO_TEST[2], fwhm=9, verbose=verbose
+        )
+
+    assert np.all(np.isfinite(filtered))
+
+
+def test_smooth_array_ensure_finite_false_does_not_warn():
+    """Leave non-finite values in place, without warning."""
+    data = _new_data_for_smooth_array()
+    data[10, 10, 10] = np.nan
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        filtered = smooth_array(
+            data, AFFINE_TO_TEST[2], fwhm=9, ensure_finite=False
+        )
+
+    assert np.isnan(filtered[10, 10, 10])
+
+
 def test_smooth_array_same_result_with_fwhm_none_or_zero(
     smooth_array_data,
 ):

@@ -59,6 +59,7 @@ from nilearn.nilearn_typing import (
     SingleConfound,
     Standardize,
     Tr,
+    Verbose,
 )
 from nilearn.surface.surface import (
     FileMesh,
@@ -361,7 +362,12 @@ def _fast_smooth_array(arr):
 
 @fill_doc
 def smooth_array(
-    arr, affine, fwhm=None, ensure_finite: bool = True, copy: bool = True
+    arr,
+    affine,
+    fwhm=None,
+    ensure_finite: bool = True,
+    copy: bool = True,
+    verbose: Verbose = 1,
 ) -> np.ndarray:
     """Smooth images by applying a Gaussian filter.
 
@@ -380,13 +386,20 @@ def smooth_array(
 
     %(fwhm)s
 
-    ensure_finite : :obj:`bool`, default=True
-        If True, replace every non-finite values (like NaNs) by zero before
-        filtering.
+    %(ensure_finite)s
+
+        .. nilearn_versionchanged:: 0.15.0
+
+            A warning is now emitted when values are replaced.
 
     copy : :obj:`bool`, default=True
         If True, input array is not modified. True by default: the filtering
         is not performed in-place.
+
+    %(verbose)s
+        If 0, no warning is emitted when ``ensure_finite`` replaces values.
+
+        .. nilearn_versionadded:: 0.15.0
 
     Returns
     -------
@@ -415,7 +428,7 @@ def smooth_array(
         arr = arr.copy()
     if ensure_finite:
         # SPM tends to put NaNs in the data outside the brain
-        ensure_finite_data(arr, verbose=0)
+        ensure_finite_data(arr, verbose=verbose)
     if isinstance(fwhm, str) and (fwhm == "fast"):
         arr = _fast_smooth_array(arr)
     elif fwhm is not None:
@@ -526,6 +539,7 @@ def smooth_img(
                 fwhm=fwhm,
                 ensure_finite=True,
                 copy=True,
+                verbose=0,
             )
             ret.append(new_img_like(img, filtered, affine))
 
@@ -862,6 +876,7 @@ def compute_mean(imgs, target_affine=None, target_shape=None, smooth=False):
             fwhm=smooth,
             ensure_finite=True,
             copy=False,
+            verbose=0,
         )
         mean_data[nan_mask] = np.nan
 
