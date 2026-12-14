@@ -2,10 +2,7 @@
 
 from string import Template
 
-from nilearn._assets import get_template
-from nilearn._utils.helpers import is_notebook
 from nilearn._utils.html_document import HTMLDocument
-from nilearn._utils.versions import __short_version__
 
 UNFITTED_MSG = (
     "\nThis estimator has not been fit yet.\n"
@@ -77,19 +74,3 @@ class HTMLReport(HTMLDocument):
 
     def __str__(self):
         return self.body
-
-
-def assemble_report(body: str, page_title: str) -> HTMLReport:
-    """Put together head and body of report."""
-    head_tpl = get_template("html/report_html_template.jinja")
-
-    return HTMLReport(
-        body=body,
-        head_tpl=head_tpl,
-        head_values={
-            "head_css": True,
-            "version": __short_version__,
-            "page_title": page_title,
-            "display_footer": "style='display: none'" if is_notebook() else "",
-        },
-    )

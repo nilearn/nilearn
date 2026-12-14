@@ -12,7 +12,7 @@ from typing import Any, ClassVar, TypedDict
 import pandas as pd
 
 from nilearn._assets import get_template
-from nilearn._utils.helpers import is_matplotlib_installed
+from nilearn._utils.helpers import is_matplotlib_installed, is_notebook
 from nilearn._utils.logger import find_stack_level
 from nilearn._utils.versions import SKLEARN_GTE_1_7, __short_version__
 from nilearn.nilearn_typing import ReportEngine
@@ -23,7 +23,6 @@ from nilearn.reporting.html_report import (
     MISSING_ENGINE_MSG,
     UNFITTED_MSG,
     HTMLReport,
-    assemble_report,
 )
 from nilearn.reporting.utils import figure_to_svg_base64
 
@@ -381,7 +380,20 @@ class ReportMixin:
 
         body = body_tpl.render(**self._report_content)
 
-        html_report = assemble_report(body, self._report_content["page_title"])
+        head_tpl = get_template("html/report_html_template.jinja")
+
+        html_report = HTMLReport(
+            body=body,
+            head_tpl=head_tpl,
+            head_values={
+                "head_css": True,
+                "version": __short_version__,
+                "page_title": self._report_content["page_title"],
+                "display_footer": "style='display: none'"
+                if is_notebook()
+                else "",
+            },
+        )
 
         return html_report
 
