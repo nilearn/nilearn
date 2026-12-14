@@ -31,6 +31,8 @@ HIGHLIGHTS
 Fixes
 -----
 
+- :bdg-info:`Plotting` Fix :func:`~nilearn.plotting.plot_matrix` not centering the color range on 0 for matrices with both positive and negative values (:gh:`6804` by `Rohan Thomas Jepegnanam`_).
+
 - :bdg-dark:`Code` Fix :func:`~nilearn.image.concat_imgs` ignoring ``dtype`` when concatenating a single surface image (:gh:`6745` by `Tanmay Pandor`_).
 
 - :bdg-dark:`Code` Fix :func:`~nilearn.connectome.group_sparse_covariance` and :class:`~nilearn.connectome.GroupSparseCovariance` returning divergent, non-positive-definite precision matrices when ``alpha=0`` (:gh:`6681` by `Yuvraj Lamba`_).
@@ -85,7 +87,7 @@ Enhancements
 
 - :bdg-primary:`Doc` Visualize the cross-validation folds in the Haxby decoding and OASIS VBM examples, contrasting held-out runs with held-out participants (:gh:`6779` by `Amirali Moradniaei`_).
 
-- :bdg-success:`API` The ``confounds`` parameter of :func:`~nilearn.signal.clean` and :func:`~nilearn.image.clean_img` and of the "transform" methods of the maskers (``transform``, ``fit_transform``, ``transform_single_imgs``, ``transform_imgs``) now also accepts polars dataframes (alone or in a list or tuple) (:gh:`6730` by `Rémi Gau`_).
+- :bdg-success:`API` The ``confounds`` parameter of :func:`~nilearn.signal.clean` and :func:`~nilearn.image.clean_img`, of the "transforms" methods of the maskers (``transform``, ``fit_transform``, ``transform_single_imgs``, ``transform_imgs``), of the ``fit``, ``transform``, ``fit_transform`` and ``score`` methods of :class:`~regions.Parcellations`, :class:`~decomposition.CanICA` and :class:`~decomposition.DictLearning`,  now also accepts polars dataframes (:gh:`6730` by `Rémi Gau`_).
 
 - :bdg-success:`API` The ``index`` parameter of :func:`~nilearn.image.index_img` now also accepts polars dataframes and series, as well as pandas dataframes for surface images. Dataframes passed as ``index`` must have a single column: they used to be flattened, which gave an index longer than the image (:gh:`6730` and :gh:`6790` by `Rémi Gau`_).
 
@@ -131,6 +133,8 @@ Changes
 - :bdg-secondary:`Maint` Dataset fetchers now only display a ``rich`` download progress bar when the output is an interactive terminal or a notebook (Jupyter or marimo). Otherwise (for example in continuous integration or when the output is redirected to a file) a simpler text report is used, to avoid stray terminal control characters and repeated progress lines in logs (:gh:`6641` by `Rémi Gau`_).
 
 - :bdg-secondary:`Maint` `narwhals <https://narwhals-dev.github.io/narwhals/>`_ (version 2.0.1 or higher) is now a required dependency of Nilearn. It will be used to support dataframes from other libraries than pandas (for example polars) in the public API (:gh:`6730` by `Rémi Gau`_).
+
+- :bdg-danger:`Deprecation` The fitted attribute ``region_atlas_`` of :class:`~nilearn.maskers.NiftiLabelsMasker` and :class:`~nilearn.maskers.MultiNiftiLabelsMasker` is deprecated and will be removed in version 0.17.0: use ``labels_img_`` instead. ``labels_img_`` now contains the labels image after resampling and after applying the mask (if any) (:gh:`6816` by `Rémi Gau`_).
 
 - :bdg-danger:`Deprecation` The ``return_label_maps`` parameter of :func:`~reporting.get_clusters_table` is deprecated and will be removed in version 0.17.0, when cluster label maps will always be returned together with the table (:gh:`6376` by `Mohammad Sadeghi Hardengi`_).
 

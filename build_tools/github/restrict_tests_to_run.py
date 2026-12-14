@@ -24,7 +24,12 @@ BASE_TESTS = [
 ]
 
 HIGHEST_LAYER = ["nilearn/utils"]
-TOP_LAYER = ["nilearn/glm", "nilearn/decoding", "nilearn/decomposition"]
+TOP_LAYER = [
+    "nilearn/glm",
+    "nilearn/decoding",
+    "nilearn/decomposition",
+    "nilearn/connectome",
+]
 MID_LAYER = [
     "nilearn/datasets",
     "nilearn/image",
@@ -57,7 +62,6 @@ known_dirs = sorted(
         *TOP_LAYER,
         *MID_LAYER,
         "nilearn/_utils",
-        "nilearn/connectome",
         "nilearn/mass_univariate",
         "nilearn/_assets",
         "nilearn/_estimator_checks",
@@ -127,6 +131,10 @@ def restrict_tests(changed_files: list[str]) -> list[str]:
     - by default we run some minimal tests
     - only keep subpackage name
     - include higher levels subpackages if they are included
+
+    TODO: a change in connectome
+    (especially on anything _MultiPCA)
+    should trigger to run tests on Parcellations.
     """
     subpackages_changed = []
     for x in changed_files:
@@ -148,7 +156,7 @@ def restrict_tests(changed_files: list[str]) -> list[str]:
         )
 
         # higher layers
-        for top_level in [*TOP_LAYER, "nilearn/connectome"]:
+        for top_level in TOP_LAYER:
             if x == top_level:
                 tests_to_run.extend([x, *HIGHEST_LAYER])
 
@@ -197,7 +205,6 @@ def restrict_tests(changed_files: list[str]) -> list[str]:
                 [
                     "nilearn/tests/test_masking.py",
                     "nilearn/tests/test_signal.py",
-                    "nilearn/connectome",
                     *MID_LAYER,
                     *TOP_LAYER,
                     *HIGHEST_LAYER,
@@ -325,7 +332,6 @@ try:
                     *MID_LAYER,
                     "nilearn/tests/test_masking.py",
                     "nilearn/tests/test_signal.py",
-                    "nilearn/connectome",
                 ],
             ),
             (
@@ -336,7 +342,6 @@ try:
                     *MID_LAYER,
                     "nilearn/tests/test_masking.py",
                     "nilearn/tests/test_signal.py",
-                    "nilearn/connectome",
                 ],
             ),
             (
@@ -350,7 +355,6 @@ try:
                     *MID_LAYER,
                     "nilearn/tests/test_masking.py",
                     "nilearn/tests/test_signal.py",
-                    "nilearn/connectome",
                 ],
             ),
             (
