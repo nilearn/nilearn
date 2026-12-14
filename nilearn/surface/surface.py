@@ -1602,9 +1602,6 @@ def load_surf_data(
     data : :obj:`numpy.ndarray`
         An array containing surface data.
     """
-    # avoid circular import
-    from nilearn.image.image import get_data as get_vol_data
-
     # if the input is a filename, load it
     surf_data = stringify_path(surf_data)
 
@@ -1620,9 +1617,8 @@ def load_surf_data(
         )
 
     if isinstance(surf_data, str):
-        # resolve globbing
-        file_list = resolve_globbing(surf_data)
         # resolve_globbing handles empty lists
+        file_list = resolve_globbing(surf_data)
 
         data = np.empty(1)
         data_part = np.empty(1)
@@ -1633,28 +1629,7 @@ def load_surf_data(
                 surf_data, DATA_EXTENSIONS, FREESURFER_DATA_EXTENSIONS
             )
 
-            if surf_data.endswith(("nii", "nii.gz", "mgz")):
-                loaded_img = load(surf_data)
-                if not isinstance(loaded_img, SpatialImage):
-                    raise TypeError(
-                        "Data given cannot be loaded because it is"
-                        " not compatible with nibabel format:\n"
-                        f"{surf_data!r}"
-                    )
-                data_part = np.squeeze(get_vol_data(loaded_img))
-            elif surf_data.endswith(("area", "curv", "sulc", "thickness")):
-                data_part = fs.io.read_morph_data(surf_data)
-            elif surf_data.endswith("annot"):
-                data_part = fs.io.read_annot(surf_data)[0]
-            elif surf_data.endswith("label"):
-                data_part = fs.io.read_label(surf_data)
-            elif surf_data.endswith("gii"):
-                data_part = _gifti_img_to_data(
-                    gifti.GiftiImage.from_filename(surf_data)
-                )
-            elif surf_data.endswith("gii.gz"):
-                gii = _load_surf_files_gifti_gzip(surf_data)
-                data_part = _gifti_img_to_data(gii)
+            data_part = _load_surf_data_from_file(surf_data)
 
             if len(data_part.shape) == 1:
                 data_part = data_part[:, np.newaxis]
@@ -1677,6 +1652,39 @@ def load_surf_data(
         data = surf_data
 
     return np.squeeze(data)
+
+
+def _load_surf_data_from_file(surf_data: str):
+
+    # avoid circular import
+    from nilearn.image.image import get_data as get_vol_data
+
+    data_part = np.empty(1)
+
+    if surf_data.endswith(("nii", "nii.gz", "mgz")):
+        loaded_img = load(surf_data)
+        if not isinstance(loaded_img, SpatialImage):
+            raise TypeError(
+                "Data given cannot be loaded because it is"
+                " not compatible with nibabel format:\n"
+                f"{surf_data!r}"
+            )
+        data_part = np.squeeze(get_vol_data(loaded_img))
+    elif surf_data.endswith(("area", "curv", "sulc", "thickness")):
+        data_part = fs.io.read_morph_data(surf_data)
+    elif surf_data.endswith("annot"):
+        data_part = fs.io.read_annot(surf_data)[0]
+    elif surf_data.endswith("label"):
+        data_part = fs.io.read_label(surf_data)
+    elif surf_data.endswith("gii"):
+        data_part = _gifti_img_to_data(
+            gifti.GiftiImage.from_filename(surf_data)
+        )
+    elif surf_data.endswith("gii.gz"):
+        gii = _load_surf_files_gifti_gzip(surf_data)
+        data_part = _gifti_img_to_data(gii)
+
+    return data_part
 
 
 def check_extensions(
