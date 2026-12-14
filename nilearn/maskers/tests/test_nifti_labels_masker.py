@@ -13,6 +13,7 @@ import pandas as pd
 import pytest
 from nibabel import Nifti1Image
 from numpy.testing import assert_almost_equal, assert_array_equal
+from sklearn.exceptions import NotFittedError
 
 from nilearn._utils.data_gen import (
     generate_fake_fmri,
@@ -528,7 +529,7 @@ def test_resampling_clipped_labels(
     assert_almost_equal(masker.mask_img_.affine, masker.labels_img_.affine)
     assert masker.mask_img_.shape == masker.labels_img_.shape[:3]
 
-    uniq_labels = np.unique(get_data(masker.region_atlas_))
+    uniq_labels = np.unique(get_data(masker.labels_img_))
     assert uniq_labels[0] == 0
     assert len(uniq_labels) - 1 == n_regions_left
 
@@ -567,10 +568,10 @@ def test_with_mask(shape_3d_default, affine_eye, length, img_labels):
 
     assert np.allclose(signals, masked_signals)
 
-    #  masker.region_atlas_ should be the same as the masked_labels
+    #  masker.labels_img_ should be the same as the masked_labels
     # masked_labels is a 3D image with shape (10,10,10)
     masked_labels_data = get_data(masked_labels)[:, :, :]
-    assert np.allclose(get_data(masker.region_atlas_), masked_labels_data)
+    assert np.allclose(get_data(masker.labels_img_), masked_labels_data)
 
 
 def generate_labels(n_regions: int, background: str = ""):
@@ -1021,7 +1022,7 @@ def test_region_names(
     if not resampling:
         check_lut(masker, expected_lut)
     else:
-        surviving = set(np.unique(get_data(masker.region_atlas_)))
+        surviving = set(np.unique(get_data(masker.labels_img_)))
         assert set(masker.lut_["index"]) == surviving
 
     region_names = generate_labels(n_regions, background=background)
@@ -1099,7 +1100,7 @@ def test_region_names_ids_match_after_fit(
     if affine_data is None and not masking:
         check_lut(masker, expected_lut)
     else:
-        surviving = set(np.unique(get_data(masker.region_atlas_)))
+        surviving = set(np.unique(get_data(masker.labels_img_)))
         assert set(masker.lut_["index"]) == surviving
 
     check_region_names_ids_match_after_fit(
@@ -1318,3 +1319,31 @@ def test_transform_as_dataframe_with_labels(
     s = masker.transform(img_3d_rand_eye)
 
     assert s.columns.tolist() == labels
+
+
+def test_region_atlas_deprecated(img_labels, img_fmri):
+    """Check that region_atlas_ is a deprecated alias of labels_img_."""
+    labels_data = get_data(img_labels)
+    mask_img = Nifti1Image(
+        (labels_data != 2).astype(np.int8), img_labels.affine
+    )
+    masker = NiftiLabelsMasker(
+        img_labels, mask_img=mask_img, resampling_target="labels"
+    )
+
+    with pytest.warns(UserWarning, match="the following labels were removed"):
+        masker.fit(img_fmri)
+
+    # mask is applied to labels_img_
+    assert 2 not in np.unique(get_data(masker.labels_img_))
+
+    with pytest.warns(FutureWarning, match="'region_atlas_' is deprecated"):
+        region_atlas = masker.region_atlas_
+
+    assert region_atlas is masker.labels_img_
+
+
+def test_region_atlas_not_fitted(img_labels):
+    """Check that region_atlas_ raises NotFittedError before fit."""
+    with pytest.raises(NotFittedError):
+        _ = NiftiLabelsMasker(img_labels).region_atlas_
