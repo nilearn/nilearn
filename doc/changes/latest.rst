@@ -83,6 +83,8 @@ Fixes
 Enhancements
 ------------
 
+- :bdg-success:`API` The ``add_regs`` parameter of :func:`~nilearn.glm.first_level.make_first_level_design_matrix` now also accepts polars dataframes (:gh:`XXXX` by `Rémi Gau`_).
+
 - :bdg-success:`API` Add :func:`~decoding.cross_val_decoder_score` to evaluate image-based decoders with outer cross-validation using scikit-learn scoring and splitters (issue :gh:`6068`, PR :gh:`6552` by `Mohammad Sadeghi Hardengi`_).
 
 - :bdg-primary:`Doc` Visualize the cross-validation folds in the Haxby decoding and OASIS VBM examples, contrasting held-out runs with held-out participants (:gh:`6779` by `Amirali Moradniaei`_).
