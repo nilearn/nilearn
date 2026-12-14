@@ -13,7 +13,6 @@ from nilearn._utils.docs import fill_doc
 from nilearn._utils.helpers import is_matplotlib_installed
 from nilearn._utils.logger import find_stack_level
 from nilearn._utils.niimg import (
-    apply_mask_to_maps_img,
     find_non_empty_maps,
 )
 from nilearn._utils.param_validation import (
@@ -28,7 +27,7 @@ from nilearn.image import (
     resample_img,
 )
 from nilearn.image.image import check_same_fov
-from nilearn.maskers._mixin import _MaskerReportDefaults
+from nilearn.maskers._mixin import _MapMaskerMixin, _MaskerReportDefaults
 from nilearn.maskers._utils import compute_middle_image
 from nilearn.maskers.base_masker import (
     BaseMasker,
@@ -76,7 +75,9 @@ class _ExtractionFunctor:
 
 
 @fill_doc
-class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
+class NiftiMapsMasker(
+    ClassNamePrefixFeaturesOutMixin, _MapMaskerMixin, BaseMasker
+):
     """Class for extracting data from Niimg-like objects \
        using maps of potentially overlapping brain regions.
 
@@ -166,7 +167,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
     %(clean_args_)s
 
     maps_img_ : :obj:`nibabel.nifti1.Nifti1Image`
-        The maps mask of the data.
+        ``maps_img`` after fit (potentially masked and resampled).
 
     %(nifti_mask_img_)s
 
@@ -384,26 +385,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
             ensure_finite=True,
         )
 
-        # Drop empty maps so that later steps
-        # only report maps removed by resampling or masking.
-        maps_data = get_data(self.maps_img_)
-        non_empty_maps = find_non_empty_maps(maps_data)
-        if len(non_empty_maps) == 0:
-            raise ValueError("maps_img contains no map.")
-
-        empty_maps = set(range(maps_data.shape[-1])).difference(non_empty_maps)
-        if empty_maps:
-            warnings.warn(
-                "The following maps are empty and were removed: "
-                f"{empty_maps}. "
-                f"Out of {maps_data.shape[-1]} maps, the "
-                "map image only contains "
-                f"{len(non_empty_maps)} non-empty maps.",
-                stacklevel=find_stack_level(),
-            )
-            self.maps_img_ = new_img_like(
-                self.maps_img_, maps_data[..., sorted(non_empty_maps)]
-            )
+        self._check_empty_maps()
 
         if imgs is not None:
             imgs_ = check_niimg(imgs)
@@ -536,9 +518,11 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         # drop the maps that are fully excluded by the mask
         # so that n_elements_ does not change at transform time.
         if self.mask_img_ is not None:
-            maps_data, _, _ = apply_mask_to_maps_img(
-                self.mask_img_, self.maps_img_
-            )
+            maps_data = get_data(self.maps_img_)
+            mask_data = get_data(self.mask_img_).astype(bool)
+            maps_kept = self._check_maps_removed_by_mask(maps_data, mask_data)
+            maps_data = maps_data[..., maps_kept]
+            maps_data[~mask_data, :] = 0
             self.maps_img_ = new_img_like(self.maps_img_, maps_data)
 
         self._report_content["reports_at_fit_time"] = self.reports
