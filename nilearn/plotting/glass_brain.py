@@ -1,11 +1,14 @@
 """Brain schematics plotting for glass brain functionality."""
 
 import json
-from pathlib import Path
+import pathlib
 
 from matplotlib import colors, patches, transforms
+from matplotlib.path import Path
 
-GLASS_BRAIN_ASSETS = Path(__file__).resolve().parent / "glass_brain_files"
+GLASS_BRAIN_ASSETS = (
+    pathlib.Path(__file__).resolve().parent / "glass_brain_files"
+)
 
 
 def _codes_bezier(pts):
