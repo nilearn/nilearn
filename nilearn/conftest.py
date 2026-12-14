@@ -125,8 +125,11 @@ def pytest_collection_modifyitems(items):
 
     single_process = {"check_verbosity_embedded_masker"}
 
+    slow_estimators = {"CanICA", "DictLearning"}
     slow = {
         "_check_img_estimator_dtypes",
+        "_check_img_estimator_dtypes_inverse_transform",
+        "_check_img_estimator_dtypes_transform",
         "check_img_estimator_cache_warning",
         "check_img_estimator_standardization",
     }
@@ -152,7 +155,7 @@ def pytest_collection_modifyitems(items):
             if getattr(check, "func", check).__name__ in single_process:
                 item.add_marker(pytest.mark.single_process)
             if (
-                item.callspec.params.get("name") == "CanICA"
+                item.callspec.params.get("name") in slow_estimators
                 and getattr(check, "func", check).__name__ in slow
             ):
                 item.add_marker(pytest.mark.slow)
