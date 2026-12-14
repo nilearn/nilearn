@@ -10,14 +10,15 @@ from pathlib import Path
 from queue import Empty, Queue
 from socketserver import TCPServer
 from threading import Thread
+from typing import Literal
 
 from nilearn._utils.logger import find_stack_level
 
 MAX_IMG_VIEWS_BEFORE_WARNING: int | None = 10
 BROWSER_TIMEOUT_SECONDS = 3.0
 
-WIDTH_DEFAULT = 800
-HEIGHT_DEFAULT = 800
+WIDTH_DEFAULT = "100%"
+HEIGHT_DEFAULT = "100%"
 
 
 def set_max_img_views_before_warning(new_value: int | None) -> None:
@@ -70,6 +71,25 @@ def _open_in_browser(content):
     server_thread.join()
 
 
+def _check_dim_value_valid(value: int | str | None, default_value: int | str):
+    if value is None:
+        return default_value
+
+    if isinstance(value, str) and "%" in value:
+        return value
+
+    try:
+        value_to_return = int(value)
+    except ValueError:
+        warnings.warn(
+            f"Invalid dimension value {value=}. "
+            f"Using default instead {default_value}",
+            stacklevel=find_stack_level(),
+        )
+        value_to_return = default_value
+    return value_to_return
+
+
 class HTMLDocument:
     """Embeds a plot in a web page.
 
@@ -87,12 +107,12 @@ class HTMLDocument:
     def __init__(
         self,
         html: str,
-        width: int = WIDTH_DEFAULT,
-        height: int = HEIGHT_DEFAULT,
+        width: int | str = WIDTH_DEFAULT,
+        height: int | str = HEIGHT_DEFAULT,
     ):
         self.html: str = html
-        self.width: int = width
-        self.height: int = height
+        self.width: int | str = width
+        self.height: int | str = height
         self._temp_file = None
         self._check_n_open()
         self._temp_file_removing_proc = None
@@ -102,35 +122,16 @@ class HTMLDocument:
         return self._width
 
     @width.setter
-    def width(self, value):
-        try:
-            value = int(value)
-        except ValueError:
-            warnings.warn(
-                f"Invalid width {value=}. "
-                f"Using default instead {WIDTH_DEFAULT}",
-                stacklevel=find_stack_level(),
-            )
-            value = WIDTH_DEFAULT
-
-        self._width = value
+    def width(self, value: int | str | None):
+        self._width = _check_dim_value_valid(value, WIDTH_DEFAULT)
 
     @property
     def height(self):
         return self._height
 
     @height.setter
-    def height(self, value):
-        try:
-            value = int(value)
-        except ValueError:
-            warnings.warn(
-                f"Invalid height {value=}. "
-                f"Using default instead {HEIGHT_DEFAULT}",
-                stacklevel=find_stack_level(),
-            )
-            value = WIDTH_DEFAULT
-        self._height = value
+    def height(self, value: int | str | None):
+        self._height = _check_dim_value_valid(value, HEIGHT_DEFAULT)
 
     def _check_n_open(self) -> None:
         HTMLDocument._all_open_html_repr.add(self)
@@ -151,7 +152,9 @@ class HTMLDocument:
                 stacklevel=find_stack_level(),
             )
 
-    def resize(self, width, height):
+    def resize(
+        self, width: int | Literal[".*/d\\%"], height: int | Literal[".*/d\\%"]
+    ):
         """Resize the document displayed.
 
         Parameters
