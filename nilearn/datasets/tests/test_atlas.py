@@ -12,6 +12,7 @@ import pandas as pd
 import pytest
 from nibabel import Nifti1Header, Nifti1Image, freesurfer, load, nifti1
 from numpy.testing import assert_array_equal
+from requests.exceptions import ChunkedEncodingError, SSLError, Timeout
 from sklearn.utils import Bunch
 
 from nilearn._utils import data_gen
@@ -421,8 +422,8 @@ def _generate_yeo_data(tmp_path):
 
     So far it only generates 7 networks data.
     """
-    dataset_name = "yeo_2011"
-    yeo_archive_root = "Yeo_JNeurophysiol11_MNI152"
+    dataset_name = "yeo_2011_atlas"
+    yeo_archive_root = Path("yeo_2011", "Yeo_JNeurophysiol11_MNI152")
 
     mock_dir = tmp_path / dataset_name / yeo_archive_root
     mock_dir.mkdir(exist_ok=True, parents=True)
@@ -442,7 +443,7 @@ def _generate_yeo_data(tmp_path):
     ):
         mock_file = mock_dir / basename
         mock_map.to_filename(mock_file)
-        to_archive[Path(yeo_archive_root) / basename] = mock_file
+        to_archive[yeo_archive_root / basename] = mock_file
 
     mock_lut = pd.DataFrame(
         {
@@ -459,11 +460,12 @@ def _generate_yeo_data(tmp_path):
     ):
         mock_file = mock_dir / basename
         mock_lut.to_csv(mock_file, sep=" ", header=False)
-        to_archive[Path(yeo_archive_root) / basename] = mock_file
+        to_archive[yeo_archive_root / basename] = mock_file
 
     return dict_to_archive(to_archive, archive_format="zip")
 
 
+@pytest.mark.ai_generated
 def test_fetch_atlas_yeo_2011(tmp_path, request_mocker, capsys):
     """Check fetcher for the Yeo atlas.
 
@@ -471,7 +473,7 @@ def test_fetch_atlas_yeo_2011(tmp_path, request_mocker, capsys):
     """
     yeo_data = _generate_yeo_data(tmp_path)
 
-    request_mocker.url_mapping["*Yeo_JNeurophysiol11_MNI152*"] = yeo_data
+    request_mocker.url_mapping["*yeo_2011.zip*"] = yeo_data
 
     dataset = fetch_atlas_yeo_2011(data_dir=tmp_path, verbose=0)
     dataset = fetch_atlas_yeo_2011(data_dir=tmp_path, verbose=0, n_networks=17)
@@ -598,6 +600,34 @@ def test_fetch_atlas_aal(
     assert isinstance(dataset.maps, str)
     assert isinstance(dataset.indices, list)
     assert request_mocker.url_count == 1
+
+
+@pytest.mark.parametrize(
+    "error", [404, 503, SSLError(), Timeout(), ChunkedEncodingError()]
+)
+def test_fetch_atlas_aal_backup_url(
+    error, tmp_path, request_mocker, img_3d_rand_eye
+):
+    """Use backup URL whatever the reason the main download failed."""
+    root = Path("aal_for_SPM8")
+    request_mocker.url_mapping["*gin.cnrs.fr*"] = error
+    request_mocker.url_mapping["*zenodo.org*/aal_for_SPM8.zip/*"] = (
+        dict_to_archive(
+            {
+                root / "ROI_MNI_V4.txt": "1\t2\t3\n",
+                root / "ROI_MNI_V4.nii": serialize_niimg(
+                    img_3d_rand_eye, gzipped=False
+                ),
+            },
+            archive_format="zip",
+        )
+    )
+
+    with pytest.warns(UserWarning, match="regions are present in the atlas"):
+        dataset = fetch_atlas_aal(version="SPM8", data_dir=tmp_path, verbose=0)
+
+    validate_atlas(dataset)
+    assert request_mocker.url_count == 2
 
 
 def test_fetch_atlas_aal_version_error(tmp_path):
@@ -760,6 +790,22 @@ def test_fetch_atlas_talairach(tmp_path, request_mocker, capsys):
         level_name="hemisphere",
         data_dir=tmp_path,
     )
+
+
+@pytest.mark.parametrize(
+    "error", [404, 503, SSLError(), Timeout(), ChunkedEncodingError()]
+)
+def test_fetch_atlas_talairach_backup_url(error, tmp_path, request_mocker):
+    """Use backup URL whatever the reason the main download failed."""
+    request_mocker.url_mapping["*www.talairach.org*"] = error
+    request_mocker.url_mapping["*zenodo.org*"] = _get_small_fake_talairach()
+
+    talairach = fetch_atlas_talairach(
+        "hemisphere", data_dir=tmp_path, verbose=0
+    )
+
+    validate_atlas(talairach)
+    assert request_mocker.url_count == 2
 
 
 def test_fetch_atlas_pauli_2017(tmp_path, request_mocker):

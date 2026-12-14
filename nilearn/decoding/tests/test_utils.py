@@ -20,7 +20,6 @@ from nilearn.decoding._utils import (
 from nilearn.decoding.decoder import _BaseDecoder
 
 
-@pytest.mark.thread_unsafe
 def test_get_mask_extent():
     """Test that hard-coded standard mask volume can be corrected computed."""
     assert _get_mask_extent(load_mni152_brain_mask()) == MNI152_BRAIN_VOLUME

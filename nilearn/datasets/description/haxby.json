@@ -1,0 +1,42 @@
+{
+   "func": {
+      "type": "list[str]",
+      "desc": "Full paths to 4D nifti images with bold data. One file per subject: for each subject all the 12 independent runs were concatenated into a single 4D image. Each image has 1452 volumes with 40 x 64 x 64 voxels, corresponding to a voxel size of 3.5 x 3.75 x 3.75 mm. Please note, that the timeseries signal is not detrended."
+   },
+   "session_target": {
+      "type": "list[str]",
+      "desc": "Full paths to text file containing run data organized as space separated values with columns ``labels`` (condition for each volume in the BOLD time series) and ``chunks`` (run that each volume belongs to in the BOLD time series)."
+   },
+   "mask": {
+      "type": "str",
+      "desc": "Full path to nifti images with employed mask."
+   },
+   "anat": {
+      "type": "list[str]",
+      "desc": "Full paths to nifti images with anatomical data: one file per subject."
+   },
+   "mask_vt": {
+      "type": "list[str]",
+      "desc": "Full paths to nifti images with mask for ventral visual/temporal cortex: one file per subject."
+   },
+      "mask_face": {
+      "type": "list[str]",
+      "desc": "Full paths to nifti images with mask for face-responsive brain regions: one file per subject."
+   },
+      "mask_house": {
+      "type": "list[str]",
+      "desc": "Full paths to nifti images with mask for house-responsive brain regions: one file per subject."
+   },
+      "mask_face_little": {
+      "type": "list[str]",
+      "desc": "Full paths to nifti images with mask for face-responsive brain regions (spatially more constrained): one file per subject."
+   },
+    "mask_house_little": {
+      "type": "list[str]",
+      "desc": "Full paths to nifti images with mask for house-responsive brain regions (spatially more constrained): one file per subject."
+   },
+    "t_r": {
+        "type": "float",
+        "desc": "Repetition time in seconds."
+    }
+}
