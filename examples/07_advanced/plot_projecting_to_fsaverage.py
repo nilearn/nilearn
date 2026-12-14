@@ -73,3 +73,65 @@ for space, fsavg_density in zip(
     fig.suptitle(f"{space}: {fsavg_density}")
 
 show()
+
+
+# %%
+# The fsaverage4 gives unpexected results.
+# This is because the order of the vertices of the fsaverage mesh
+# shipped with Nilearn (and their associated data)
+# were reordered for fsaverage3 and fsaverage4
+# in version 0.14.0 (see :gh:`6127`).
+#
+# To fix this we need to access older versions of that mesh.
+# This can be done via TemplateFlow.
+
+import templateflow.api as tflow
+
+template = "fsaverage"
+
+fsavg_density = "3k"
+
+fetched_files = tflow.get(
+    template, extension="surf.gii", suffix="pial", density=fsavg_density
+)
+
+mesh = {}
+for file in fetched_files:
+    if "hemi-L" in file.name:
+        mesh["left"] = file
+    if "hemi-R" in file.name:
+        mesh["right"] = file
+
+
+fslr = mni152_to_fsaverage(stat_img, fsavg_density=fsavg_density)
+fslr_lh, fslr_rh = fslr
+
+surface_image_neuromaps = SurfaceImage(
+    mesh=mesh, data={"left": fslr_lh, "right": fslr_rh}
+)
+
+surface_image = SurfaceImage.from_volume(
+    mesh=mesh,
+    volume_img=stat_img,
+)
+
+fig, axes = plt.subplots(
+    1, 2, figsize=(15, 5), subplot_kw={"projection": "3d"}
+)
+plot_surf_stat_map(
+    stat_map=surface_image,
+    hemi=hemi,
+    title="nilearn",
+    threshold=1.0,
+    axes=axes[0],
+)
+plot_surf_stat_map(
+    stat_map=surface_image_neuromaps,
+    hemi=hemi,
+    title="neuromaps",
+    threshold=1.0,
+    axes=axes[1],
+)
+fig.suptitle(f"{fsavg_density}")
+
+show()
