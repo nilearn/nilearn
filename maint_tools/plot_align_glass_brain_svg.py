@@ -32,7 +32,7 @@ if TEST_ON_RAT_TEMPLATE:
 
     import nilearn as ni
 
-    ni.plotting.GLASS_BRAIN_ASSETS = (
+    ni.plotting.glass_brain.GLASS_BRAIN_ASSETS = (
         Path(__file__).parents[1]
         / "examples"
         / "07_advanced"

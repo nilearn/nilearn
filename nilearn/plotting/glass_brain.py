@@ -1,9 +1,11 @@
 """Brain schematics plotting for glass brain functionality."""
 
 import json
+from pathlib import Path
 
 from matplotlib import colors, patches, transforms
-from matplotlib.path import Path
+
+GLASS_BRAIN_ASSETS = Path(__file__).resolve().parent / "glass_brain_files"
 
 
 def _codes_bezier(pts):
@@ -81,8 +83,6 @@ def _get_json_and_transform(direction):
     """Return the json filename and an affine transform, which has \
     been tweaked by hand to fit the MNI template.
     """
-    from nilearn.plotting import GLASS_BRAIN_ASSETS
-
     direction_to_view_name = {
         "x": "side",
         "y": "back",

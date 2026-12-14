@@ -10,6 +10,7 @@ import pytest
 from nibabel import Nifti1Image
 
 import nilearn.plotting
+import nilearn.plotting.glass_brain
 from nilearn.image import get_data
 from nilearn.plotting import plot_glass_brain
 from nilearn.plotting.glass_brain import plot_brain_schematics
@@ -206,7 +207,9 @@ def test_plot_brain_schematics_transform_from_metadata(
 ):
     """Check that non human schematics can carry their own transform."""
     _write_fake_schematics(tmp_path, transform)
-    monkeypatch.setattr(nilearn.plotting, "GLASS_BRAIN_ASSETS", tmp_path)
+    monkeypatch.setattr(
+        nilearn.plotting.glass_brain, "GLASS_BRAIN_ASSETS", tmp_path
+    )
 
     _, ax = plt.subplots()
     bounds = plot_brain_schematics(ax, "x")

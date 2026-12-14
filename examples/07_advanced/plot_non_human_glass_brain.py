@@ -107,8 +107,8 @@ write_transforms(rat_svg_folder, transforms)
 # ------------------------------------
 # We change the global path to the glass brain files
 # for the time of the plot.
-default_glass_brain_assets = ni.plotting.GLASS_BRAIN_ASSETS
-ni.plotting.GLASS_BRAIN_ASSETS = rat_svg_folder
+default_glass_brain_assets = ni.plotting.glass_brain.GLASS_BRAIN_ASSETS
+ni.plotting.glass_brain.GLASS_BRAIN_ASSETS = rat_svg_folder
 
 plot_glass_brain(
     brain_img,
@@ -164,7 +164,7 @@ write_transforms(pediatric_svg_folder, transforms)
 
 # %%
 # Plot the pediatric template on its glass brain.
-ni.plotting.GLASS_BRAIN_ASSETS = pediatric_svg_folder
+ni.plotting.glass_brain.GLASS_BRAIN_ASSETS = pediatric_svg_folder
 
 plot_glass_brain(
     pediatric_brain_img,
