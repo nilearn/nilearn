@@ -201,7 +201,12 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
     %(clean_args_)s
 
     labels_img_ : :obj:`nibabel.nifti1.Nifti1Image`
-        The labels image.
+        The labels image,
+        resampled to the data (if ``resampling_target="data"``)
+        and with the mask applied (if any).
+        The region in ``labels_img_``
+        that takes the value ``region_ids_[i]``
+        is used to compute the signal in ``region_signal[:, i]``.
 
     lut_ : :obj:`pandas.DataFrame`
         Look-up table derived from the ``labels`` or ``lut``
@@ -210,15 +215,6 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
     %(nifti_mask_img_)s
 
     memory_ : joblib memory cache
-
-    region_atlas_ : :obj:`nibabel.nifti1.Nifti1Image`
-        Regions definition as labels after applying the mask (if any).
-        The labels correspond to the indices in ``region_ids_``.
-        The region in ``region_atlas_``
-        that takes the value ``region_ids_[i]``
-        is used to compute the signal in ``region_signal[:, i]``.
-
-        .. nilearn_versionadded:: 0.15.0
 
     See Also
     --------
@@ -602,8 +598,10 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
 
     def _apply_mask_to_labels(self, ref_img):
         """Apply mask_img_ to labels_img_ if present on reference grid."""
+        # TODO (nilearn >= 0.17.0)
+        # ref_img cannot be None anymore once passing no image at fit time
+        # with resampling_target='data' raises an error.
         if self.mask_img_ is None or ref_img is None:
-            self.region_atlas_ = self.labels_img_
             return
 
         labels_data = safe_get_data(
@@ -632,15 +630,15 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
                 "(including background).",
                 stacklevel=find_stack_level(),
             )
-        self.region_atlas_ = Nifti1Image(
+        self.labels_img_ = Nifti1Image(
             labels_data.astype(np.int32), self.labels_img_.affine
         )
 
     def _filter_lut_to_surviving_labels(self):
         """Filter self.lut_ to only contain
-        surviving labels in region_atlas_.
+        surviving labels in labels_img_.
         """
-        labels_surviving = set(np.unique(safe_get_data(self.region_atlas_)))
+        labels_surviving = set(np.unique(safe_get_data(self.labels_img_)))
         surviving_non_bg = [
             x
             for x in self._original_region_ids
@@ -664,7 +662,7 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
             return
 
         self._reporting_data = {
-            "labels_image": self.region_atlas_,
+            "labels_image": self.labels_img_,
             "mask": self.mask_img_,
             "dim": None,
             "images": imgs,
@@ -729,11 +727,37 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
         )
 
     def __sklearn_is_fitted__(self) -> bool:
-        return (
-            hasattr(self, "labels_img_")
-            and hasattr(self, "lut_")
-            and hasattr(self, "region_atlas_")
+        return hasattr(self, "labels_img_") and hasattr(self, "lut_")
+
+    @property
+    def region_atlas_(self) -> Nifti1Image:
+        """Return regions definition as labels after applying the mask.
+
+        The labels correspond to the indices in ``region_ids_``.
+        The region in ``region_atlas_``
+        that takes the value ``region_ids_[i]``
+        is used to compute the signal in ``region_signal[:, i]``.
+
+        .. nilearn_versionadded:: 0.15.0
+
+        .. nilearn_deprecated:: 0.15.0
+
+            ``region_atlas_`` is deprecated
+            and will be removed in Nilearn 0.17.0.
+            Use ``labels_img_`` instead.
+        """
+        # TODO (nilearn >= 0.17.0) remove this property
+        check_is_fitted(self)
+        warnings.warn(
+            (
+                "'region_atlas_' is deprecated "
+                "and will be removed in Nilearn 0.17.0.\n"
+                "Use 'labels_img_' instead."
+            ),
+            category=FutureWarning,
+            stacklevel=find_stack_level(),
         )
+        return self.labels_img_
 
     @fill_doc
     def transform_single_imgs(
@@ -971,7 +995,7 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
 
         img = signal_extraction.signals_to_img_labels(
             signals,
-            self.region_atlas_,
+            self.labels_img_,
             mask_img=None,
             background_label=self.background_label,
         )
