@@ -696,6 +696,7 @@ class MaskerReportMixin(ReportMixin):
         self,
         engine: ReportEngine = DEFAULT_ENGINE,
         title: str | None = None,
+        report_dims=(1600, 800),
         **kwargs,
     ) -> HTMLReport:
         """Generate an HTML report for this masker.
@@ -754,6 +755,7 @@ class MaskerReportMixin(ReportMixin):
         self._generate_report_htmls()
         self._display_report_warnings()
         html_report = self._assemble_report()
+        html_report.resize(*report_dims)
 
         return html_report
 
