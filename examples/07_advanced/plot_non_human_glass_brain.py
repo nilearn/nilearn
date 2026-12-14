@@ -16,19 +16,10 @@ the `Waxholm Space atlas <https://www.templateflow.org/templates/WHS/>`_
 of the Sprague Dawley rat brain.
 
 The same approach works for human templates
-whose shape differs from the adult MNI template:
+whose shape differ from the adult MNI template:
 we show this by then repeating the same procedure with a pediatric template.
 """
 
-# %%
-# Convert the SVG files to JSON
-# -----------------------------
-# The conversion is done by the ``svg_to_json`` function
-# of ``maint_tools/svg_to_json_converter.py``,
-# also available as a command line script.
-# It only supports SVG paths that are made of
-# (relative or absolute) moves, lines, cubic Bézier curves and closed paths.
-# Paths without a stroke are invisible and are ignored.
 import os
 import sys
 from pathlib import Path
@@ -49,15 +40,6 @@ from svg_to_json_converter import svg_to_json
 svg_folder = example_folder / "glass_brain_files"
 rat_svg_folder = svg_folder / "rat"
 
-# %%
-# The glass brain needs a view for each of the 3 directions
-# (``x``: side, ``y``: back, ``z``: top).
-# Here the front and back views share the same contour.
-svg_files = {
-    "side": "brain_schematics_side.svg",
-    "back": "brain_schematics_front.svg",
-    "top": "brain_schematics_top.svg",
-}
 
 # %%
 # Fetch the template
@@ -80,6 +62,21 @@ brain_img = math_img(
 # %%
 # Convert the SVG files to JSON
 # -----------------------------
+# The conversion is done by the ``svg_to_json`` function
+# of `maint_tools/svg_to_json_converter.py <https://github.com/nilearn/nilearn/blob/main/maint_tools/svg_to_json_converter.py>`_
+# also available as a command line script.
+# It only supports SVG paths that are made of
+# (relative or absolute) moves, lines, cubic Bézier curves and closed paths.
+# Paths without a stroke are invisible and are ignored.
+#
+# The glass brain needs a view for each of the 3 directions
+# (``x``: side, ``y``: back, ``z``: top).
+# Here the front and back views share the same contour.
+svg_files = {
+    "side": "brain_schematics_side.svg",
+    "back": "brain_schematics_front.svg",
+    "top": "brain_schematics_top.svg",
+}
 for view, svg_file in svg_files.items():
     svg_to_json(
         rat_svg_folder / svg_file,
@@ -93,7 +90,7 @@ for view, svg_file in svg_files.items():
 # we also need to tell how to align them on the template.
 # The transform of each view is found by maximizing the overlap
 # between the contour and the silhouette of the brain mask of the template
-# (see ``maint_tools/fit_glass_brain_transform.py``,
+# (see `maint_tools/fit_glass_brain_transform.py <https://github.com/nilearn/nilearn/blob/main/maint_tools/fit_glass_brain_transform.py>`_
 # also available as a command line script).
 # This takes several seconds.
 transforms = fit_transforms(rat_svg_folder, brain_mask, verbose=True)
