@@ -11,7 +11,7 @@ from xml.etree import ElementTree
 import numpy as np
 import pandas as pd
 from nibabel import freesurfer, load
-from requests.exceptions import SSLError
+from requests import RequestException
 from sklearn.utils import Bunch
 
 from nilearn._utils import logger
@@ -1316,7 +1316,7 @@ def fetch_atlas_aal(  # numpydoc ignore=RT05
     backup_url = {
         "3v2": zenodo_url(24626598, "AAL3v2_for_SPM12.tar.gz"),
         "SPM12": zenodo_url(24626595, "aal_for_SPM12.tar.gz"),
-        "SPM8": zenodo_url(24626589, "24626589"),
+        "SPM8": zenodo_url(24626589, "aal_for_SPM8.zip"),
         "SPM5": zenodo_url(24626576, "aal_for_SPM5.zip"),
     }
 
@@ -1348,7 +1348,7 @@ def fetch_atlas_aal(  # numpydoc ignore=RT05
         atlas_img, labels_file = fetch_files(
             data_dir, filenames, resume=resume, verbose=verbose
         )
-    except SSLError:
+    except RequestException:
         if version == "SPM12":
             filenames = [
                 (Path("aal", "atlas", f), backup_url[version], opts)
@@ -1887,7 +1887,7 @@ def _download_talairach(talairach_dir, verbose) -> None:
         temp_file = fetch_files(
             temp_dir, [("talairach.nii", atlas_url, {})], verbose=verbose
         )[0]
-    except SSLError:
+    except RequestException:
         # See https://github.com/nilearn/nilearn/issues/5896
         # See https://github.com/nilearn/nilearn/issues/6640
         # A copy of the atlas was hence added

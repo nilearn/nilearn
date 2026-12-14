@@ -997,25 +997,38 @@ def dataframe_backend(request) -> str:
 
 
 @pytest.fixture
-def to_dataframe_backend(dataframe_backend) -> Callable[[pd.DataFrame], Any]:
-    """Return a function converting a pandas dataframe \
-    to the library under test.
+def to_dataframe_backend(
+    dataframe_backend,
+) -> Callable[[pd.DataFrame | np.ndarray], Any]:
+    """Return a function converting a pandas dataframe or numpy array \
+    to a dataframe of the library under test.
 
-    Use it to build test inputs from a pandas dataframe,
+    Use it to build test inputs from a pandas dataframe or a numpy array,
     so that the same test runs with each library of ``dataframe_backend``.
 
     Returns
     -------
     Callable
         Function taking a :class:`pandas.DataFrame`
+        or a 2D :class:`numpy.ndarray`
         and returning the equivalent dataframe of the library under test.
+        Columns of arrays are named ``"col_0"``, ``"col_1"``...
     """
-    if dataframe_backend == "pandas":
-        return lambda df: df
 
-    import polars as pl
+    def _convert(data: pd.DataFrame | np.ndarray) -> Any:
+        if isinstance(data, np.ndarray):
+            data = pd.DataFrame(
+                data, columns=[f"col_{i}" for i in range(data.shape[1])]
+            )
 
-    return pl.from_pandas
+        if dataframe_backend == "pandas":
+            return data
+
+        import polars as pl
+
+        return pl.from_pandas(data)
+
+    return _convert
 
 
 # ------------------------ PLOTTING ------------------------#

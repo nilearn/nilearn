@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+import requests
 from nibabel import Nifti1Image
 from sklearn.utils import Bunch
 
@@ -27,6 +28,7 @@ from nilearn.datasets.tests._testing import (
     dict_to_archive,
     list_to_archive,
 )
+from nilearn.datasets.tests.conftest import Response
 from nilearn.image import load_img
 
 
@@ -1112,6 +1114,46 @@ def test_fetch_language_localizer_demo_dataset(tmp_path, capsys):
     check_fetcher_verbosity(
         func.fetch_language_localizer_demo_dataset, capsys, data_dir=tmp_path
     )
+
+
+def test_fetch_language_localizer_demo_dataset_backup(
+    tmp_path, request_mocker
+):
+    """Use backup URL if the connection drops during the main download."""
+
+    class InterruptedResponse(Response):
+        def iter_content(self, chunk_size=8):  # noqa: ARG002
+            yield b"partial"
+            raise requests.ConnectionError("connection dropped")
+
+    request_mocker.url_mapping["*zenodo.org*"] = InterruptedResponse(
+        b"partial content", "https://zenodo.org"
+    )
+    request_mocker.url_mapping["*osf.io/nh987*"] = list_to_archive(
+        ["dataset_description.json", Path("derivatives", "README")]
+    )
+
+    bunch = func.fetch_language_localizer_demo_dataset(tmp_path, verbose=0)
+
+    # no partial file must be left
+    dataset_dir = tmp_path / "fMRI-language-localizer-demo-dataset"
+    assert bunch.func == [
+        str(dataset_dir / "dataset_description.json"),
+        str(dataset_dir / "derivatives" / "README"),
+    ]
+
+
+def test_fetch_language_localizer_demo_dataset_partial_download(tmp_path):
+    """Download data if folder only contains an interrupted download."""
+    dataset_dir = tmp_path / "fMRI-language-localizer-demo-dataset"
+    partial_file = dataset_dir / "some_hash" / "content.part"
+    partial_file.parent.mkdir(parents=True)
+    partial_file.write_bytes(b"partial")
+
+    bunch = func.fetch_language_localizer_demo_dataset(tmp_path, verbose=0)
+
+    assert (dataset_dir / "derivatives").is_dir()
+    assert str(partial_file) not in bunch.func
 
 
 def test_download_spm_auditory_data(tmp_path, request_mocker):

@@ -22,7 +22,6 @@ def test_fit(surf_label_img):
     assert masker.region_ids_ == {"background": 0, 0: 1}
 
 
-@pytest.mark.thread_unsafe
 def test_fit_transform(surf_label_img, surf_img_1d):
     """Test transform does not return any value for the background.
 
@@ -174,7 +173,6 @@ def test_fit_with_lut(surf_label_img, tmp_path):
         assert masker.lut_["name"].to_list() == ["Background", "bar"]
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
     "background_label, n_expected_regions", [(0, 3), (1, 2)]
 )
@@ -263,7 +261,6 @@ def test_fit_no_report(surf_label_img):
     assert masker._has_report_data() is False
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
     "strategy",
     (

@@ -18,6 +18,7 @@ from nilearn._utils.docs import fill_doc
 from nilearn._utils.extmath import is_spd
 from nilearn._utils.logger import find_stack_level, log
 from nilearn._utils.param_validation import check_parameter_in_allowed
+from nilearn.nilearn_typing import DataFrameLike, SingleConfound
 
 
 def _check_square(matrix: np.ndarray) -> None:
@@ -498,52 +499,164 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
         self.discard_diagonal = discard_diagonal
         self.verbose = verbose
 
-    def _check_input(
-        self, X, confounds: pd.DataFrame | np.ndarray | None = None, reset=True
-    ):
-        """Run several checks on input and confounds.
+    def _check_subjects(self, X, reset=True):
+        """Check the subjects and return them as a list of 2D arrays.
 
-        - all inputs must be 2D arrays of same dimensions
-        - inputs must pass sklearn data validation
+        The subjects are checked as a group: types, dimensions,
+        then feature counts. Sklearn data validation runs only
+        after the shape checks pass, so a failed check leaves no
+        fitted state behind.
         """
-        subjects_types = [type(s) for s in X]
+        if not hasattr(X, "__iter__"):
+            raise TypeError(
+                "Input must be an iterable of numpy arrays. "
+                f"Got {X.__class__.__name__}"
+            )
+        if isinstance(X, np.ndarray) and X.ndim == 2:
+            X = [X]
+        subjects = list(X)
+        subjects_types = [type(s) for s in subjects]
         if set(subjects_types) != {np.ndarray}:
             raise ValueError(
                 "Each subject must be 2D numpy.ndarray.\n "
                 f"You provided {subjects_types}"
             )
 
-        subjects_dims = [s.ndim for s in X]
+        subjects_dims = [s.ndim for s in subjects]
         if set(subjects_dims) != {2}:
             raise ValueError(
                 "Each subject must be 2D numpy.ndarray.\n "
                 f"You provided arrays of dimensions {subjects_dims}"
             )
 
-        features_dims = [s.shape[1] for s in X]
+        features_dims = [s.shape[1] for s in subjects]
         if len(set(features_dims)) > 1:
             raise ValueError(
                 "All subjects must have the same number of features.\n"
                 f"You provided: {features_dims}"
             )
 
-        for x in X:
+        for x in subjects:
             validate_data(self, x, reset=reset, accept_sparse=False)
 
-        if confounds is not None:
-            if not hasattr(confounds, "__iter__"):
-                raise TypeError(
-                    "'confounds' input argument must be an iterable. "
-                    f"You provided {confounds.__class__}"
+        return subjects
+
+    def _check_confounds(
+        self, confounds: pd.DataFrame | np.ndarray | None = None
+    ):
+        """Check confounds are iterable and only used when vectorizing.
+
+        Confounds are only cleaned on vectorized matrices,
+        so checking them is only necessary at transform time.
+        """
+        if confounds is None:
+            return
+        if not hasattr(confounds, "__iter__"):
+            raise TypeError(
+                "'confounds' input argument must be an iterable. "
+                f"You provided {confounds.__class__}"
+            )
+        if not self.vectorize:
+            raise ValueError(
+                "'confounds' are provided but vectorize=False. "
+                "Confounds are only cleaned on vectorized matrices "
+                "as second level connectome regression "
+                "but not on symmetric matrices."
+            )
+
+    def _fit(self, X):
+        """Fit the estimator and return the connectivities."""
+        if self.cov_estimator is None:
+            self.cov_estimator_ = LedoitWolf(store_precision=False)
+        else:
+            if not (hasattr(self.cov_estimator, "fit")):
+                raise ValueError(
+                    f"'cov_estimator' must be an estimator "
+                    "with '.fit()' and '.covariance_' "
+                    "(e.g., from `sklearn.covariance` or a "
+                    f"custom estimator constructed similarly). Got: "
+                    f"`{type(self.cov_estimator).__name__}`."
                 )
-            if not self.vectorize:
-                error_message = (
-                    "'confounds' are provided but vectorize=False. "
-                    "Confounds are only cleaned on vectorized matrices "
-                    "as second level connectome regression "
-                    "but not on symmetric matrices."
+            self.cov_estimator_ = clone(self.cov_estimator)
+
+        allowed_kinds = (
+            "correlation",
+            "partial correlation",
+            "tangent",
+            "covariance",
+            "precision",
+        )
+        check_parameter_in_allowed(self.kind, allowed_kinds, "kind")
+
+        self.n_features_in_ = next(iter(s.shape[1] for s in X))
+
+        connectivities, covariances = self._compute_connectivities(X)
+
+        if self.kind == "tangent":
+            self.mean_ = _geometric_mean(covariances, max_iter=30, tol=1e-7)
+            self.whitening_ = _map_eigenvalues(
+                lambda x: 1.0 / np.sqrt(x), self.mean_
+            )
+        else:
+            self.mean_ = np.mean(connectivities, axis=0)
+            # Fight numerical instabilities: make symmetric
+            self.mean_ = self.mean_ + self.mean_.T
+            self.mean_ *= 0.5
+            self.whitening_ = None
+
+        log("Finished fit", verbose=self.verbose)
+        return connectivities
+
+    def _compute_connectivities(self, X):
+        """Fit the covariance estimator and derive connectivity matrices."""
+        connectivities = []
+        covariances = []
+        if self.kind == "correlation":
+            covariances = [
+                self.cov_estimator_.fit(
+                    signal.standardize_signal(x, detrend=False)
+                ).covariance_
+                for x in X
+            ]
+            connectivities = [cov_to_corr(cov) for cov in covariances]
+        else:
+            covariances = [self.cov_estimator_.fit(x).covariance_ for x in X]
+
+            if self.kind in ("covariance", "tangent"):
+                connectivities = covariances
+            elif self.kind == "precision":
+                connectivities = [linalg.inv(cov) for cov in covariances]
+            elif self.kind == "partial correlation":
+                connectivities = [
+                    prec_to_partial(linalg.inv(cov)) for cov in covariances
+                ]
+
+        return connectivities, covariances
+
+    def _transform_connectivities(self, connectivities, confounds):
+        """Map connectivities to tangent space and vectorize if requested."""
+        if self.kind == "tangent":
+            if TYPE_CHECKING:
+                assert self.whitening_ is not None
+            connectivities = [
+                _map_eigenvalues(
+                    np.log, self.whitening_.dot(cov).dot(self.whitening_)
                 )
-                raise ValueError(error_message)
+                for cov in connectivities
+            ]
+
+        connectivities = np.array(connectivities)
+
+        if self.vectorize:
+            connectivities = sym_matrix_to_vec(
+                connectivities, discard_diagonal=self.discard_diagonal
+            )
+            if confounds is not None:
+                connectivities = signal.clean(
+                    connectivities, confounds=confounds
+                )
+
+        return connectivities
 
     @fill_doc
     def fit(self, X, y: None = None) -> Self:
@@ -565,136 +678,30 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
             The object itself. Useful for chaining operations.
         """
         del y
-        self._fit_transform(X, do_fit=True)
+        X = self._check_subjects(X, reset=True)
+        self._fit(X)
         return self
 
-    def _fit_transform(
-        self,
-        X,
-        do_transform=False,
-        do_fit=False,
-        confounds: pd.DataFrame | np.ndarray | None = None,
-    ):
-        """Avoid duplication of computation."""
-        if not hasattr(X, "__iter__"):
-            raise TypeError(
-                "Input must be an iterable of numpy arrays. "
-                f"Got {X.__class__.__name__}"
-            )
-        # casting to a list
-        # to make it easier to check with sklearn estimator compliance
-        if isinstance(X, np.ndarray) and X.ndim == 2:
-            X = [X]
+    def _check_tangent_group(self, X):
+        """Raise if tangent transform is applied to a single subject.
 
-        self._check_input(X, confounds=confounds, reset=bool(do_fit))
-
-        if do_fit:
-            if self.cov_estimator is None:
-                self.cov_estimator_ = LedoitWolf(store_precision=False)
-            else:
-                if not (hasattr(self.cov_estimator, "fit")):
-                    raise ValueError(
-                        f"'cov_estimator' must be an estimator "
-                        "with '.fit()' and '.covariance_' "
-                        "(e.g., from `sklearn.covariance` or a "
-                        f"custom estimator constructed similarly). Got: "
-                        f"`{type(self.cov_estimator).__name__}`."
-                    )
-                self.cov_estimator_ = clone(self.cov_estimator)
-
-            allowed_kinds = (
-                "correlation",
-                "partial correlation",
-                "tangent",
-                "covariance",
-                "precision",
-            )
-            check_parameter_in_allowed(self.kind, allowed_kinds, "kind")
-
-            self.n_features_in_ = next(iter(s.shape[1] for s in X))
-
-        if do_transform and self.kind == "tangent" and len(X) <= 1:
-            # Check that people are applying transform to a group of subjects
-            # We can only impose this in transform,
-            # as it is legit to fit only on a single given reference point
+        Tangent space parametrization returns deviations to the mean,
+        so it can only be applied to a group of subjects.
+        Fitting on a single subject stays allowed.
+        """
+        if self.kind == "tangent" and len(X) <= 1:
             raise ValueError(
                 "Tangent space parametrization can only "
                 "be applied to a group of subjects, as it returns "
                 f"deviations to the mean. You provided {X!r}"
             )
 
-        # Compute all the matrices, stored in "connectivities"
-        connectivities = []
-        covariances = []
-        if self.kind == "correlation":
-            covariances_std = [
-                self.cov_estimator_.fit(
-                    signal.standardize_signal(x, detrend=False)
-                ).covariance_
-                for x in X
-            ]
-            connectivities = [cov_to_corr(cov) for cov in covariances_std]
-        else:
-            covariances = [self.cov_estimator_.fit(x).covariance_ for x in X]
-
-            if self.kind in ("covariance", "tangent"):
-                connectivities = covariances
-            elif self.kind == "precision":
-                connectivities = [linalg.inv(cov) for cov in covariances]
-            elif self.kind == "partial correlation":
-                connectivities = [
-                    prec_to_partial(linalg.inv(cov)) for cov in covariances
-                ]
-
-        # Store the mean
-        if do_fit:
-            if self.kind == "tangent":
-                self.mean_ = _geometric_mean(
-                    covariances, max_iter=30, tol=1e-7
-                )
-                self.whitening_ = _map_eigenvalues(
-                    lambda x: 1.0 / np.sqrt(x), self.mean_
-                )
-            else:
-                self.mean_ = np.mean(connectivities, axis=0)
-                # Fight numerical instabilities: make symmetric
-                self.mean_ = self.mean_ + self.mean_.T
-                self.mean_ *= 0.5
-                self.whitening_ = None
-
-            log("Finished fit", verbose=self.verbose)
-
-        # Compute the vector we return on transform
-        if do_transform:
-            if self.kind == "tangent":
-                if TYPE_CHECKING:
-                    assert self.whitening_ is not None
-                connectivities = [
-                    _map_eigenvalues(
-                        np.log, self.whitening_.dot(cov).dot(self.whitening_)
-                    )
-                    for cov in connectivities
-                ]
-
-            connectivities = np.array(connectivities)
-
-            if self.vectorize:
-                connectivities = sym_matrix_to_vec(
-                    connectivities, discard_diagonal=self.discard_diagonal
-                )
-                if confounds is not None:
-                    connectivities = signal.clean(
-                        connectivities, confounds=confounds
-                    )
-
-        return connectivities
-
     @fill_doc
     def fit_transform(
         self,
         X,
         y: None = None,
-        confounds: pd.DataFrame | np.ndarray | None = None,
+        confounds: SingleConfound | DataFrameLike = None,
     ):
         """Fit the covariance estimator to the given time series \
         for each subject. \
@@ -709,12 +716,13 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
 
         %(y_dummy)s
 
-        confounds : np.ndarray with shape (n_samples) or \
-                    (n_samples, n_confounds), or pandas DataFrame, default=None
-            Confounds to be cleaned on the vectorized matrices. Only takes
-            into effect when vetorize=True.
-            This parameter is passed to signal.clean. Please see the related
-            documentation for details.
+        confounds :  np.ndarray with shape (n_samples) or \
+                    (n_samples, n_confounds), \
+                    pandas or polars DataFrame, or None, default=None
+            Confounds to be cleaned on the vectorized matrices.
+            Only takes into effect when vetorize=True.
+            This parameter is passed to signal.clean.
+            Please see the related documentation for details.
 
         Returns
         -------
@@ -725,11 +733,15 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
             Vectors are cleaned when vectorize=True and confounds are provided.
         """
         del y
-        return self._fit_transform(
-            X, do_fit=True, do_transform=True, confounds=confounds
-        )
+        X = self._check_subjects(X, reset=True)
+        self._check_tangent_group(X)
+        self._check_confounds(confounds)
+        connectivities = self._fit(X)
+        return self._transform_connectivities(connectivities, confounds)
 
-    def transform(self, X, confounds: pd.DataFrame | np.ndarray | None = None):
+    def transform(
+        self, X, confounds: DataFrameLike | np.ndarray | None = None
+    ):
         """Apply transform to covariances matrices to get the connectivity \
         matrices for the chosen kind.
 
@@ -740,12 +752,13 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
             Each :class:`numpy.ndarray` represents a subject's time series.
             The number of samples may differ from one subject to another.
 
-        confounds : numpy.ndarray with shape (n_samples) or \
-                    (n_samples, n_confounds), default=None
-            Confounds to be cleaned on the vectorized matrices. Only takes
-            into effect when vetorize=True.
-            This parameter is passed to signal.clean. Please see the related
-            documentation for details.
+        confounds :  np.ndarray with shape (n_samples) or \
+                    (n_samples, n_confounds), \
+                    pandas or polars DataFrame, or None, default=None
+            Confounds to be cleaned on the vectorized matrices.
+            Only takes into effect when vetorize=True.
+            This parameter is passed to signal.clean.
+            Please see the related documentation for details.
 
         Returns
         -------
@@ -756,7 +769,11 @@ class ConnectivityMeasure(TransformerMixin, NilearnBaseEstimator):
             Vectors are cleaned when vectorize=True and confounds are provided.
         """
         check_is_fitted(self)
-        return self._fit_transform(X, do_transform=True, confounds=confounds)
+        X = self._check_subjects(X, reset=False)
+        self._check_tangent_group(X)
+        self._check_confounds(confounds)
+        connectivities, _ = self._compute_connectivities(X)
+        return self._transform_connectivities(connectivities, confounds)
 
     def __sklearn_is_fitted__(self) -> bool:
         return hasattr(self, "cov_estimator_")

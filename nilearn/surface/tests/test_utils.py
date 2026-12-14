@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from nilearn.conftest import _make_mesh
 from nilearn.surface import PolyData
 from nilearn.surface.utils import (
     assert_polydata_equal,
@@ -23,9 +24,12 @@ def test_assert_polydata_equal():
         assert_polydata_equal(data_1, data_2)
 
 
-@pytest.mark.thread_unsafe
-def test_assert_surface_mesh_equal(surf_mesh):
+def test_assert_surface_mesh_equal():
     """Check that Meshes with different faces/coords are detected."""
+    # mesh modified in place: do not use the surf_mesh fixture
+    # as it would be shared across threads
+    surf_mesh = _make_mesh()
+
     assert_surface_mesh_equal(surf_mesh.parts["left"], surf_mesh.parts["left"])
 
     with pytest.raises(

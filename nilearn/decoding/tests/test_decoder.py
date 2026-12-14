@@ -245,6 +245,7 @@ def test_check_param_grid_classification(rand_x_y, classifier, param):
     ],
 )
 def test_check_param_grid_replacement(rand_x_y, param_grid_input):
+    """Check 'C' is replaced by 'Cs' for LogisticRegressionCV."""
     X, Y = rand_x_y
     param_to_replace = "C"
     param_replaced = "Cs"
@@ -336,6 +337,7 @@ def test_decoder_fit_logs_training_message_once(
 
 
 def test_check_parameter_grid_is_empty(rand_x_y):
+    """Check that param grid is empty for a dummy classifier."""
     X, Y = rand_x_y
     dummy_classifier = DummyClassifier(random_state=0)
 
@@ -361,6 +363,7 @@ def test_check_parameter_grid_is_empty(rand_x_y):
     ],
 )
 def test_wrap_param_grid(param_grid):
+    """Check that wrapped param grid values are iterables of numbers."""
     param_name = "alphas"
     original_grid = ParameterGrid(param_grid)
     wrapped_grid = ParameterGrid(_wrap_param_grid(param_grid, param_name))
@@ -383,6 +386,7 @@ def test_wrap_param_grid(param_grid):
     ],
 )
 def test_wrap_param_grid_warning(param_grid, need_wrap):
+    """Check warning is only thrown when param grid needs wrapping."""
     expected_warning_substring = "should be a sequence of iterables"
 
     if need_wrap:
@@ -404,6 +408,7 @@ def test_wrap_param_grid_warning(param_grid, need_wrap):
 
 
 def test_wrap_param_grid_is_none():
+    """Check that wrapping a None param grid returns None."""
     assert _wrap_param_grid(None, "alphas") is None
 
 
@@ -545,6 +550,7 @@ def test_parallel_fit_builtin_cv(
 
 
 def test_decoder_param_grid_sequence(binary_classification_data):
+    """Check decoder with param grid passed as a sequence of dicts."""
     X, y, _ = binary_classification_data
     n_cv_folds = 10
     param_grid = [
@@ -572,6 +578,7 @@ def test_decoder_param_grid_sequence(binary_classification_data):
 def test_decoder_binary_classification_with_masker_object(
     binary_classification_data,
 ):
+    """Check binary classification with a masker object as mask."""
     X, y, _ = binary_classification_data
 
     model = Decoder(mask=NiftiMasker())
@@ -601,6 +608,7 @@ def test_decoder_binary_classification_with_logistic_model(
 def test_decoder_binary_classification_screening(
     binary_classification_data, screening_percentile
 ):
+    """Check binary classification with several screening percentiles."""
     X, y, mask = binary_classification_data
 
     model = Decoder(mask=mask, screening_percentile=screening_percentile)
@@ -615,6 +623,7 @@ def test_decoder_binary_classification_screening(
 def test_decoder_binary_classification_clustering(
     binary_classification_data, clustering_percentile
 ):
+    """Check FREM binary classification with clustering."""
     X, y, mask = binary_classification_data
 
     model = FREMClassifier(
@@ -630,7 +639,6 @@ def test_decoder_binary_classification_clustering(
     assert accuracy_score(y, y_pred) > 0.9
 
 
-@pytest.mark.thread_unsafe
 @ignore_warnings(category=ConvergenceWarning)
 @pytest.mark.slow
 @pytest.mark.parametrize(
@@ -689,6 +697,7 @@ def test_cross_validation(estimator, data, cv):
 
 @pytest.mark.slow
 def test_decoder_dummy_classifier(binary_classification_data):
+    """Check dummy classifier predictions follow class proportions."""
     n_samples = N_SAMPLES
     X, y, mask = binary_classification_data
 
@@ -707,6 +716,7 @@ def test_decoder_dummy_classifier(binary_classification_data):
 
 @pytest.mark.slow
 def test_decoder_dummy_classifier_with_callable(binary_classification_data):
+    """Check dummy classifier with a callable scorer."""
     X, y, mask = binary_classification_data
 
     accuracy_scorer = get_scorer("accuracy")
@@ -721,6 +731,7 @@ def test_decoder_dummy_classifier_with_callable(binary_classification_data):
 
 
 def test_decoder_dummy_classifier_strategy_prior():
+    """Check dummy classifier with 'prior' strategy."""
     X, y, mask = _make_binary_classification_test_data(n_samples=300)
 
     param = {"strategy": "prior"}
@@ -735,6 +746,7 @@ def test_decoder_dummy_classifier_strategy_prior():
 
 
 def test_decoder_dummy_classifier_strategy_most_frequent():
+    """Check dummy classifier with 'most_frequent' strategy."""
     X, y, mask = _make_binary_classification_test_data(n_samples=300)
 
     param = {"strategy": "most_frequent"}
@@ -755,6 +767,7 @@ def test_decoder_dummy_classifier_strategy_most_frequent():
 
 
 def test_decoder_dummy_classifier_roc_scoring(binary_classification_data):
+    """Check dummy classifier with roc_auc scoring."""
     X, y, mask = binary_classification_data
 
     model = Decoder(estimator="dummy_classifier", mask=mask, scoring="roc_auc")
@@ -765,6 +778,7 @@ def test_decoder_dummy_classifier_roc_scoring(binary_classification_data):
 
 @pytest.mark.slow
 def test_decoder_error_not_implemented(tiny_binary_classification_data):
+    """Check error for unsupported dummy classifier strategy."""
     X, y, mask = tiny_binary_classification_data
 
     param = {"strategy": "constant"}
@@ -780,6 +794,7 @@ def test_decoder_error_not_implemented(tiny_binary_classification_data):
 def test_decoder_error_unknown_scoring_metrics(
     tiny_binary_classification_data,
 ):
+    """Check error for unknown scoring metric."""
     X, y, mask = tiny_binary_classification_data
 
     dummy_classifier = DummyClassifier(random_state=0)
@@ -794,6 +809,7 @@ def test_decoder_error_unknown_scoring_metrics(
 
 
 def test_decoder_dummy_classifier_default_scoring():
+    """Check dummy classifier defaults to accuracy scoring."""
     X, y, _ = _make_binary_classification_test_data()
 
     model = Decoder(estimator="dummy_classifier", scoring=None)
@@ -810,6 +826,7 @@ def test_decoder_dummy_classifier_default_scoring():
 @ignore_warnings(category=ConvergenceWarning)
 @pytest.mark.slow
 def test_decoder_classification_string_label():
+    """Check classification with string labels."""
     iris = load_iris()
     X, y = iris.data, iris.target
     X, mask = to_niimgs(X, [2, 2, 2])
@@ -829,6 +846,7 @@ def test_decoder_classification_string_label():
 def test_decoder_regression_screening(
     regression_data, screening_percentile, estimator
 ):
+    """Check regression with several screening percentiles."""
     X, y, mask = regression_data
 
     model = DecoderRegressor(
@@ -848,6 +866,7 @@ def test_decoder_regression_screening(
 def test_decoder_regression_clustering(
     regression_data, clustering_percentile, estimator
 ):
+    """Check FREM regression with clustering."""
     X, y, mask = regression_data
 
     model = FREMRegressor(
@@ -867,6 +886,7 @@ def test_decoder_regression_clustering(
 
 @pytest.mark.slow
 def test_decoder_dummy_regression(regression_data):
+    """Check regression with dummy regressor."""
     X, y, mask = regression_data
 
     # Regression with dummy estimator
@@ -922,6 +942,7 @@ def test_decoder_dummy_regression_other_strategy(regression_data):
 
 @pytest.mark.slow
 def test_decoder_multiclass_classification_masker(multiclass_data):
+    """Check multiclass classification with a masker object as mask."""
     X, y, _ = multiclass_data
 
     model = Decoder(mask=NiftiMasker())
@@ -935,6 +956,7 @@ def test_decoder_multiclass_classification_masker(multiclass_data):
 def test_decoder_multiclass_classification_masker_dummy_classifier(
     multiclass_data,
 ):
+    """Check multiclass dummy classification with a masker object."""
     X, y, _ = multiclass_data
 
     model = Decoder(
@@ -954,6 +976,7 @@ def test_decoder_multiclass_classification_masker_dummy_classifier(
 def test_decoder_multiclass_classification_screening(
     multiclass_data, screening_percentile
 ):
+    """Check multiclass classification with screening."""
     X, y, mask = multiclass_data
 
     model = Decoder(mask=mask, screening_percentile=screening_percentile)
@@ -969,6 +992,7 @@ def test_decoder_multiclass_classification_screening(
 def test_decoder_multiclass_classification_clustering(
     multiclass_data, clustering_percentile, estimator
 ):
+    """Check FREM multiclass classification with clustering."""
     X, y, mask = multiclass_data
 
     model = FREMClassifier(
@@ -1042,7 +1066,6 @@ def test_decoder_multiclass_classification_apply_mask_attributes(affine_eye):
     assert model.masker_.smoothing_fwhm == smoothing_fwhm
 
 
-@pytest.mark.thread_unsafe
 def test_decoder_multiclass_error_incorrect_cv(multiclass_data):
     """Check whether ValueError is raised when cv is not set correctly."""
     X, y, _ = multiclass_data
@@ -1161,7 +1184,6 @@ def test_decoder_screening_percentile_surface_default(
 
 
 @ignore_warnings(category=ConvergenceWarning)
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("perc", [None, 100])
 def test_decoder_screening_percentile_surface(perc, _make_surface_class_data):
     """Test passing screening percentile with surface image."""
@@ -1176,7 +1198,6 @@ def test_decoder_screening_percentile_surface(perc, _make_surface_class_data):
 
 
 @ignore_warnings(category=ConvergenceWarning)
-@pytest.mark.thread_unsafe
 def test_decoder_no_feature_left_error(_make_surface_class_data) -> None:
     """Raise error when no feature is left."""
     X, y = _make_surface_class_data
@@ -1186,7 +1207,6 @@ def test_decoder_no_feature_left_error(_make_surface_class_data) -> None:
         model.fit(X, y)
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("surf_mask_dim", [1, 2])
 def test_decoder_adjust_screening_less_than_mask_surface(
     surf_mask_dim,
@@ -1217,7 +1237,6 @@ def test_decoder_adjust_screening_less_than_mask_surface(
     )
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("surf_mask_dim", [1, 2])
 def test_decoder_adjust_screening_greater_than_mask_surface(
     surf_mask_dim,
@@ -1293,7 +1312,6 @@ def test_frem_decoder_fit_surface(
 
 
 @ignore_warnings(category=ConvergenceWarning)
-@pytest.mark.thread_unsafe
 @pytest.mark.slow
 @pytest.mark.parametrize(
     "classifier_penalty",
