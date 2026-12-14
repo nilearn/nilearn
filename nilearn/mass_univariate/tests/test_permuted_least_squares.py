@@ -320,12 +320,15 @@ def test_permuted_ols_no_covar_with_ravelized_tested_var(design):
     compare_to_ref_score(output["t"], tested_var, target_var)
 
 
-@pytest.mark.thread_unsafe
-def test_permuted_ols_no_covar_with_intercept(design):
+def test_permuted_ols_no_covar_with_intercept():
     """Check output when modeling intercept with no confounds."""
-    # Add intercept (should be equivalent to centering variates).
-    target_var, tested_var, *_ = design
+    # data modified in place: do not use the design fixture
+    # as it would be shared across threads
+    target_var, tested_var, *_ = _create_design(
+        _rng(), n_samples=N_SAMPLES, n_descriptors=1, n_regressors=1
+    )
 
+    # Add intercept (should be equivalent to centering variates).
     output = permuted_ols(
         tested_var,
         target_var,

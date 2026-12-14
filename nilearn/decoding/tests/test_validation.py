@@ -1,5 +1,7 @@
 """Tests for outer cross-validation of image-based decoders."""
 
+from copy import deepcopy
+
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose, assert_array_equal
@@ -206,7 +208,8 @@ def test_cross_val_decoder_score_volume_inputs(volume_data, form, tmp_path):
             imgs.append(str(path) if form == "str_paths" else path)
     else:
         imgs = tmp_path / "samples.nii.gz"
-        img.to_filename(imgs)
+        # saving modifies the image, and the fixture is shared across threads
+        deepcopy(img).to_filename(imgs)
         if form == "str":
             imgs = str(imgs)
 
@@ -418,7 +421,9 @@ def test_cross_val_decoder_score_rejects_4d_collection(
     elif form == "paths":
         paths = [tmp_path / f"image_{i}.nii.gz" for i in range(len(imgs))]
         for sample, path in zip(imgs, paths, strict=True):
-            sample.to_filename(path)
+            # saving modifies the image,
+            # and the fixture is shared across threads
+            deepcopy(sample).to_filename(path)
         imgs = paths
 
     decoder = _make_decoder(Decoder, mask)

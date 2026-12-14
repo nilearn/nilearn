@@ -34,7 +34,9 @@ from nilearn.glm.tests._testing import (
 # load the spm file to test cosine basis
 my_path = Path(__file__).resolve().parent
 full_path_design_matrix_file = my_path / "spm_dmtx.npz"
-DESIGN_MATRIX = np.load(full_path_design_matrix_file)
+# load all arrays now: reading lazily from the npz file is not thread safe
+with np.load(full_path_design_matrix_file) as npz_file:
+    DESIGN_MATRIX = dict(npz_file)
 
 
 def design_matrix_light(

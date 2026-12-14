@@ -639,7 +639,6 @@ def test_decoder_binary_classification_clustering(
     assert accuracy_score(y, y_pred) > 0.9
 
 
-@pytest.mark.thread_unsafe
 @ignore_warnings(category=ConvergenceWarning)
 @pytest.mark.slow
 @pytest.mark.parametrize(
@@ -1067,7 +1066,6 @@ def test_decoder_multiclass_classification_apply_mask_attributes(affine_eye):
     assert model.masker_.smoothing_fwhm == smoothing_fwhm
 
 
-@pytest.mark.thread_unsafe
 def test_decoder_multiclass_error_incorrect_cv(multiclass_data):
     """Check whether ValueError is raised when cv is not set correctly."""
     X, y, _ = multiclass_data
@@ -1186,7 +1184,6 @@ def test_decoder_screening_percentile_surface_default(
 
 
 @ignore_warnings(category=ConvergenceWarning)
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("perc", [None, 100])
 def test_decoder_screening_percentile_surface(perc, _make_surface_class_data):
     """Test passing screening percentile with surface image."""
@@ -1201,7 +1198,6 @@ def test_decoder_screening_percentile_surface(perc, _make_surface_class_data):
 
 
 @ignore_warnings(category=ConvergenceWarning)
-@pytest.mark.thread_unsafe
 def test_decoder_no_feature_left_error(_make_surface_class_data) -> None:
     """Raise error when no feature is left."""
     X, y = _make_surface_class_data
@@ -1211,7 +1207,6 @@ def test_decoder_no_feature_left_error(_make_surface_class_data) -> None:
         model.fit(X, y)
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("surf_mask_dim", [1, 2])
 def test_decoder_adjust_screening_less_than_mask_surface(
     surf_mask_dim,
@@ -1242,7 +1237,6 @@ def test_decoder_adjust_screening_less_than_mask_surface(
     )
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("surf_mask_dim", [1, 2])
 def test_decoder_adjust_screening_greater_than_mask_surface(
     surf_mask_dim,
@@ -1318,7 +1312,6 @@ def test_frem_decoder_fit_surface(
 
 
 @ignore_warnings(category=ConvergenceWarning)
-@pytest.mark.thread_unsafe
 @pytest.mark.slow
 @pytest.mark.parametrize(
     "classifier_penalty",
