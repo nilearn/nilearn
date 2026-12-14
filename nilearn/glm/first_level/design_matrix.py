@@ -35,6 +35,7 @@ from warnings import warn
 import numpy as np
 import pandas as pd
 
+from nilearn._utils.dataframes import is_dataframe, to_pandas
 from nilearn._utils.docs import fill_doc
 from nilearn._utils.glm import check_and_load_tables
 from nilearn._utils.logger import find_stack_level
@@ -48,7 +49,7 @@ from nilearn.glm.first_level.hemodynamic_models import (
     compute_regressor,
     orthogonalize,
 )
-from nilearn.nilearn_typing import HrfModel, TableLike
+from nilearn.nilearn_typing import DataFrameLike, HrfModel, TableLike
 from nilearn.signal import create_cosine_drift
 
 ######################################################################
@@ -237,7 +238,7 @@ def make_first_level_design_matrix(
     high_pass=0.01,
     drift_order=1,
     fir_delays=None,
-    add_regs: np.ndarray | pd.DataFrame | None = None,
+    add_regs: np.ndarray | DataFrameLike | None = None,
     add_reg_names=None,
     min_onset=-24,
     oversampling=50,
@@ -301,7 +302,7 @@ def make_first_level_design_matrix(
         model (in scans).
 
     add_regs : array of shape(n_frames, n_add_reg) or \
-            pandas DataFrame or None, default=None
+            DataFrame (pandas or polars) or None, default=None
         additional user-supplied regressors, e.g. data driven noise regressors
         or seed based regressors.
 
@@ -364,6 +365,8 @@ def make_first_level_design_matrix(
     n_add_regs = 0
     add_regs_as_array = np.empty(1)
     if add_regs is not None:
+        if is_dataframe(add_regs):
+            add_regs = to_pandas(add_regs)
         if isinstance(add_regs, pd.DataFrame):
             add_regs_as_array = add_regs.to_numpy()
             add_reg_names = add_regs.columns.tolist()
