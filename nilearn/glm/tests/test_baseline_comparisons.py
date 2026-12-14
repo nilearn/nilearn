@@ -152,6 +152,7 @@ def test_stat_map_to_png_surface(
     return fig
 
 
+@pytest.mark.ai_generated
 @pytest.mark.mpl_image_compare
 def test_flm_plot_predicted_signal_and_residuals(
     rng, shape_3d_default, affine_eye, img_3d_ones_eye
@@ -172,10 +173,13 @@ def test_flm_plot_predicted_signal_and_residuals(
     )
     model.fit(images, design_matrices=dmtx)
 
-    _, figs = model.plot_predicted_signal_and_residuals(coords=[(0, 0, 0)])
+    _, figs = model.plot_predicted_signal_and_residuals(
+        Y=images, coords=[(0, 0, 0)]
+    )
     return figs[0]
 
 
+@pytest.mark.ai_generated
 @pytest.mark.mpl_image_compare
 def test_slm_plot_predicted_signal_and_residuals(
     rng, affine_eye, shape_3d_default
@@ -193,5 +197,7 @@ def test_slm_plot_predicted_signal_and_residuals(
     model = model.fit(images, design_matrix=design_matrix)
     model.compute_contrast("intercept")
 
-    _, figs = model.plot_predicted_signal_and_residuals(coords=[(0, 0, 0)])
+    _, figs = model.plot_predicted_signal_and_residuals(
+        Y=images, coords=[(0, 0, 0)]
+    )
     return figs[0]

@@ -1053,6 +1053,10 @@ class FirstLevelModel(BaseGLM):
             )
         )
 
+        # keep the (small) sample masks to be able to compute
+        # residuals later from the data passed by the user
+        self._sample_masks = sample_masks
+
         self._reset_report()
 
         # Initialize masker_ to None such that attribute exists
@@ -1356,7 +1360,16 @@ class FirstLevelModel(BaseGLM):
             else:
                 voxelwise_attribute = np.zeros((1, len(labels)))
 
-            Y_matrix = self.masker_.transform(Y[i]) if Y is not None else None
+            Y_matrix = None
+            if Y is not None:
+                sample_mask = (
+                    self._sample_masks[i]
+                    if getattr(self, "_sample_masks", None) is not None
+                    else None
+                )
+                Y_matrix = self.masker_.transform(
+                    Y[i], sample_mask=sample_mask
+                )
             if Y_matrix is not None and self.signal_scaling is not False:
                 Y_matrix, _ = mean_scaling(Y_matrix, self.signal_scaling)
 

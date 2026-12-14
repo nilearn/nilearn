@@ -1,6 +1,8 @@
 """Benchmarks for saving GLM outputs to BIDS."""
 # ruff: noqa: ARG002
 
+import inspect
+
 import numpy as np
 
 from nilearn.glm.first_level import FirstLevelModel
@@ -30,12 +32,23 @@ class BenchMarkFirstLevelModelSave(BaseBenchMarkFLM):
 
         self.save_glm_to_bids = save_glm_to_bids
 
+        # Some versions do not store the data in the fitted model
+        # and need it to compute and save the residuals.
+        # Pass it when possible so that all versions save the same files.
+        self.save_kwargs = {}
+        if "Y" in inspect.signature(save_glm_to_bids).parameters:
+            self.save_kwargs["Y"] = self.fmri_data
+
     def _fit(self, memory, n_runs):
         model = FirstLevelModel(
             mask_img=self.mask, minimize_memory=False, memory=memory, verbose=0
         )
         model.fit(self.fmri_data, design_matrices=self.design_matrices)
-        self.save_glm_to_bids(model, contrasts={"con1": np.array([[1, 0, 0]])})
+        self.save_glm_to_bids(
+            model,
+            contrasts={"con1": np.array([[1, 0, 0]])},
+            **self.save_kwargs,
+        )
 
     def time_glm_save(self, memory, n_runs):
         """Time FirstLevelModel on large data."""

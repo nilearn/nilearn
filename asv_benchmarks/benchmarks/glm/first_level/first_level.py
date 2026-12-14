@@ -64,3 +64,41 @@ class BenchMarkFirstLevelModelReport(BaseBenchMarkFLM):
     def peakmem_glm_report(self, memory):
         """Measure peak memory for FirstLevelModel on large data."""
         self._fit(memory)
+
+
+class BenchMarkFirstLevelModelVoxelwiseAttributes(BaseBenchMarkFLM):
+    """Benchmarks for computing voxelwise attributes after fit.
+
+    Some versions store the data in the fitted model
+    and expose residuals, predicted and r_square as attributes.
+    Others do not store the data,
+    so residuals must be computed by passing the data.
+    """
+
+    param_names = ("length_n_runs",)
+    params: ClassVar[tuple[list[tuple[int, int]]]] = ([(250, 2), (500, 1)],)
+
+    def setup(self, length_n_runs):
+        """Set up for all benchmarks."""
+        length, n_runs = length_n_runs
+        self._generate_data(length=length, n_runs=n_runs)
+
+    def _fit(self, length_n_runs):
+        model = FirstLevelModel(mask_img=self.mask, minimize_memory=False)
+        model.fit(self.fmri_data, design_matrices=self.design_matrices)
+
+        if callable(model.residuals_):
+            residuals = model.residuals_(self.fmri_data)
+        else:
+            residuals = model.residuals_
+        predicted = model.predicted_
+        r_square = model.r_square_
+        return residuals, predicted, r_square
+
+    def time_glm_voxelwise_attributes(self, length_n_runs):
+        """Time fit and voxelwise attributes computation."""
+        self._fit(length_n_runs)
+
+    def peakmem_glm_voxelwise_attributes(self, length_n_runs):
+        """Measure peak memory for fit and voxelwise attributes."""
+        self._fit(length_n_runs)

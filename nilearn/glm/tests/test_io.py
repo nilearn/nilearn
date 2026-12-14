@@ -23,6 +23,7 @@ from nilearn.maskers import NiftiMasker
 KWARGS = {"height_control": None, "threshold": 1, "cut_coords": [0.5, 1, 1.5]}
 
 
+@pytest.mark.ai_generated
 @pytest.mark.slow
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
@@ -84,6 +85,7 @@ def test_save_glm_to_bids(tmp_path_factory, prefix):
             out_dir=tmpdir,
             prefix=prefix,
             height_control=None,
+            Y=fmri_data[0],
         )
 
         n_no_contrasts_warnings = len(
@@ -246,6 +248,7 @@ def test_save_glm_to_bids_errors(
         )
 
 
+@pytest.mark.ai_generated
 @pytest.mark.slow
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
@@ -277,11 +280,9 @@ def test_save_glm_to_bids_contrast_definitions(
         "contrast-aaaMinusBbb_clusters.json",
         "run-1_design.tsv",
         "run-1_design.json",
-        "run-1_stat-errorts_statmap.nii.gz",
         "run-1_stat-rsquared_statmap.nii.gz",
         "run-2_design.tsv",
         "run-2_design.json",
-        "run-2_stat-errorts_statmap.nii.gz",
         "run-2_stat-rsquared_statmap.nii.gz",
         "statmap.json",
         "mask.nii.gz",
@@ -320,6 +321,7 @@ def test_save_glm_to_bids_contrast_definitions(
         assert (tmpdir / sub_prefix / f"{prefix}{fname}").exists()
 
 
+@pytest.mark.ai_generated
 @pytest.mark.slow
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("prefix", ["task-nback"])
@@ -382,6 +384,7 @@ def test_save_glm_to_bids_second_level(tmp_path_factory, prefix):
         contrast_types=contrast_types,
         out_dir=tmpdir,
         prefix=prefix,
+        Y=Y,
         **KWARGS,
     )
 

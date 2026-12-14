@@ -235,7 +235,7 @@ def plot_contrast(first_level_model):
     # to be apprximately in the middle of the main cluster
     # of the main effect on a F contrast of the first model of this example.
     first_level_model.plot_predicted_signal_and_residuals(
-        coords=[((-60.0, -15.0, 3.0))]
+        Y=fmri_img, coords=[((-60.0, -15.0, 3.0))]
     )
 
 

@@ -115,6 +115,7 @@ def save_glm_to_bids(
     contrast_types=...,
     out_dir=...,
     prefix=...,
+    Y=...,
     **kwargs,
 ) -> FirstLevelModel: ...
 
@@ -127,6 +128,7 @@ def save_glm_to_bids(
     contrast_types=...,
     out_dir=...,
     prefix=...,
+    Y=...,
     **kwargs,
 ) -> SecondLevelModel: ...
 
@@ -139,6 +141,7 @@ def save_glm_to_bids(  # numpydoc ignore=RT05
     contrast_types=None,
     out_dir=".",
     prefix=None,
+    Y=None,
     **kwargs,
 ) -> FirstLevelModel | SecondLevelModel:
     """Save :term:`GLM` results to :term:`BIDS`-like files.
@@ -261,6 +264,13 @@ def save_glm_to_bids(  # numpydoc ignore=RT05
         by trying to parse them as BIDS files.
         This behavior can prevented by passing ``""`` as ``prefix``.
 
+    Y : Niimg-like, :class:`~nilearn.surface.SurfaceImage`, \
+        :obj:`list` of those, or None, default=None
+        The data the model was fitted on.
+        Needed to compute and save the residuals
+        (``stat-errorts_statmap``).
+        If None, the residuals are not saved.
+
     kwargs : extra keywords arguments to pass to ``model.generate_report``
         Can be any of the following: ``title``, ``bg_img``, ``threshold``,
         ``alpha``, ``cluster_threshold``, ``height_control``,
@@ -292,7 +302,7 @@ def save_glm_to_bids(  # numpydoc ignore=RT05
     - Model design matrix (``design.tsv``)
     - Model design metadata (``design.json``)
     - Model design matrix figure (``design.svg``)
-    - Model error (``stat-errorts_statmap.nii.gz``)
+    - Model error (``stat-errorts_statmap.nii.gz``), only if ``Y`` is passed
     - Model r-squared (``stat-rsquared_statmap.nii.gz``)
     - Contrast :term:`'parameter estimates'<Parameter Estimate>`
       (``contrast-[name]_stat-effect_statmap.nii.gz``)
@@ -485,7 +495,7 @@ def save_glm_to_bids(  # numpydoc ignore=RT05
         )
 
     logger.log("Saving model level statistical maps...", verbose=verbose)
-    _write_model_level_statistical_maps(model, out_dir)
+    _write_model_level_statistical_maps(model, out_dir, Y=Y)
 
     logger.log("Generating HTML...", verbose=verbose)
 
@@ -544,12 +554,18 @@ def _write_mask(model) -> None:
             )
 
 
-def _write_model_level_statistical_maps(model, out_dir):
+def _write_model_level_statistical_maps(model, out_dir, Y=None):
+    # residuals are not stored by the model:
+    # they can only be computed if the data are passed.
+    residuals = model.residuals_(Y) if Y is not None else None
+    r_square = model.r_square_
     for i_run, model_level_mapping in model._reporting_data["filenames"][
         "model_level_mapping"
     ].items():
         for attr, map_name in model_level_mapping.items():
-            img = getattr(model, f"{attr}_")
+            img = residuals if attr == "residuals" else r_square
+            if img is None:
+                continue
             stat_map_to_save = img[i_run] if isinstance(img, Iterable) else img
             if model._is_volume_glm():
                 stat_map_to_save.to_filename(out_dir / map_name)

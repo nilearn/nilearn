@@ -208,6 +208,7 @@ class BaseGLM(GLMReportMixin, CacheMixin, NilearnBaseEstimator):
         )
         return self.residuals_(Y)
 
+    @property
     def predicted_(self):
         """Transform element-wise predicted values to the same shape \
         as the input image.
@@ -238,6 +239,7 @@ class BaseGLM(GLMReportMixin, CacheMixin, NilearnBaseEstimator):
         )
         return self.predicted_
 
+    @property
     def r_square_(self):
         """Transform element-wise r-squared values to the same shape \
         as the input image.
@@ -668,12 +670,19 @@ class BaseGLM(GLMReportMixin, CacheMixin, NilearnBaseEstimator):
         return fig
 
     def _get_predicted_signal_and_residuals(
-        self, coords=None, mask=None, radius: float = 3.0
+        self, Y=None, coords=None, mask=None, radius: float = 3.0
     ) -> tuple[list[pd.DataFrame], list[str]]:
         """Return observed, predicted and residuals as a list of DataFrames.
 
         Parameters
         ----------
+        Y : Niimg-like, :class:`~nilearn.surface.SurfaceImage`, \
+            or :obj:`list` of those
+            The data the model was fitted on.
+            Needed to compute the residuals.
+            For a FirstLevelModel fitted on several runs,
+            only the first run is used.
+
         coords : :obj:`tuple` or :obj:`list` of :obj:`tuple`, or None, \
                 default = None
             Triplet or list of triplets of coordinates
@@ -733,12 +742,9 @@ class BaseGLM(GLMReportMixin, CacheMixin, NilearnBaseEstimator):
             )
             coords = None
 
-        y_pred = self.predicted_()
-        # TODO: this will break
-        resid = self.residuals_(None)
+        y_pred = self.predicted_
         if not isinstance(y_pred, (Nifti1Image, SurfaceImage)):
             y_pred = y_pred[0]
-            resid = resid[0]
 
         if mask is None:
             if coords is None:
@@ -779,6 +785,12 @@ class BaseGLM(GLMReportMixin, CacheMixin, NilearnBaseEstimator):
             else:
                 masker.fit()
 
+        if Y is None:
+            raise ValueError("'Y' must be provided to compute the residuals.")
+        resid = self.residuals_(Y)
+        if not isinstance(resid, (Nifti1Image, SurfaceImage)):
+            resid = resid[0]
+
         # Extract time series for the observed, predicted, and residuals
         predicted = masker.transform(y_pred)
         residuals = masker.transform(resid)
@@ -798,6 +810,7 @@ class BaseGLM(GLMReportMixin, CacheMixin, NilearnBaseEstimator):
 
     def plot_predicted_signal_and_residuals(
         self,
+        Y=None,
         coords=None,
         mask=None,
         radius=3.0,
@@ -809,6 +822,13 @@ class BaseGLM(GLMReportMixin, CacheMixin, NilearnBaseEstimator):
 
         Parameters
         ----------
+        Y : Niimg-like, :class:`~nilearn.surface.SurfaceImage`, \
+            or :obj:`list` of those
+            The data the model was fitted on.
+            Needed to compute the residuals.
+            For a FirstLevelModel fitted on several runs,
+            only the first run is used.
+
         coords : :obj:`tuple` or :obj:`list` of :obj:`tuple`, or None, \
                 default = None
             Triplet or list of triplets of coordinates
@@ -856,7 +876,7 @@ class BaseGLM(GLMReportMixin, CacheMixin, NilearnBaseEstimator):
         and residuals are only stored in that mode.
         """
         dfs, region_names = self._get_predicted_signal_and_residuals(
-            coords=coords, mask=mask, radius=radius
+            Y=Y, coords=coords, mask=mask, radius=radius
         )
         if not is_matplotlib_installed():
             warnings.warn(

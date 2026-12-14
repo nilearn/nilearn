@@ -828,6 +828,14 @@ def test_second_level_glm_computation(n_subjects):
     assert len(results1) == len(results2)
 
 
+def _get_voxelwise_attribute(model, attribute, Y):
+    """Access a voxelwise attribute: residuals_ requires the data."""
+    if attribute == "residuals_":
+        return model.residuals_(Y)
+    return getattr(model, attribute)
+
+
+@pytest.mark.ai_generated
 @pytest.mark.parametrize(
     "attribute", ["residuals_", "predicted_", "r_square_"]
 )
@@ -845,18 +853,12 @@ def test_second_level_voxelwise_attribute_errors(attribute, n_subjects):
     model.fit(Y, design_matrix=X)
 
     with pytest.raises(ValueError, match=r"The model has no results."):
-        if attribute == "residuals":
-            model.residuals(Y=None)
-        elif attribute == "predicted":
-            model.predicted()
-        elif attribute == "r_square":
-            model.r_square()
-        else:
-            getattr(model, attribute)
-    with pytest.raises(ValueError, match="attribute must be one of"):
+        _get_voxelwise_attribute(model, attribute, Y)
+    with pytest.raises(ValueError, match="'attribute' must be one of"):
         model._get_element_wise_model_attribute("foo", True)
 
 
+@pytest.mark.ai_generated
 @pytest.mark.parametrize(
     "attribute", ["residuals_", "predicted_", "r_square_"]
 )
@@ -877,17 +879,11 @@ def test_second_level_voxelwise_attribute_errors_minimize_memory(
 
     model.compute_contrast()
 
-    with pytest.raises(ValueError, match="To access voxelwise attributes"):
-        if attribute == "residuals":
-            model.residuals(Y=None)
-        elif attribute == "predicted":
-            model.predicted()
-        elif attribute == "r_square":
-            model.r_square()
-        else:
-            getattr(model, attribute)
+    with pytest.raises(AttributeError, match="To access voxelwise attributes"):
+        _get_voxelwise_attribute(model, attribute, Y)
 
 
+@pytest.mark.ai_generated
 @pytest.mark.parametrize(
     "attribute", ["residuals_", "predicted_", "r_square_"]
 )
@@ -898,16 +894,10 @@ def test_second_level_voxelwise_attribute(attribute, n_subjects):
     X = pd.DataFrame([[1]] * n_subjects, columns=["intercept"])
     model.fit(Y, design_matrix=X)
     model.compute_contrast()
-    if attribute == "residuals":
-        model.residuals(Y)
-    elif attribute == "predicted":
-        model.predicted()
-    elif attribute == "r_square":
-        model.r_square()
-    else:
-        getattr(model, attribute)
+    _get_voxelwise_attribute(model, attribute, Y)
 
 
+@pytest.mark.ai_generated
 def test_second_level_residuals(n_subjects):
     """Test residuals computation for SecondLevelModel."""
     mask, fmri_data, _ = generate_fake_fmri_data_and_design((SHAPE,))
@@ -917,9 +907,10 @@ def test_second_level_residuals(n_subjects):
     model.fit(Y, design_matrix=X)
     model.compute_contrast()
 
-    assert isinstance(model.residuals(Y), Nifti1Image)
-    assert model.residuals(Y).shape == (*SHAPE[:3], n_subjects)
-    mean_residuals = model.masker_.transform(model.residuals(Y)).mean(0)
+    residuals = model.residuals_(Y)
+    assert isinstance(residuals, Nifti1Image)
+    assert residuals.shape == (*SHAPE[:3], n_subjects)
+    mean_residuals = model.masker_.transform(residuals).mean(0)
     assert_array_almost_equal(mean_residuals, 0)
 
 

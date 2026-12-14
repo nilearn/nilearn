@@ -70,15 +70,27 @@ def _check_flm_post_fit(flm, img):
 
 
 @pytest.fixture
-def fitted_model():
-    """Return a fitted FirstLevelModel on fake data."""
+def _fitted_model_and_data():
+    """Return a fitted FirstLevelModel on fake data and the data."""
     shapes, rk = [(10, 10, 10, 20)], 1
     _mask, fmri_imgs, design_matrices = generate_fake_fmri_data_and_design(
         shapes, rk
     )
     model = FirstLevelModel(minimize_memory=False)
     model.fit(fmri_imgs, design_matrices=design_matrices)
-    return model
+    return model, fmri_imgs
+
+
+@pytest.fixture
+def fitted_model(_fitted_model_and_data):
+    """Return a fitted FirstLevelModel on fake data."""
+    return _fitted_model_and_data[0]
+
+
+@pytest.fixture
+def fitted_model_data(_fitted_model_and_data):
+    """Return the data the fitted_model fixture was fitted on."""
+    return _fitted_model_and_data[1]
 
 
 def test_glm_fit_unfitted_masker(shape_4d_default):
@@ -1226,6 +1238,7 @@ def test_first_level_with_no_signal_scaling(affine_eye):
     assert flm.mask_img is False
 
 
+@pytest.mark.ai_generated
 def test_first_level_residuals(shape_4d_default):
     """Check of residuals properties."""
     mask, fmri_data, design_matrices = generate_fake_fmri_data_and_design(
@@ -1241,12 +1254,13 @@ def test_first_level_residuals(shape_4d_default):
 
     model.fit(fmri_data, design_matrices=design_matrices)
 
-    residuals = model.residuals(fmri_data)[0]
+    residuals = model.residuals_(fmri_data)[0]
     mean_residuals = model.masker_.transform(residuals).mean(0)
 
     assert_array_almost_equal(mean_residuals, 0)
 
 
+@pytest.mark.ai_generated
 def test_first_level_residuals_errors(shape_4d_default):
     """Access residuals needs fit and minimize_memory set to True."""
     mask, fmri_data, design_matrices = generate_fake_fmri_data_and_design(
@@ -1263,8 +1277,8 @@ def test_first_level_residuals_errors(shape_4d_default):
     )
     model.fit(fmri_data, design_matrices=design_matrices)
 
-    with pytest.raises(ValueError, match="To access voxelwise attributes"):
-        model.residuals(fmri_data)[0]
+    with pytest.raises(AttributeError, match="To access voxelwise attributes"):
+        model.residuals_(fmri_data)
 
     # Check that trying to access residuals without fitting
     # raises an error
@@ -1306,6 +1320,7 @@ def test_get_element_wise_attributes_should_return_as_many_as_design_matrices(
     ) == len(shapes)
 
 
+@pytest.mark.ai_generated
 def test_first_level_predictions_r_square(shape_4d_default):
     """Check r_square gives sensible values."""
     mask, fmri_data, design_matrices = generate_fake_fmri_data_and_design(
@@ -1323,9 +1338,9 @@ def test_first_level_predictions_r_square(shape_4d_default):
     )
     model.fit(fmri_data, design_matrices=design_matrices)
 
-    pred = model.predicted()[0]
+    pred = model.predicted_[0]
     data = fmri_data[0]
-    r_square_3d = model.r_square()[0]
+    r_square_3d = model.r_square_[0]
 
     y_predicted = model.masker_.transform(pred)
     y_measured = model.masker_.transform(data)
@@ -1376,6 +1391,7 @@ def test_first_level_hrf_model(hrf_model, spaces, shape_4d_default):
             model.compute_contrast(exp)
 
 
+@pytest.mark.ai_generated
 def test_glm_sample_mask(shape_4d_default):
     """Ensure the sample mask is performing correctly in GLM."""
     # use enough scans for the number of regressors
@@ -1393,6 +1409,7 @@ def test_glm_sample_mask(shape_4d_default):
 
     assert model.design_matrices_[0].shape[0] == shape[3] - 3
     assert model.predicted_[0].shape[-1] == shape[3] - 3
+    assert model.residuals_(fmri_data)[0].shape[-1] == shape[3] - 3
 
 
 def test_check_trial_type_warning(tmp_path):
@@ -1658,6 +1675,7 @@ def test_flm_compute_contrast_with_surface_data(surface_glm_data):
     assert_polymesh_equal(img.mesh, result.mesh)
 
 
+@pytest.mark.ai_generated
 def test_flm_get_element_wise_model_attribute_with_surface_data(
     surface_glm_data,
 ):
@@ -1668,8 +1686,9 @@ def test_flm_get_element_wise_model_attribute_with_surface_data(
     events = basic_paradigm()
     model.fit([img, img], events=[events, events])
 
-    assert len(model.residuals_) == 2
-    assert model.residuals_[0].shape == img.shape
+    residuals = model.residuals_([img, img])
+    assert len(residuals) == 2
+    assert residuals[0].shape == img.shape
     assert len(model.predicted_) == 2
     assert model.predicted_[0].shape == img.shape
     assert len(model.r_square_) == 2
@@ -1769,15 +1788,18 @@ def test_generate_report_threshold_unused(threshold):
         )
 
 
+@pytest.mark.ai_generated
 @pytest.mark.skipif(
     is_matplotlib_installed(),
     reason="This test is run only if matplotlib is not installed.",
 )
-def test_plot_predicted_signal_and_residuals_no_matplotlib(fitted_model):
+def test_plot_predicted_signal_and_residuals_no_matplotlib(
+    fitted_model, fitted_model_data
+):
     """Return only DataFrame with a warning if matplotlib is not installed."""
     with pytest.warns(ImportWarning, match="Matplotlib is not installed"):
         result, fig = fitted_model.plot_predicted_signal_and_residuals(
-            coords=(1, 1, 1)
+            Y=fitted_model_data, coords=(1, 1, 1)
         )
 
     assert all(isinstance(x, pd.DataFrame) for x in result)
@@ -1789,10 +1811,15 @@ def test_plot_predicted_signal_and_residuals_no_matplotlib(fitted_model):
     assert fig is None
 
 
-def test_plot_predicted_signal_and_residuals_multiple_coords(fitted_model):
+@pytest.mark.ai_generated
+def test_plot_predicted_signal_and_residuals_multiple_coords(
+    fitted_model, fitted_model_data
+):
     """Test with multiple coords via NiftiSpheresMasker."""
     masker = NiftiSpheresMasker([(1, 1, 1), (7, 7, 7)], radius=1.0)
-    df, _ = fitted_model.plot_predicted_signal_and_residuals(mask=masker)
+    df, _ = fitted_model.plot_predicted_signal_and_residuals(
+        Y=fitted_model_data, mask=masker
+    )
 
     assert all(isinstance(x, pd.DataFrame) for x in df)
     assert df[0].columns.to_list() == [
@@ -1807,15 +1834,18 @@ def test_plot_predicted_signal_and_residuals_multiple_coords(fitted_model):
     ]
 
 
+@pytest.mark.ai_generated
 def test_plot_predicted_signal_and_residuals_mask_img(
-    fitted_model, surface_glm_data, surf_label_img
+    fitted_model, fitted_model_data, surface_glm_data, surf_label_img
 ):
     """Test passing mask img to rely on a label masker.
 
     We do it both with volume and surface data.
     """
     mask = NiftiLabelsMasker(fitted_model.mask_img_, labels=["Whole brain"])
-    df, _ = fitted_model.plot_predicted_signal_and_residuals(mask=mask)
+    df, _ = fitted_model.plot_predicted_signal_and_residuals(
+        Y=fitted_model_data, mask=mask
+    )
 
     assert all(isinstance(x, pd.DataFrame) for x in df)
     assert df[0].columns.to_list() == [
@@ -1828,7 +1858,9 @@ def test_plot_predicted_signal_and_residuals_mask_img(
     model = FirstLevelModel(minimize_memory=False)
     model.fit(img, design_matrices=des)
 
-    df, _ = model.plot_predicted_signal_and_residuals(mask=surf_label_img)
+    df, _ = model.plot_predicted_signal_and_residuals(
+        Y=img, mask=surf_label_img
+    )
 
     assert all(isinstance(x, pd.DataFrame) for x in df)
     assert df[0].columns.to_list() == [
@@ -1838,7 +1870,10 @@ def test_plot_predicted_signal_and_residuals_mask_img(
     ]
 
 
-def test_plot_predicted_signal_and_residuals_warnings(fitted_model):
+@pytest.mark.ai_generated
+def test_plot_predicted_signal_and_residuals_warnings(
+    fitted_model, fitted_model_data
+):
     """Test warnings."""
     masker = NiftiSpheresMasker([(1, 1, 1)], radius=1.0)
     coords = [(1, 1, 1)]
@@ -1846,7 +1881,7 @@ def test_plot_predicted_signal_and_residuals_warnings(fitted_model):
         UserWarning, match="You provided both 'mask' and 'coords'"
     ):
         fitted_model.plot_predicted_signal_and_residuals(
-            mask=masker, coords=coords
+            Y=fitted_model_data, mask=masker, coords=coords
         )
 
 
