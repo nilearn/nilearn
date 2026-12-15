@@ -4,20 +4,19 @@ import json
 
 import numpy as np
 from matplotlib import cm as mpl_cm
-from scipy import sparse
+from scipy.sparse import coo_array
 
 from nilearn import DEFAULT_DIVERGING_CMAP
+from nilearn._assets import get_template
 from nilearn._utils.docs import fill_doc
 from nilearn._utils.html_document import HTMLDocument
-from nilearn._utils.param_validation import check_params
+from nilearn._utils.param_validation import (
+    check_is_of_allowed_type,
+    check_params,
+)
 from nilearn.datasets import fetch_surf_fsaverage
 from nilearn.plotting._engine_utils import colorscale, to_color_strings
-from nilearn.plotting.js_plotting_utils import (
-    add_js_lib,
-    encode,
-    get_html_template,
-    mesh_to_plotly,
-)
+from nilearn.plotting.js_plotting_utils import encode, mesh_to_plotly
 
 
 class ConnectomeView(HTMLDocument):  # noqa: D101
@@ -39,7 +38,7 @@ def _encode_coordinates(coords, prefix):
     Returns
     -------
     coordinates : :obj:`dict`
-        Dictionary containing base64 values for each axis
+        Dictionary containing base64 values for each axis.
     """
     coords = np.asarray(coords, dtype="<f4")
     marker_x, marker_y, marker_z = coords.T
@@ -98,7 +97,7 @@ def _prepare_colors_for_markers(marker_color, number_of_nodes):
     Returns
     -------
     markers_colors : :obj:`list`
-        List of `number_of_nodes` colors as hexadecimal values
+        List of `number_of_nodes` colors as hexadecimal values.
     """
     if isinstance(marker_color, str) and marker_color == "auto":
         colors = mpl_cm.viridis(np.linspace(0, 1, number_of_nodes))
@@ -110,6 +109,7 @@ def _prepare_colors_for_markers(marker_color, number_of_nodes):
     return to_color_strings(colors)
 
 
+@fill_doc
 def _prepare_lines_metadata(
     adjacency_matrix, coords, threshold, cmap, symmetric_cmap
 ):
@@ -128,7 +128,7 @@ def _prepare_lines_metadata(
         If it is a number only connections of amplitude greater
         than threshold will be shown.
         If it is a string it must finish with a percent sign,
-        e.g. "25.3%", and only connections of amplitude above the
+        e.g. "25.3%%", and only connections of amplitude above the
         given percentile will be shown.
 
     %(cmap)s
@@ -139,7 +139,7 @@ def _prepare_lines_metadata(
     Returns
     -------
     coordinates : :obj:`dict`
-        Dictionary containing base64 values for each axis
+        Dictionary containing base64 values for each axis.
     """
     adjacency_matrix = np.nan_to_num(adjacency_matrix, copy=True)
     colors = colorscale(
@@ -157,7 +157,7 @@ def _prepare_lines_metadata(
         adjacency_matrix[
             np.abs(adjacency_matrix) <= colors["abs_threshold"]
         ] = 0
-    s = sparse.coo_matrix(adjacency_matrix)
+    s = coo_array(adjacency_matrix)
     nodes = np.asarray([s.row, s.col], dtype=int).T
     edges = np.arange(len(nodes))
     path_edges, path_nodes = _prepare_line(edges, nodes)
@@ -222,24 +222,21 @@ def _get_connectome(
     }
 
 
-def _make_connectome_html(connectome_info, embed_js=True):
+def _make_connectome_html(connectome_info) -> ConnectomeView:
     plot_info = {"connectome": connectome_info}
     mesh = fetch_surf_fsaverage()
     for hemi in ["pial_left", "pial_right"]:
         plot_info[hemi] = mesh_to_plotly(mesh[hemi])
-    as_json = json.dumps(plot_info)
-    as_html = get_html_template(
-        "connectome_plot_template.html"
-    ).safe_substitute(
-        {
-            "INSERT_CONNECTOME_JSON_HERE": as_json,
-            "INSERT_PAGE_TITLE_HERE": (
-                connectome_info["title"] or "Connectome plot"
-            ),
-        }
+
+    connectome_plot_tpl = get_template("html/plotting/connectome_plot.jinja")
+
+    html_view = connectome_plot_tpl.render(
+        page_title=connectome_info["title"] or "Connectome plot",
+        connectome_json=json.dumps(plot_info),
+        display_footer='style="display: none"',
     )
-    as_html = add_js_lib(as_html, embed_js=embed_js)
-    return ConnectomeView(as_html)
+
+    return ConnectomeView(html_view)
 
 
 @fill_doc
@@ -248,7 +245,7 @@ def view_connectome(
     node_coords,
     edge_threshold=None,
     edge_cmap=DEFAULT_DIVERGING_CMAP,
-    symmetric_cmap=True,
+    symmetric_cmap: bool = True,
     linewidth=6.0,
     node_color="auto",
     node_size=3.0,
@@ -257,7 +254,8 @@ def view_connectome(
     colorbar_fontsize=25,
     title=None,
     title_fontsize=25,
-):
+    node_labels=None,
+) -> ConnectomeView:
     """Insert a 3d plot of a connectome into an HTML page.
 
     Parameters
@@ -276,7 +274,7 @@ def view_connectome(
         If it is a number only connections of amplitude greater
         than threshold will be shown.
         If it is a string it must finish with a percent sign,
-        e.g. "25.3%%", and only connections of amplitude above the
+        e.g. "25.3%%", and only the edges with a abs(value) above
         given percentile will be shown.
 
     edge_cmap : :obj:`str` or matplotlib colormap, default="RdBu_r"
@@ -305,6 +303,12 @@ def view_connectome(
     title_fontsize : :obj:`int`, default=25
         Fontsize of the title.
 
+    node_labels : :obj:`list` of :obj:`str` of len=(n_nodes)\
+        or None, default=None
+        Labels for the nodes.
+
+        .. nilearn_versionadded:: 0.14.0
+
     Returns
     -------
     ConnectomeView : plot of the connectome.
@@ -326,10 +330,10 @@ def view_connectome(
     nilearn.plotting.view_surf, nilearn.plotting.view_img_on_surf:
         interactive view of statistical maps or surface atlases on the cortical
         surface.
-
     """
     check_params(locals())
     node_coords = np.asarray(node_coords)
+    n_nodes = node_coords.shape[0]
 
     connectome_info = _get_connectome(
         adjacency_matrix,
@@ -346,6 +350,18 @@ def view_connectome(
     connectome_info["cbar_fontsize"] = colorbar_fontsize
     connectome_info["title"] = title
     connectome_info["title_fontsize"] = title_fontsize
+
+    if node_labels is None:
+        node_labels = [""] * n_nodes
+    else:
+        check_is_of_allowed_type(node_labels, (list), "node_labels")
+        if len(node_labels) != n_nodes:
+            raise ValueError(
+                f"'node_labels' has {len(node_labels)} items, "
+                f"but {n_nodes} were expected."
+            )
+
+    connectome_info["marker_labels"] = node_labels
     return _make_connectome_html(connectome_info)
 
 
@@ -357,7 +373,7 @@ def view_markers(
     marker_labels=None,
     title=None,
     title_fontsize=25,
-):
+) -> ConnectomeView:
     """Insert a 3d plot of markers in a brain into an HTML page.
 
     Parameters
@@ -404,7 +420,6 @@ def view_markers(
     nilearn.plotting.view_surf, nilearn.plotting.view_img_on_surf:
         interactive view of statistical maps or surface atlases on the cortical
         surface.
-
     """
     check_params(locals())
 

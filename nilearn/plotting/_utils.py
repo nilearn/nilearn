@@ -1,20 +1,69 @@
+import contextlib
 from itertools import pairwise
 from numbers import Number
+from typing import Literal
 from warnings import warn
 
 import numpy as np
 
 from nilearn._utils.logger import find_stack_level
+from nilearn._utils.versions import (
+    OPTIONAL_MATPLOTLIB_MIN_VERSION,
+    compare_version,
+)
 
-DEFAULT_ENGINE = "matplotlib"
+DEFAULT_ENGINE: Literal["matplotlib"] = "matplotlib"
 DEFAULT_TICK_FORMAT = "%.2g"
 
 
+def set_mpl_backend() -> None:
+    """Check if matplotlib is installed.
+
+    If installed, check if the installed version complies with the minimum
+    supported matplotlib version. If it does not, raise error; otherwise set
+    the matplotlib backend.
+
+    If current backend is not usable, switch to default "Agg" backend.
+    """
+    with contextlib.suppress(ImportError):
+        import matplotlib
+
+    # When matplotlib was successfully imported we need to check
+    # that the version is greater that the minimum required one
+    mpl_version = getattr(matplotlib, "__version__", "0.0.0")
+    if not compare_version(mpl_version, ">=", OPTIONAL_MATPLOTLIB_MIN_VERSION):
+        raise ImportError(
+            f"A matplotlib version of at least "
+            f"{OPTIONAL_MATPLOTLIB_MIN_VERSION} "
+            f"is required to use nilearn. {mpl_version} was found. "
+            f"Please upgrade matplotlib."
+        )
+    current_backend = matplotlib.get_backend().lower()
+
+    try:
+        # Making sure the current backend is usable by matplotlib
+        matplotlib.use(current_backend)
+    except Exception:
+        # If not, switching to default agg backend
+        matplotlib.use("Agg")
+    new_backend = matplotlib.get_backend().lower()
+
+    if new_backend != current_backend:
+        # Matplotlib backend has been changed, let's warn the user
+        warn(
+            f"Backend changed to {new_backend}...",
+            stacklevel=find_stack_level(),
+        )
+
+
 def engine_warning(engine: str) -> None:
+    option = "plotting"
+    if engine == "plotly":
+        option = "matplolib, plotly"
     message = (
         f"'{engine}' is not installed. To be able to use '{engine}' as "
         "plotting engine for 'nilearn.plotting' package:\n"
-        " pip install 'nilearn[plotting]'"
+        f" pip install 'nilearn[{option}]'"
     )
     warn(message, stacklevel=find_stack_level())
 
@@ -70,6 +119,16 @@ def _remove_close_values(ticks, step_size, threshold, vmin, vmax):
                     # otherwise remove 0 if it is not vmin or vmax
                 elif vmin != 0 and vmax != 0:
                     value_to_remove = 0
+
+            # if one of the ticks is 0 and the other is vmin or vmax
+            # remove 0 (unless it is vmin or vmax itself)
+            if (
+                value_to_remove is None
+                and 0 in (a, b)
+                and vmin != 0
+                and vmax != 0
+            ):
+                value_to_remove = 0
             if value_to_remove is not None:
                 ticks = np.delete(ticks, np.where(ticks == value_to_remove))
     return ticks
@@ -87,22 +146,22 @@ def get_cbar_ticks(
 
     Parameters
     ----------
-    vmin: :obj:`float`
+    vmin : :obj:`float`
         minimum value for the colorbar, should not be None
-    vmax: :obj:`float`
+    vmax : :obj:`float`
         maximum value for the colorbar, should not be None
-    threshold: :obj:`float`, :obj:`int` or None
+    threshold : :obj:`float`, :obj:`int` or None
         threshold value
-    n_ticks: :obj:`int`
+    n_ticks : :obj:`int`
         number of tick values to return
-    tick_format: :obj:`str`, default="%.2g"
+    tick_format : :obj:`str`, default="%.2g"
         formatting to be used for colorbar ticks
 
     Returns
     -------
     :class:`~numpy.ndarray`
-        an array with ``n_ticks`` elements if ``vmin`` != ``vmax``, else array
-        with one element.
+        An array with ``n_ticks`` elements if ``vmin`` != ``vmax``,
+        else array with one element.
     """
     f_vmin = float(tick_format % vmin)
     f_vmax = float(tick_format % vmax)

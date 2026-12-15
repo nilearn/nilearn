@@ -13,6 +13,7 @@ from collections.abc import Container
 from copy import copy, deepcopy
 from pathlib import Path
 from tempfile import mkdtemp
+from typing import Any, Literal
 from urllib.parse import urlencode, urljoin
 
 import numpy as np
@@ -26,14 +27,15 @@ from nilearn._utils.param_validation import (
     check_parameter_in_allowed,
     check_params,
 )
-from nilearn.image import resample_img
-
-from ._utils import (
+from nilearn._utils.versions import sparray_context
+from nilearn.datasets._utils import (
     fetch_single_file,
     get_dataset_descr,
     get_dataset_dir,
     logger,
 )
+from nilearn.image import resample_img
+from nilearn.nilearn_typing import DataDir, TypedBunch, Verbose
 
 _NEUROVAULT_BASE_URL = "https://neurovault.org/api/"
 _NEUROVAULT_COLLECTIONS_URL = urljoin(_NEUROVAULT_BASE_URL, "collections/")
@@ -88,7 +90,6 @@ class _SpecialValue:
     Derived classes should override ``__eq__`` in order to create
     objects that can be used for comparisons to particular sets of
     values in filters.
-
     """
 
     def __eq__(self, other):
@@ -142,7 +143,6 @@ class IsNull(_SpecialValue):
     True
     >>> null == "a"
     False
-
     """
 
     def __eq__(self, other):
@@ -182,7 +182,6 @@ class NotNull(_SpecialValue):
     False
     >>> not_null == "a"
     True
-
     """
 
     def __eq__(self, other):
@@ -224,7 +223,6 @@ class NotEqual(_SpecialValue):
     False
     >>> not_0 == "0"
     True
-
     """
 
     def __init__(self, negated):
@@ -287,7 +285,6 @@ class GreaterOrEqual(_OrderComp):
     True
     >>> nonnegative == 0.1
     True
-
     """
 
     def _eq_impl(self, other):
@@ -331,7 +328,6 @@ class GreaterThan(_OrderComp):
     True
     >>> positive == -1.0
     False
-
     """
 
     def _eq_impl(self, other):
@@ -375,7 +371,6 @@ class LessOrEqual(_OrderComp):
     True
     >>> nonpositive == 1.0
     False
-
     """
 
     def _eq_impl(self, other):
@@ -419,7 +414,6 @@ class LessThan(_OrderComp):
     False
     >>> negative == 1.0
     False
-
     """
 
     def _eq_impl(self, other):
@@ -461,7 +455,6 @@ class IsIn(_SpecialValue):
     True
     >>> vowels == "b"
     False
-
     """
 
     def __init__(self, *accepted):
@@ -509,7 +502,6 @@ class NotIn(_SpecialValue):
     True
     >>> consonants == "a"
     False
-
     """
 
     def __init__(self, *rejected):
@@ -558,7 +550,6 @@ class Contains(_SpecialValue):
     True
     >>> "smiling face vs frowning face" == contains
     False
-
     """
 
     def __init__(self, *must_be_contained):
@@ -611,7 +602,6 @@ class NotContains(_SpecialValue):
     False
     >>> no_garbage == "good image"
     True
-
     """
 
     def __init__(self, *must_not_be_contained):
@@ -637,9 +627,12 @@ class Pattern(_SpecialValue):
     to, any value for which ``re.match(pattern, value, flags)`` is
     ``True``.
 
+    See the documentation for the standard library ``re`` module for
+    more information.
+
     Parameters
     ----------
-    pattern : str
+    pattern : :obj:`str`
         The pattern to try to match to candidates.
 
     flags : int, default=0
@@ -661,8 +654,6 @@ class Pattern(_SpecialValue):
     nilearn.datasets.neurovault.Contains,
     nilearn.datasets.neurovault.NotContains.
 
-    Documentation for standard library ``re`` module.
-
     Examples
     --------
     >>> from nilearn.datasets.neurovault import Pattern
@@ -671,7 +662,6 @@ class Pattern(_SpecialValue):
     True
     >>> "ak05e" == poker
     False
-
     """
 
     def __init__(self, pattern, flags=0):
@@ -733,8 +723,9 @@ class ResultFilter:
         A ``metadata`` dictionary will be blocked by the filter if
         `callable_filter` does not return ``True`` for ``metadata``.
 
-    As an alternative to the `query_terms` dictionary parameter,
-    key, value pairs can be passed as keyword arguments.
+    kwargs :
+        As an alternative to the `query_terms` dictionary parameter,
+        key, value pairs can be passed as keyword arguments.
 
     Attributes
     ----------
@@ -743,7 +734,7 @@ class ResultFilter:
         ``metadata[key] == value`` for each ``key``, ``value`` pair in
         `query_terms_`.
 
-    callable_filters_ : list of callables
+    callable_filters_ : :obj:`list` of callables
         In addition to ``(key, value)`` pairs, we can use this
         attribute to specify more elaborate requirements. Called with
         a dict representing metadata for an image or collection, each
@@ -777,7 +768,6 @@ class ResultFilter:
     True
     >>> filt({"a": 0, "b": 0})
     False
-
     """
 
     def __init__(
@@ -803,7 +793,6 @@ class ResultFilter:
         bool
             ``True`` if `candidate` passes through the filter and ``False``
             otherwise.
-
         """
         for key, value in self.query_terms_.items():
             if value != candidate.get(key):
@@ -813,35 +802,25 @@ class ResultFilter:
             for callable_filter in self.callable_filters_
         )
 
-    def OR(self, other_filter):  # noqa: N802
+    def OR(self, other_filter) -> "ResultFilter":  # noqa: N802
         """Implement the OR operator between two filters."""
         filt1, filt2 = deepcopy(self), deepcopy(other_filter)
-        new_filter = ResultFilter(
-            callable_filter=lambda r: filt1(r) or filt2(r)
-        )
-        return new_filter
+        return ResultFilter(callable_filter=lambda r: filt1(r) or filt2(r))
 
-    def AND(self, other_filter):  # noqa: N802
+    def AND(self, other_filter) -> "ResultFilter":  # noqa: N802
         """Implement the AND operator between two filters."""
         filt1, filt2 = deepcopy(self), deepcopy(other_filter)
-        new_filter = ResultFilter(
-            callable_filter=lambda r: filt1(r) and filt2(r)
-        )
-        return new_filter
+        return ResultFilter(callable_filter=lambda r: filt1(r) and filt2(r))
 
-    def XOR(self, other_filter):  # noqa: N802
+    def XOR(self, other_filter) -> "ResultFilter":  # noqa: N802
         """Implement the XOR operator between two filters."""
         filt1, filt2 = deepcopy(self), deepcopy(other_filter)
-        new_filter = ResultFilter(
-            callable_filter=lambda r: filt1(r) != filt2(r)
-        )
-        return new_filter
+        return ResultFilter(callable_filter=lambda r: filt1(r) != filt2(r))
 
-    def NOT(self):  # noqa: N802
+    def NOT(self) -> "ResultFilter":  # noqa: N802
         """Implement the NOT operator between two filters."""
         filt = deepcopy(self)
-        new_filter = ResultFilter(callable_filter=lambda r: not filt(r))
-        return new_filter
+        return ResultFilter(callable_filter=lambda r: not filt(r))
 
     def __getitem__(self, item):
         """Get item from query_terms_."""
@@ -856,14 +835,13 @@ class ResultFilter:
         if item in self.query_terms_:
             del self.query_terms_[item]
 
-    def add_filter(self, callable_filter):
+    def add_filter(self, callable_filter) -> None:
         """Add a function to the callable_filters_.
 
         After a call add_filter(additional_filt), in addition to all
         the previous requirements, a candidate must also verify
         additional_filt(candidate) in order to pass through the
         filter.
-
         """
         self.callable_filters_.append(callable_filter)
 
@@ -883,9 +861,8 @@ class _TemporaryDirectory:
 
     Attributes
     ----------
-    temp_dir_ : str or None
+    temp_dir_ : :obj:`str` or None
         location of temporary directory or None if not created.
-
     """
 
     def __init__(self):
@@ -907,7 +884,7 @@ def _append_filters_to_query(query, filters):
 
     Parameters
     ----------
-    query : str
+    query : :obj:`str`
         URL to which the filters should be appended
 
     filters : dict or sequence of pairs
@@ -924,7 +901,6 @@ def _append_filters_to_query(query, filters):
     directly to that id,
     e.g. 'https://neurovault.org/api/collections/40', and the other
     filters are ignored.
-
     """
     if not filters:
         return query
@@ -934,6 +910,7 @@ def _append_filters_to_query(query, filters):
     return new_query
 
 
+@fill_doc
 def _get_batch(query, prefix_msg="", timeout=_DEFAULT_TIME_OUT, verbose=3):
     """Given an URL, get the HTTP response and transform it to python dict.
 
@@ -942,13 +919,13 @@ def _get_batch(query, prefix_msg="", timeout=_DEFAULT_TIME_OUT, verbose=3):
 
     Parameters
     ----------
-    query : str
+    query : :obj:`str`
         The URL from which to get data.
 
-    prefix_msg : str, default=''
+    prefix_msg : :obj:`str`, default=''
         Prefix for all log messages.
 
-    timeout : float, default=_DEFAULT_TIME_OUT
+    timeout : :obj:`float`, default=_DEFAULT_TIME_OUT
         Timeout in seconds.
 
     %(verbose3)s
@@ -966,7 +943,6 @@ def _get_batch(query, prefix_msg="", timeout=_DEFAULT_TIME_OUT, verbose=3):
     ValueError
         If the response could not be decoded, was not json, or did not contain
         either 'id' (single result), or 'results' and 'count' (actual batch).
-
     """
     session = _requests_session()
     req = requests.Request(
@@ -1016,6 +992,7 @@ def _get_batch(query, prefix_msg="", timeout=_DEFAULT_TIME_OUT, verbose=3):
     return batch
 
 
+@fill_doc
 def _scroll_server_results(
     url,
     local_filter=_empty_filter,
@@ -1030,7 +1007,7 @@ def _scroll_server_results(
 
     Parameters
     ----------
-    url : str
+    url : :obj:`str`
         The base url (without the filters) from which to get data.
 
     local_filter : callable, default=_empty_filter
@@ -1051,10 +1028,10 @@ def _scroll_server_results(
         in batches. batch_size is used to choose the (maximum) number of
         elements in a batch. If None, ``_DEFAULT_BATCH_SIZE`` is used.
 
-    prefix_msg : str, default=''
+    prefix_msg : :obj:`str`, default=''
         Prefix for all log messages.
 
-    timeout : float, default=_DEFAULT_TIME_OUT
+    timeout : :obj:`float`, default=_DEFAULT_TIME_OUT
         Timeout in seconds.
 
     %(verbose3)s
@@ -1067,7 +1044,6 @@ def _scroll_server_results(
     None
         Once for each batch that could not be downloaded or decoded,
         to indicate a failure.
-
     """
     query = _append_filters_to_query(url, query_terms)
     if batch_size is None:
@@ -1106,6 +1082,7 @@ def _scroll_server_results(
                     yield result
 
 
+@fill_doc
 def _yield_from_url_list(url_list, timeout=_DEFAULT_TIME_OUT, verbose=3):
     """Get metadata coming from an explicit list of URLs.
 
@@ -1117,7 +1094,7 @@ def _yield_from_url_list(url_list, timeout=_DEFAULT_TIME_OUT, verbose=3):
     url_list : Container of str
         URLs from which to get data
 
-    timeout : float, default=_DEFAULT_TIME_OUT
+    timeout : :obj:`float`, default=_DEFAULT_TIME_OUT
         Timeout in seconds.
 
     %(verbose3)s
@@ -1129,7 +1106,6 @@ def _yield_from_url_list(url_list, timeout=_DEFAULT_TIME_OUT, verbose=3):
 
     None
         Once for each URL that resulted in an error, to signify failure.
-
     """
     for url in url_list:
         try:
@@ -1141,6 +1117,7 @@ def _yield_from_url_list(url_list, timeout=_DEFAULT_TIME_OUT, verbose=3):
             yield batch["results"][0]
 
 
+@fill_doc
 def _simple_download(url, target_file, temp_dir, verbose=3):
     """Wrap around ``utils.fetch_single_file``.
 
@@ -1148,10 +1125,10 @@ def _simple_download(url, target_file, temp_dir, verbose=3):
 
     Parameters
     ----------
-    url : str
+    url : :obj:`str`
         URL of the file to download.
 
-    target_file : str
+    target_file : :obj:`str`
         Location of the downloaded file on filesystem.
 
     temp_dir : pathlib.Path
@@ -1161,7 +1138,7 @@ def _simple_download(url, target_file, temp_dir, verbose=3):
 
     Returns
     -------
-    target_file : str
+    target_file : :obj:`str`
         The location in which the file was downloaded.
 
     Raises
@@ -1172,7 +1149,6 @@ def _simple_download(url, target_file, temp_dir, verbose=3):
     See Also
     --------
     nilearn.datasets._utils.fetch_single_file
-
     """
     logger.log(
         f"Downloading file: {url}",
@@ -1216,8 +1192,9 @@ def neurosynth_words_vectorized(word_files, verbose=3, **kwargs):
 
     %(verbose3)s
 
-    Keyword arguments are passed on to
-    ``sklearn.feature_extraction.DictVectorizer``.
+    kwargs :
+        Keyword arguments are passed on to
+        ``sklearn.feature_extraction.DictVectorizer``.
 
     Returns
     -------
@@ -1229,13 +1206,12 @@ def neurosynth_words_vectorized(word_files, verbose=3, **kwargs):
         `vocabulary[j]` for image ``i``.  This matrix is computed by
         an ``sklearn.feature_extraction.DictVectorizer`` instance.
 
-    vocabulary : list of str
+    vocabulary : :obj:`list` of str
         A list of all the words encountered in the word files.
 
     See Also
     --------
     sklearn.feature_extraction.DictVectorizer
-
     """
     check_params(locals())
 
@@ -1267,7 +1243,8 @@ def neurosynth_words_vectorized(word_files, verbose=3, **kwargs):
         )
         return None, None
     vectorizer = DictVectorizer(**kwargs)
-    frequencies = vectorizer.fit_transform(words).toarray()
+    with sparray_context():
+        frequencies = vectorizer.fit_transform(words).toarray()
     vocabulary = np.asarray(vectorizer.feature_names_)
     logger.log(
         f"Computing word features done; vocabulary size: {vocabulary.size}",
@@ -1296,7 +1273,6 @@ def _remove_none_strings(metadata):
     metadata : dict
         Original metadata in which strings representing null values
         have been replaced by ``None``.
-
     """
     metadata = metadata.copy()
     for key, value in metadata.items():
@@ -1307,7 +1283,7 @@ def _remove_none_strings(metadata):
     return metadata
 
 
-def _write_metadata(metadata, file_name):
+def _write_metadata(metadata, file_name) -> None:
     """Save metadata to disk.
 
     Absolute paths are not written; they are recomputed using the
@@ -1320,9 +1296,8 @@ def _write_metadata(metadata, file_name):
         Dictionary representing metadata for a file or a
         collection. Any key containing 'absolute' is ignored.
 
-    file_name : str or pathlib.Path
+    file_name : :obj:`str` or pathlib.Path
         Path to the file in which to write the data.
-
     """
     metadata = {k: v for k, v in metadata.items() if "absolute" not in k}
 
@@ -1350,7 +1325,7 @@ def _add_absolute_paths(root_dir, metadata, force=True):
         relative path and the corresponding absolute path is added to
         the dictionary.
 
-    force : bool, default=True
+    force : :obj:`bool`, default=True
         If ``True``, if an absolute path is already present in the
         metadata, it is replaced with the recomputed value. If
         ``False``, already specified absolute paths have priority.
@@ -1359,7 +1334,6 @@ def _add_absolute_paths(root_dir, metadata, force=True):
     -------
     metadata : dict
         The metadata enriched with absolute paths.
-
     """
     absolute_paths = {}
     for name, value in metadata.items():
@@ -1381,7 +1355,7 @@ def _json_from_file(file_name):
 
     Parameters
     ----------
-    file_name : str or pathlib.Path
+    file_name : :obj:`str` or pathlib.Path
     """
     with Path(file_name).open("rb") as dumped:
         loaded = json.loads(dumped.read().decode("utf-8"))
@@ -1393,9 +1367,9 @@ def _json_add_collection_dir(file_name, force=True):
 
     Parameters
     ----------
-    file_name : str or pathlib.Path
+    file_name : :obj:`str` or pathlib.Path
 
-    force : bool
+    force : :obj:`bool`
     """
     file_name = Path(file_name)
     loaded = _json_from_file(file_name)
@@ -1440,7 +1414,6 @@ def _download_collection(collection, download_params):
     -------
     collection : dict
         Collection metadata, with local path added to it.
-
     """
     if collection is None:
         return None
@@ -1481,7 +1454,6 @@ def _fetch_collection_for_image(image_info, download_params):
     -------
     collection : dict
         The collection metadata.
-
     """
     collection_id = image_info["collection_id"]
     collection_relative_path = f"collection_{collection_id}"
@@ -1523,7 +1495,6 @@ def _download_image_nii_file(image_info, collection, download_params):
 
     collection : dict
         Corresponding collection metadata with local paths added to it.
-
     """
     image_info = image_info.copy()
     image_id = image_info["id"]
@@ -1618,7 +1589,6 @@ def _download_image_terms(image_info, collection, download_params):
 
     collection : dict
         Corresponding collection metadata.
-
     """
     if not download_params["fetch_neurosynth_words"]:
         return image_info, collection
@@ -1680,7 +1650,6 @@ def _download_image(image_info, download_params):
     -------
     image_info : dict
         Image metadata with local paths added to it.
-
     """
     if image_info is None:
         return None
@@ -1721,7 +1690,6 @@ def _update_image(image_info, download_params):
     -------
     image_info : dict
         Image metadata.
-
     """
     if not download_params["write_ok"]:
         return image_info
@@ -1768,7 +1736,6 @@ def _scroll_local(download_params):
 
     collection : dict
         Metadata for the corresponding collection.
-
     """
     logger.log(
         "Reading local neurovault data.",
@@ -1837,7 +1804,6 @@ def _scroll_collection(collection, download_params):
     Notes
     -----
     ``image`` can be ``None`` to signify a failed download.
-
     """
     if collection is None:
         yield None
@@ -1915,7 +1881,6 @@ def _scroll_filtered(download_params):
     -----
     ``image``, ``collection`` can be ``None``, ``None`` to signify a
     failed download.
-
     """
     logger.log(
         "Reading server neurovault data.",
@@ -1973,7 +1938,6 @@ def _scroll_collection_ids(download_params):
     -----
     ``image``, ``collection`` can be ``None``, ``None`` to signify a
     failed download.
-
     """
     collection_urls = [
         urljoin(_NEUROVAULT_COLLECTIONS_URL, str(col_id))
@@ -2023,7 +1987,6 @@ def _scroll_image_ids(download_params):
     -----
     ``image``, ``collection`` can be ``None``, ``None`` to signify a
     failed download.
-
     """
     image_urls = [
         urljoin(_NEUROVAULT_IMAGES_URL, str(im_id))
@@ -2067,7 +2030,6 @@ def _scroll_explicit(download_params):
     -----
     ``image``, ``collection`` can be ``None``, ``None`` to signify a
     failed download.
-
     """
     download_params["wanted_collection_ids"] = set(
         download_params["wanted_collection_ids"]
@@ -2121,7 +2083,6 @@ def _scroll(download_params):
         - Or a max number of images has been specified by user and
           reached.
         - Or too many downloads have failed in a row.
-
     """
     scroll_modes = {"filtered": _scroll_filtered, "explicit": _scroll_explicit}
     if download_params["max_images"] == 0:
@@ -2191,7 +2152,6 @@ def _move_unknown_terms_to_local_filter(
     Some filters are available on the server and can be inserted into
     the URL query. The rest will have to be applied on metadata
     locally.
-
     """
     local_terms, server_terms = _split_terms(terms, available_on_server)
     local_filter = ResultFilter(query_terms=local_terms).AND(local_filter)
@@ -2213,7 +2173,6 @@ def basic_image_terms():
         - It is thresholded.
         - Its map type is one of "ROI/mask", "anatomical", or "parcellation".
         - Its image type is "atlas"
-
     """
     return {
         "not_mni": False,
@@ -2231,7 +2190,6 @@ def _move_col_id(im_terms, col_terms):
 
     This makes specifying the collection id as a keyword argument for
     ``fetch_neurovault`` efficient.
-
     """
     if "collection_id" not in im_terms:
         return im_terms, col_terms
@@ -2375,7 +2333,6 @@ def _prepare_download_params(download_params):
     whether we are downloading a set of collections and images
     explicitly specified by the user (by id), or we are downloading
     all the collections and images that match certain filters.
-
     """
     if (
         download_params["wanted_collection_ids"] is not None
@@ -2390,7 +2347,6 @@ def _result_list_to_bunch(result_list, download_params):
 
     If necessary, a vocabulary list and a matrix of vectorized tags are
     added.
-
     """
     if not result_list:
         images_meta, collections_meta = [], []
@@ -2452,8 +2408,8 @@ def _fetch_neurovault_implementation(
     image_filter=_empty_filter,
     collection_ids=None,
     image_ids=None,
-    mode="download_new",
-    data_dir=None,
+    mode: Literal["download_new", "overwrite", "offline"] = "download_new",
+    data_dir: DataDir = None,
     fetch_neurosynth_words=False,
     resample=False,
     interpolation="continuous",
@@ -2506,20 +2462,21 @@ def _fetch_neurovault_implementation(
 
 @fill_doc
 def fetch_neurovault(
-    max_images=_DEFAULT_MAX_IMAGES,
-    collection_terms=None,
+    max_images: int = _DEFAULT_MAX_IMAGES,
+    collection_terms: dict | None = None,
     collection_filter=_empty_filter,
-    image_terms=None,
+    image_terms: dict | None = None,
     image_filter=_empty_filter,
-    mode="download_new",
-    data_dir=None,
-    fetch_neurosynth_words=False,
-    resample=False,
-    vectorize_words=True,
-    timeout=_DEFAULT_TIME_OUT,
-    verbose=3,
+    mode: Literal["download_new", "overwrite", "offline"] = "download_new",
+    data_dir: DataDir = None,
+    fetch_neurosynth_words: bool = False,
+    resample: bool = False,
+    interpolation: Literal["continuous", "linear", "nearest"] = "continuous",
+    vectorize_words: bool = True,
+    timeout: float = _DEFAULT_TIME_OUT,
+    verbose: Verbose = 3,
     **kwarg_image_filters,
-):
+) -> TypedBunch[str, Any]:
     """Download data from neurovault.org that match certain criteria.
 
     Any downloaded data is saved on the local disk and subsequent
@@ -2692,7 +2649,6 @@ def fetch_neurovault(
         fetch_neurovault(
             max_images=None, mode="overwrite", modify_date=GreaterThan(newest)
         )
-
     """
     check_params(locals())
 
@@ -2745,6 +2701,7 @@ def fetch_neurovault(
         data_dir=data_dir,
         fetch_neurosynth_words=fetch_neurosynth_words,
         resample=resample,
+        interpolation=interpolation,
         vectorize_words=vectorize_words,
         timeout=timeout,
         verbose=verbose,
@@ -2756,14 +2713,14 @@ def fetch_neurovault(
 def fetch_neurovault_ids(
     collection_ids=(),
     image_ids=(),
-    mode="download_new",
-    data_dir=None,
-    fetch_neurosynth_words=False,
-    resample=False,
-    vectorize_words=True,
-    timeout=_DEFAULT_TIME_OUT,
-    verbose=3,
-):
+    mode: Literal["download_new", "overwrite", "offline"] = "download_new",
+    data_dir: DataDir = None,
+    fetch_neurosynth_words: bool = False,
+    resample: bool = False,
+    vectorize_words: bool = True,
+    timeout: float = _DEFAULT_TIME_OUT,
+    verbose: Verbose = 3,
+) -> TypedBunch[str, Any]:
     """Download specific images and collections from neurovault.org.
 
     Any downloaded data is saved on the local disk and subsequent
@@ -2854,7 +2811,6 @@ def fetch_neurovault_ids(
     References
     ----------
     .. footbibliography::
-
     """
     check_params(locals())
 
@@ -2873,10 +2829,19 @@ def fetch_neurovault_ids(
 
 @fill_doc
 def fetch_neurovault_auditory_computation_task(
-    data_dir=None, verbose=1, timeout=_DEFAULT_TIME_OUT
-):
+    data_dir: DataDir = None,
+    verbose: Verbose = 1,
+    timeout: float = _DEFAULT_TIME_OUT,
+) -> TypedBunch[str, Any]:
     """Fetch a :term:`contrast` map from :term:`Neurovault` showing \
     the effect of mental subtraction upon auditory instructions.
+
+    .. nilearn_deprecated:: 0.15.0
+
+        ``fetch_neurovault_auditory_computation_task`` will be removed
+        in version 0.17.0.
+        Use :func:`~nilearn.datasets.fetch_neurovault_ids`
+        with ``image_ids=[32980]`` instead.
 
     Parameters
     ----------
@@ -2884,9 +2849,11 @@ def fetch_neurovault_auditory_computation_task(
 
     %(verbose)s
 
+    timeout : :obj:`float`, default=10.0
+
     Returns
     -------
-    data : Bunch
+    data : :class:`sklearn.utils.Bunch`
         A dict-like object which exposes its items as attributes. It contains:
             - 'images', the paths to downloaded files.
             - 'images_meta', the metadata for the images in a list of
@@ -2896,18 +2863,29 @@ def fetch_neurovault_auditory_computation_task(
             - 'description', a short description
               of the :term:`Neurovault` dataset.
 
-    Notes
-    -----
-    The 'auditory_calculation_vs_baseline' contrast is used:
-    https://neurovault.org/images/32980/
-
     See Also
     --------
     nilearn.datasets.fetch_neurovault_ids
     nilearn.datasets.fetch_neurovault
 
+    Notes
+    -----
+    The 'auditory_calculation_vs_baseline' contrast is used:
+    https://neurovault.org/images/32980/
     """
     check_params(locals())
+
+    # TODO (nilearn >= 0.17.0) remove the function
+    warnings.warn(
+        category=FutureWarning,
+        message=(
+            "'fetch_neurovault_auditory_computation_task' is deprecated "
+            "and will be removed in Nilearn 0.17.0.\n"
+            "Use 'fetch_neurovault_auditory_computation_task' with"
+            "'image_ids=[32980]'."
+        ),
+        stacklevel=find_stack_level(),
+    )
 
     data = fetch_neurovault_ids(
         image_ids=[32980], data_dir=data_dir, verbose=verbose, timeout=timeout

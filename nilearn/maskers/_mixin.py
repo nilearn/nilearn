@@ -2,9 +2,11 @@
 
 import abc
 import itertools
+import warnings
+from collections import OrderedDict
 from copy import deepcopy
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Protocol, Self, get_args
 
 import numpy as np
 import pandas as pd
@@ -16,18 +18,119 @@ from nilearn._utils.bids import (
     sanitize_look_up_table,
 )
 from nilearn._utils.docs import fill_doc
+from nilearn._utils.logger import find_stack_level
+from nilearn._utils.niimg import find_non_empty_maps, repr_niimgs
 from nilearn._utils.numpy_conversions import csv_to_array
-from nilearn.image import high_variance_confounds
-from nilearn.image.image import get_indices_from_image, iter_check_niimg
+from nilearn._utils.param_validation import check_n_confounds_match_n_images
+from nilearn.image.image import (
+    get_data,
+    get_indices_from_image,
+    high_variance_confounds,
+    index_img,
+    iter_check_niimg,
+)
+from nilearn.nilearn_typing import (
+    DataFrameLike,
+    MemoryLevel,
+    NiimgLike,
+    NJobs,
+    ReportEngine,
+    Signals,
+    SingleConfound,
+)
+from nilearn.reporting.mixin import (
+    DEFAULT_ENGINE,
+    HTMLReport,
+    ReportMixin,
+    _ReportDefaults,
+)
 from nilearn.surface.surface import SurfaceImage
-from nilearn.typing import NiimgLike
+from nilearn.surface.surface import get_data as get_surface_data
+
+# The protocols below are only used for static type checking.
+#
+# The mixin classes of this module are not maskers themselves:
+# they are combined with a masker class
+# (e.g. ``class MultiNiftiMasker(_MultiMixin, NiftiMasker)``)
+# and their methods rely on attributes and methods
+# provided by that masker class.
+# A type checker only sees the mixin itself
+# and would therefore report those as missing.
+# Annotating ``self`` with one of these protocols
+# tells the type checker what the mixin expects
+# from the class it is combined with.
 
 
+class _Masker(Protocol):
+    """Attributes and methods of maskers that mixins rely on."""
+
+    memory_level: MemoryLevel
+    high_variance_confounds: bool
+
+    def _cache(self, func, func_memory_level=1, shelve=False): ...
+
+    def fit(self, imgs=None, y: None = None) -> Self: ...
+
+    def transform_single_imgs(
+        self,
+        imgs,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
+        sample_mask=None,
+    ): ...
+
+
+class _MultiMasker(_Masker, Protocol):
+    """Additional attributes and methods specific to multi maskers.
+
+    Methods defined in ``_MultiMixin`` and called via ``self``
+    must also be listed here,
+    because once ``self`` is annotated with this protocol
+    the type checker only knows about the members of the protocol.
+
+    ``transform`` is only declared here and not in ``_Masker``
+    because multi maskers can return a list of signals.
+    """
+
+    n_jobs: NJobs
+
+    def _prepare_confounds(self, imgs_list, confounds): ...
+
+    def _prepare_sample_mask(self, imgs_list, sample_mask): ...
+
+    def transform(
+        self, imgs, confounds=None, sample_mask=None
+    ) -> Signals | list[Signals]: ...
+
+    def transform_imgs(
+        self,
+        imgs_list,
+        confounds: list[SingleConfound | DataFrameLike | None] | None = None,
+        sample_mask=None,
+    ) -> Signals | list[Signals]: ...
+
+
+@fill_doc
 class _MultiMixin:
     """Mixin class to add common MultiMasker functionalities."""
 
+    n_jobs: NJobs
+    high_variance_confounds: bool
+
     @fill_doc
-    def fit_transform(self, imgs, y=None, confounds=None, sample_mask=None):
+    def fit_transform(
+        self: _MultiMasker,
+        imgs,
+        y: None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike | None]
+        | None = None,
+        sample_mask=None,
+        **fit_params,
+    ) -> Signals | list[Signals]:
         """
         Fit to data, then transform it.
 
@@ -51,31 +154,43 @@ class _MultiMixin:
         -------
         %(signals_transform_multi_nifti)s
         """
-        return self.fit(imgs, y=y).transform(
-            imgs, confounds=confounds, sample_mask=sample_mask
-        )
+        with warnings.catch_warnings():
+            # ignore warning in case the masker
+            # was initialized with a mask image
+            # (only for MultiNiftiMasker)
+            warnings.filterwarnings(
+                "ignore",
+                message=r".*Generation of a mask.*",
+            )
+            # although the implementation is
+            # the same as in the BaseMasker
+            # a specific method is required
+            # to allow for a slightly different doc string
+            return self.fit(imgs, y=y, **fit_params).transform(
+                imgs, confounds=confounds, sample_mask=sample_mask
+            )
 
     @fill_doc
     def transform_imgs(
-        self, imgs_list, confounds=None, n_jobs=1, sample_mask=None
+        self: _MultiMasker,
+        imgs_list,
+        confounds: list[SingleConfound | None] | None = None,
+        sample_mask=None,
     ):
         """Extract signals from a list of 4D niimgs.
 
         Parameters
         ----------
-        %(imgs)s
+        %(imgs_list)s
             Images to process.
 
         %(confounds_multi)s
-
-        %(n_jobs)s
 
         %(sample_mask_multi)s
 
         Returns
         -------
         %(signals_transform_imgs_multi_nifti)s
-
         """
         # We handle the resampling of maps and mask separately because the
         # affine of the maps and mask images should not impact the extraction
@@ -91,7 +206,7 @@ class _MultiMixin:
             memory_level=self.memory_level,
         )
 
-        confounds = self._prepare_confounds(imgs_list, confounds)
+        prepared_confounds = self._prepare_confounds(imgs_list, confounds)
 
         sample_mask = self._prepare_sample_mask(imgs_list, sample_mask)
 
@@ -99,21 +214,29 @@ class _MultiMixin:
         # defined in each child class
         func = self._cache(self.transform_single_imgs)
 
-        region_signals = Parallel(n_jobs=n_jobs)(
+        region_signals = Parallel(n_jobs=self.n_jobs)(
             delayed(func)(imgs=imgs, confounds=cfs, sample_mask=sms)
             for imgs, cfs, sms in zip(
-                niimg_iter, confounds, sample_mask, strict=False
+                niimg_iter, prepared_confounds, sample_mask, strict=False
             )
         )
         return region_signals
 
     @fill_doc
-    def transform(self, imgs, confounds=None, sample_mask=None):
+    def transform(
+        self: _MultiMasker,
+        imgs,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike | None]
+        | None = None,
+        sample_mask=None,
+    ) -> Signals | list[Signals]:
         """Apply mask, spatial and temporal preprocessing.
 
         Parameters
         ----------
-        imgs :Image object, or a :obj:`list` of Image objects
+        imgs : Image object, or a :obj:`list` of Image objects
             See :ref:`extracting_data`.
             Data to be preprocessed
 
@@ -124,7 +247,6 @@ class _MultiMixin:
         Returns
         -------
         %(signals_transform_multi_nifti)s
-
         """
         check_is_fitted(self)
 
@@ -138,12 +260,12 @@ class _MultiMixin:
                 "'sample_mask' must be a None or a list. "
                 f"Got {sample_mask.__class__.__name__}."
             )
-        if isinstance(imgs, (*NiimgLike, SurfaceImage)):
+        if isinstance(imgs, (*get_args(NiimgLike), SurfaceImage)):
             if isinstance(confounds, list):
                 confounds = confounds[0]
             if isinstance(sample_mask, list):
                 sample_mask = sample_mask[0]
-            return super().transform(
+            return super().transform(  # type: ignore[missing-attribute]
                 imgs, confounds=confounds, sample_mask=sample_mask
             )
 
@@ -153,21 +275,14 @@ class _MultiMixin:
             assert all(isinstance(x, SurfaceImage) for x in imgs)
 
         return self.transform_imgs(
-            imgs,
-            confounds=confounds,
-            sample_mask=sample_mask,
-            n_jobs=self.n_jobs,
+            imgs, confounds=confounds, sample_mask=sample_mask
         )
 
-    def _prepare_confounds(self, imgs_list, confounds):
+    def _prepare_confounds(self: _MultiMasker, imgs_list, confounds):
         """Check and prepare confounds."""
         if confounds is None:
             confounds = list(itertools.repeat(None, len(imgs_list)))
-        elif len(confounds) != len(imgs_list):
-            raise ValueError(
-                f"number of confounds ({len(confounds)}) unequal to "
-                f"number of images ({len(imgs_list)})."
-            )
+        check_n_confounds_match_n_images(confounds, imgs_list)
 
         if self.high_variance_confounds:
             for i, img in enumerate(imgs_list):
@@ -175,8 +290,14 @@ class _MultiMixin:
 
                 if confounds[i] is None:
                     confounds[i] = hv_confounds
-                elif isinstance(confounds[i], list):
-                    confounds[i] += hv_confounds
+                elif isinstance(confounds[i], (list, tuple)):
+                    # 'list'/'tuple' here means confounds[i] is
+                    # already a collection of confound sources (as accepted
+                    # by nilearn.signal.clean). Append hv_confounds as one
+                    # more source instead of '+=', which would call
+                    # ndarray.__radd__ and try to broadcast-add hv_confounds
+                    # onto the collection instead of extending it.
+                    confounds[i] = [*confounds[i], hv_confounds]
                 elif isinstance(confounds[i], np.ndarray):
                     confounds[i] = np.hstack([confounds[i], hv_confounds])
                 elif isinstance(confounds[i], pd.DataFrame):
@@ -194,7 +315,7 @@ class _MultiMixin:
 
         return confounds
 
-    def _prepare_sample_mask(self, imgs_list, sample_mask):
+    def _prepare_sample_mask(self: _MultiMasker, imgs_list, sample_mask):
         """Check and prepare sample_mask."""
         if sample_mask is None:
             sample_mask = itertools.repeat(None, len(imgs_list))
@@ -206,20 +327,126 @@ class _MultiMixin:
 
         return sample_mask
 
-    def set_output(self, *, transform=None):
-        """Set the output container when ``"transform"`` is called.
 
-        .. warning::
+class _MapMaskerMixin:
+    def _check_empty_maps(self):
+        """Check maps_img early in the fit.
 
-            This has not been implemented yet.
+        Raise an error if the image is empty.
+
+        Drops any empty maps before anything else is done
+        on the image: resampling, masking...
         """
-        raise NotImplementedError()
+        # Drop empty maps so that later steps
+        # only report maps removed by resampling or masking.
+        if isinstance(self.maps_img_, SurfaceImage):
+            maps_data = get_surface_data(self.maps_img_)
+        else:
+            maps_data = get_data(self.maps_img_)
+
+        non_empty_maps = find_non_empty_maps(maps_data)
+        if len(non_empty_maps) == 0:
+            raise ValueError("maps_img contains no map.")
+
+        empty_maps = set(range(maps_data.shape[-1])).difference(non_empty_maps)
+        if empty_maps:
+            warnings.warn(
+                "The following maps are empty and were removed: "
+                f"{empty_maps}. "
+                f"Out of {maps_data.shape[-1]} maps, the "
+                "map image only contains "
+                f"{len(non_empty_maps)} non-empty maps.",
+                stacklevel=find_stack_level(),
+            )
+            self.maps_img_ = index_img(self.maps_img_, sorted(non_empty_maps))
+
+    def _check_maps_removed_by_mask(
+        self, maps_data: np.ndarray, mask_data: np.ndarray
+    ) -> list[int]:
+        """Check which maps are left after applying a mask.
+
+        Raise an error if no map is left after masking.
+        Warn if some maps were removed by masking.
+
+        Parameters
+        ----------
+        maps_data : :class:`numpy.ndarray`
+            Maps data, with maps along the last dimension.
+            Assumed to only contain non-empty maps.
+
+        mask_data : :class:`numpy.ndarray`
+            Mask data, with the same shape as a single map.
+
+        Returns
+        -------
+        :obj:`list` of :obj:`int`
+            Sorted indices of the maps left after masking.
+        """
+        maps_before_mask = set(range(maps_data.shape[-1]))
+        maps_after_mask = find_non_empty_maps(
+            maps_data[mask_data.astype(bool), ...]
+        )
+
+        if len(maps_after_mask) == 0:
+            raise ValueError(
+                "No map left after applying mask to the maps image."
+            )
+
+        maps_diff = maps_before_mask - maps_after_mask
+        if maps_diff:
+            warnings.warn(
+                "After applying mask to the maps image, "
+                "maps with the following indices were "
+                f"removed: {maps_diff}. "
+                f"Out of {len(maps_before_mask)} maps, the "
+                "masked map image only contains "
+                f"{len(maps_after_mask)} maps.",
+                stacklevel=find_stack_level(),
+            )
+
+        return sorted(maps_after_mask)
 
 
 class _LabelMaskerMixin:
-    lut_: pd.DataFrame
-    _lut_: pd.DataFrame
     background_label: int | float
+    lut_: pd.DataFrame
+
+    def _check_labels_removed_by_mask(
+        self, labels_before_mask: np.ndarray, labels_after_mask: np.ndarray
+    ) -> None:
+        """Check which labels were removed by applying a mask.
+
+        Raise an error if only the background is left after masking.
+        Warn if some labels were removed by masking.
+
+        Parameters
+        ----------
+        labels_before_mask : :class:`numpy.ndarray`
+            Labels data before masking.
+
+        labels_after_mask : :class:`numpy.ndarray`
+            Labels data after masking.
+        """
+        before = {int(x) for x in np.unique(labels_before_mask)}
+        after = {int(x) for x in np.unique(labels_after_mask)}
+
+        if not after - {int(self.background_label)}:
+            raise ValueError(
+                "No label left after applying mask to the labels image."
+            )
+
+        removed = before - after
+        if removed:
+            warnings.warn(
+                "After applying mask to the labels image, "
+                "the following labels were removed: "
+                f"{removed}. "
+                f"Out of {len(before)} labels, the "
+                "masked labels image only contains "
+                f"{len(after)} labels "
+                "(including background).",
+                stacklevel=find_stack_level(),
+            )
 
     @property
     def n_elements_(self) -> int:
@@ -230,10 +457,7 @@ class _LabelMaskerMixin:
         minus the background value.
         """
         check_is_fitted(self)
-        lut = self.lut_
-        if hasattr(self, "_lut_"):
-            lut = self._lut_
-        return len(lut[lut["index"] != self.background_label])
+        return len(self.lut_[self.lut_["index"] != self.background_label])
 
     @property
     def labels_(self) -> list[int | float]:
@@ -242,10 +466,7 @@ class _LabelMaskerMixin:
         The background label is included if present in the image.
         """
         check_is_fitted(self)
-        lut = self.lut_
-        if hasattr(self, "_lut_"):
-            lut = self._lut_
-        return lut["index"].to_list()
+        return self.lut_["index"].to_list()
 
     @property
     def region_names_(self) -> dict[int, str]:
@@ -293,16 +514,16 @@ class _LabelMaskerMixin:
 
         return region_ids_
 
-    def get_feature_names_out(self, input_features=None):
+    def get_feature_names_out(self, input_features=None) -> list[str]:
         """Get output feature names for transformation.
 
         Parameters
         ----------
-        input_features :default=None
+        input_features : default=None
             Only for sklearn API compatibility.
         """
         del input_features
-        return np.asarray(self.region_names_.values(), dtype=object)
+        return list(self.region_names_.values())
 
     def _generate_lut(self):
         """Generate a look up table if one was not provided.
@@ -376,63 +597,212 @@ class _LabelMaskerMixin:
         )
 
 
-class _ReportingMixin:
-    """A mixin class to be used with classes that require reporting
-    functionality.
+class _MaskerReportDefaults(_ReportDefaults, total=False):
+    """Type of the default content of masker reports."""
 
-    ReportingMixin uses one public attribute of type bool:
+    description: str
+    summary: dict[str, Any] | pd.DataFrame
+    coverage: str | float
+    n_elements: int
+    displayed_maps: list[int]
+    number_of_maps: int
+    number_of_regions: int | None
+    n_vertices: dict[str, int]
 
-    reports: The value to indicate if reporting is enabled.
 
-    ReportingMixin uses two private attributes of type dict:
+@fill_doc
+class MaskerReportMixin(ReportMixin):
+    """A mixin class that adapts ``ReportMixin`` to masker classes for
+    reporting functionality.
 
-    _report_content : The content to enrich the report. Some fields can be
-    initialized in estimator constructor. Others can be added after model fit.
-    Possible generic keys are:
-        - title : title to be used for the report
+    Inheriting classes should implement ``_load_report_displays`` and
+    ``_get_summary_html`` functions.
+
+    _report_content : has the following fields different from ``ReportMixin`` :
+
         - description : description of the report generated by the estimator
-        - summary : summary
-        - warning_message : possible warning message
-    _report_data : Contains data from model fit. If reporting is disabled, or
-    the model is not fit, this attribute does not exist.
-
-    Classes inheriting from ReportingMixin should implement ``_get_displays``
-    to return the displays to be embedded to the report.
+        - summary : summary of the report
+        - coverage :
+        - n_elements :
+        - displayed_maps :
     """
 
-    _report_content: ClassVar[dict[str, Any]] = {}
+    _REPORT_DEFAULTS: ClassVar[_MaskerReportDefaults] = {
+        "description": "",
+        "summary": {},
+        "coverage": "",
+        "n_elements": 0,
+        "displayed_maps": [],
+    }
 
-    def _has_report_data(self):
-        """
-        Check if the model is fitted and _reporting_data is populated.
+    def __init_subclass__(cls):
+        super().__init_subclass__()
+        # update ReportMixin defaults with masker classes' _REPORT_DEFAULTS
+        cls._REPORT_DEFAULTS = cls._update_defaults(
+            MaskerReportMixin._REPORT_DEFAULTS, cls._REPORT_DEFAULTS
+        )
 
-        Returns
-        -------
-        bool
-            True if reporting is enabled, the model is fitted and
-        _reporting_data is populated; False otherwise.
-        """
-        return hasattr(self, "_reporting_data")
+    def _set_report_basics(
+        self, engine: ReportEngine, title: str | None
+    ) -> None:
+        """Set masker specific report attributes."""
+        super()._set_report_basics(engine, title)
+        report_content = self._report_content
 
-    def generate_report(self, title: str | None = None):
-        """Generate an HTML report for the current object.
+        report_content["page_title"] = f"{report_content['title']} report"
+        report_content["estimator_type"] = self._estimator_type
+
+        if not isinstance(report_content["coverage"], str):
+            report_content["coverage"] = f"{report_content['coverage']:0.1f}"
+
+        if "overlay" in report_content:
+            report_content["overlay"] = self._embed_img(
+                report_content["overlay"]
+            )
+
+    def _model_attributes_to_dataframe(self, model):
+        """Return dataframe with pertinent model attributes & information.
+
+        TODO (sklearn > 1.6.2) remove
 
         Parameters
         ----------
-        title : :obj:`str` or None, default=None
-            title for the report. If None, title will be the class name.
+        model : Any masker object.
 
         Returns
         -------
-        report : `nilearn.reporting.html_report.HTMLReport`
+        attributes_df: pandas.DataFrame
+            DataFrame with the pertinent attributes of the model.
+        """
+        attributes = []
+        for attr_name in model.get_params():
+            if isinstance(getattr(model, attr_name), dict):
+                attributes.append((attr_name, str(getattr(model, attr_name))))
+            elif getattr(model, attr_name) is not None:
+                attributes.append((attr_name, getattr(model, attr_name)))
+        attributes = OrderedDict(attributes)
+
+        for k, v in attributes.items():
+            if isinstance(v, NiimgLike):
+                attributes[k] = repr_niimgs(v, shorten=False)
+
+        attributes_df = pd.DataFrame.from_dict(attributes, orient="index")
+        attributes_df.index.names = ["Parameter"]
+        attributes_df.columns = ["Value"]
+        return attributes_df
+
+    @fill_doc
+    def generate_report(
+        self,
+        engine: ReportEngine = DEFAULT_ENGINE,
+        title: str | None = None,
+        **kwargs,
+    ) -> HTMLReport:
+        """Generate an HTML report for this masker.
+
+        The :class:`~nilearn.reporting.HTMLReport` can be opened in a
+        browser, displayed in a notebook, or saved to disk as a standalone
+        HTML file.
+
+        .. note::
+            This functionality requires to have ``Matplotlib`` installed.
+
+        Parameters
+        ----------
+        engine : {"matplotlib", "brainsprite", "plotly"}, default="matplotlib"
+            Choice of engine to display report figures.
+
+            All maskers support ``"matplotlib"`` as engine.
+
+            Other options are :
+
+            - ``"brainsprite"`` :
+
+              NiftiMasker, MultiNiftiMasker, NiftiLabelsMasker,
+              MultiNiftiLabelsMasker
+
+            - ``"plotly"``:
+
+              SurfaceMapsMasker, MultiSurfaceMapsMasker
+
+            If the engine is not supported by the masker,
+            a warning is thrown and ``"matplotlib"`` is used instead.
+
+        title : :obj:`str` or None, default=None
+            title for the report. If None, title will be the class name.
+
+        kwargs : :obj:`dict` [ :obj:`str` , Any]
+            Dictionary of key-word arguments necessary for report generation.
+
+            Expected keys depending on masker type are:
+
+            - For NiftiMapsMasker, MultiNiftiMapsMasker, SurfaceMapsMasker,
+              MultiSurfaceMapsMasker :
+              %(displayed_maps)s
+
+            - For NiftiSpheresMasker :
+              %(displayed_spheres)s
+
+        Returns
+        -------
+        report : `nilearn.reporting.HTMLReport`
             HTML report for the masker.
         """
-        from nilearn.reporting.html_report import generate_report
+        self._reset_report_warnings()
+        self._set_report_basics(engine, title)
+        self._run_report_checks(**kwargs)
+        self._generate_report_htmls()
+        self._display_report_warnings()
+        html_report = self._assemble_report()
 
-        self._report_content["title"] = title
+        return html_report
 
-        return generate_report(self)
+    def _generate_report_htmls(self):
+        """Generate report figure htmls and summary htmls."""
+        self._report_content["figures"] = self._embed_all_images()
+
+        # _embed_all_images should be called before setting summary_html
+        summary = self._report_content.get("summary", None)
+        if summary is not None:
+            self._report_content["summary_html"] = self._get_summary_html(
+                summary
+            )
+
+        # for Niftimasker
+        if overlay := self._report_content.get("overlay", None):
+            self._report_content["overlay_html"] = self._embed_img(overlay)
+
+    def _embed_all_images(self) -> list[str | None]:
+        """Embed all images."""
+        embedded_images: list[str | None] = [None]
+        image = self._load_report_displays()
+        if image is None:
+            embedded_images = [None]
+        elif not isinstance(image, list):
+            embedded_images = [self._embed_img(image)]
+        elif all(x is None for x in image):
+            embedded_images = [None]
+        else:
+            embedded_images = [self._embed_img(i) for i in image]
+
+        return embedded_images
 
     @abc.abstractmethod
-    def _reporting(self):
+    def _load_report_displays(self):
+        """Load displays needed for report.
+
+        Returns
+        -------
+        displays : :obj:`list` of :class:`~matplotlib.figure.Figure`, \
+                   None or bytes
+            A list of all displays to be rendered, either as figures encoded as
+            bytes or Matplotlib figures.
+            When masker is not fitted,
+            return a list with a single None element.
+        """
+        raise NotImplementedError()
+
+    @abc.abstractmethod
+    def _get_summary_html(self, summary):
+        """Convert summary part of the report content to html and return."""
         raise NotImplementedError()

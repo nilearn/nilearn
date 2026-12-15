@@ -40,8 +40,6 @@ def test_fast_svd(n_features):
     )
 
 
-@pytest.mark.slow
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("data_type", ["nifti", "surface"])
 @pytest.mark.parametrize(
     "n_components,reduction_ratio,expected_shape_0",
@@ -64,6 +62,7 @@ def test_mask_reducer_multiple_image(
         masker=decomposition_masker,
         imgs=decomposition_images,
         n_components=n_components,
+        confounds=[None] * len(decomposition_images),
         reduction_ratio=reduction_ratio,
     )
     if data_type == "nifti":
@@ -94,6 +93,7 @@ def test_mask_reducer_single_image_same_with_multiple_jobs(
         masker=decomposition_masker,
         imgs=decomposition_img,
         n_components=n_components,
+        confounds=[None],
     )
     if data_type == "nifti":
         assert data_single.shape == (
@@ -112,6 +112,7 @@ def test_mask_reducer_single_image_same_with_multiple_jobs(
         masker=decomposition_masker,
         imgs=decomposition_img,
         n_components=n_components,
+        confounds=[None],
         n_jobs=2,
         random_state=RANDOM_STATE,
     )
@@ -128,7 +129,6 @@ def test_mask_reducer_single_image_same_with_multiple_jobs(
     assert_array_almost_equal(data_single, data)
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("data_type", ["nifti", "surface"])
 def test_mask_reducer_reduced_data_is_orthogonal(
     data_type, decomposition_masker, decomposition_img
@@ -139,6 +139,7 @@ def test_mask_reducer_reduced_data_is_orthogonal(
         masker=decomposition_masker,
         imgs=decomposition_img,
         n_components=n_components,
+        confounds=[None],
         random_state=RANDOM_STATE,
     )
 
@@ -161,7 +162,6 @@ def test_mask_reducer_reduced_data_is_orthogonal(
     assert_array_almost_equal(cov, cov_diag)
 
 
-@pytest.mark.thread_unsafe
 @pytest.mark.parametrize("data_type", ["nifti", "surface"])
 def test_mask_reducer_reduced_reproducible(
     data_type,
@@ -174,12 +174,14 @@ def test_mask_reducer_reduced_reproducible(
         masker=decomposition_masker,
         imgs=decomposition_img,
         n_components=n_components,
+        confounds=[None],
         random_state=RANDOM_STATE,
     )
     data2 = _mask_and_reduce(
         masker=decomposition_masker,
         imgs=[decomposition_img] * 2,
         n_components=n_components,
+        confounds=[None] * 2,
         random_state=RANDOM_STATE,
     )
 

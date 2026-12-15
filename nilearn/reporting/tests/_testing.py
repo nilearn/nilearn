@@ -30,15 +30,15 @@ def generate_and_check_report(
     model : any estimator with a generate_report method
         Model that generated the report
 
-    title : str | None
+    title : :obj:`str` | None
         Title to include in report.
         If None is passed the estimator name should be in report instead.
 
-    view: bool, default=False
+    view : bool, default=False
         if True the report is open in browser
         only used for debugging locally
 
-    pth: Path or None, default=None
+    pth : Path or None, default=None
         Where to save the report
 
     extend_includes : Iterable[str] | None, default=None
@@ -60,7 +60,7 @@ def generate_and_check_report(
         Allows extra warnings to be thrown during report generation
         without being included in the HTML of the report.
 
-    duplicate_warnings_allowed : bool
+    duplicate_warnings_allowed : :obj:`bool`
         In general we want to avoid throwing the same warnings
         too many times when generating a report.
 
@@ -74,18 +74,19 @@ def generate_and_check_report(
     excludes = []
 
     if is_matplotlib_installed():
-        excludes.extend(
-            [MISSING_ENGINE_MSG, 'grey">No plotting engine found</p>']
-        )
+        excludes.extend([MISSING_ENGINE_MSG, "No plotting engine found"])
     else:
         includes.extend(
             [
                 MISSING_ENGINE_MSG,
-                'grey">No plotting engine found</p>',
+                "No plotting engine found",
             ]
         )
-
         warnings_msg_to_check.append(MISSING_ENGINE_MSG)
+
+        if (engine := kwargs.get("engine")) and engine == "brainsprite":
+            excludes.append('<div class="image">')
+            includes.append('<div id="div_viewer">')
 
     if not estimator.__sklearn_is_fitted__():
         warnings_msg_to_check.append("This estimator has not been fit yet.")
@@ -100,6 +101,7 @@ def generate_and_check_report(
         title = estimator.__class__.__name__
     includes.append(title)
 
+    warnings_list = []
     if len(warnings_msg_to_check) > 0:
         with pytest.warns(UserWarning) as warnings_list:
             report = estimator.generate_report(title=title, **kwargs)
@@ -108,7 +110,7 @@ def generate_and_check_report(
             report = estimator.generate_report(title=title, **kwargs)
             warnings_msg = [str(x.message) for x in all_warnings]
             if not extra_warnings_allowed:
-                assert len(warnings_msg) == 0, warnings_msg
+                assert not warnings_msg, warnings_msg
 
         if not duplicate_warnings_allowed:
             # make sure that warnings are not thrown several times

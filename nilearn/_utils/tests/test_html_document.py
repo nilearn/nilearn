@@ -1,4 +1,5 @@
 import time
+import weakref
 import webbrowser
 from unittest.mock import Mock
 
@@ -38,7 +39,10 @@ def test_open_in_browser(monkeypatch):
     monkeypatch.setattr(webbrowser, "open", opener)
     doc = html_document.HTMLDocument("hello")
     doc.open_in_browser()
-    assert opener.content == b"hello"
+    assert opener.content == (
+        b'<iframe srcdoc="hello" width="800" '
+        b'height="800" frameBorder="0"></iframe>'
+    )
 
 
 @pytest.mark.thread_unsafe
@@ -58,7 +62,10 @@ def test_open_in_browser_file(tmp_path, monkeypatch):
     file_path = tmp_path / "doc.html"
     doc = html_document.HTMLDocument("hello")
     doc.open_in_browser(file_name=str(file_path))
-    assert file_path.read_text("utf-8") == "hello"
+    assert file_path.read_text("utf-8") == (
+        '<iframe srcdoc="hello" width="800" '
+        'height="800" frameBorder="0"></iframe>'
+    )
     opener.assert_called_once_with(f"file://{file_path}")
 
 
@@ -73,7 +80,14 @@ def _open_one_view():
 
 
 @pytest.mark.thread_unsafe
-def test_open_view_warning():
+def test_open_view_warning(monkeypatch):
+    # make sure views created by other tests are not counted
+    # and that the global threshold is restored after the test
+    monkeypatch.setattr(
+        html_document.HTMLDocument, "_all_open_html_repr", weakref.WeakSet()
+    )
+    monkeypatch.setattr(html_document, "MAX_IMG_VIEWS_BEFORE_WARNING", 10)
+
     # opening many views (without deleting the SurfaceView objects)
     # should raise a warning about memory usage
     with pytest.warns(UserWarning):

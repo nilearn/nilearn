@@ -1,10 +1,28 @@
 """Extract data from multiple 2D surface objects."""
 
+from typing import Any, Self
+
 from nilearn import DEFAULT_SEQUENTIAL_CMAP
 from nilearn._utils.docs import fill_doc
 from nilearn._utils.param_validation import check_params
 from nilearn.maskers._mixin import _MultiMixin
 from nilearn.maskers.surface_maps_masker import SurfaceMapsMasker
+from nilearn.nilearn_typing import (
+    ColormapLike,
+    Detrend,
+    DType,
+    HighPass,
+    LowPass,
+    MemoryLevel,
+    MemoryLike,
+    NJobs,
+    SmoothingFwhm,
+    Standardize,
+    StandardizeConfounds,
+    Tr,
+    Verbose,
+)
+from nilearn.surface.surface import SurfaceImage
 
 
 @fill_doc
@@ -35,7 +53,7 @@ class MultiSurfaceMapsMasker(_MultiMixin, SurfaceMapsMasker):
     %(smoothing_fwhm)s
         This parameter is not implemented yet.
 
-    %(standardize_false)s
+    %(standardize_none)s
 
     %(standardize_confounds)s
 
@@ -51,6 +69,10 @@ class MultiSurfaceMapsMasker(_MultiMixin, SurfaceMapsMasker):
     %(high_pass)s
 
     %(t_r)s
+
+    %(dtype)s
+
+        ..versionadded:: 0.14.0
 
     %(memory)s
 
@@ -74,8 +96,7 @@ class MultiSurfaceMapsMasker(_MultiMixin, SurfaceMapsMasker):
     %(clean_args_)s
 
     maps_img_ : :obj:`~nilearn.surface.SurfaceImage`
-        The same as the input `maps_img`, kept solely for consistency
-        across maskers.
+        ``maps_img`` after fit (potentially masked).
 
     mask_img_ : A 1D binary :obj:`~nilearn.surface.SurfaceImage` or None.
         The mask of the data.
@@ -89,47 +110,30 @@ class MultiSurfaceMapsMasker(_MultiMixin, SurfaceMapsMasker):
 
     n_elements_ : :obj:`int` or None
         number of vertices included in mask
-
     """
 
     def __init__(
         self,
-        maps_img=None,
-        mask_img=None,
-        allow_overlap=True,
-        smoothing_fwhm=None,
-        standardize=False,
-        standardize_confounds=True,
-        detrend=False,
-        high_variance_confounds=False,
-        low_pass=None,
-        high_pass=None,
-        t_r=None,
-        memory=None,
-        memory_level=1,
-        n_jobs=1,
-        verbose=0,
-        reports=True,
-        cmap=DEFAULT_SEQUENTIAL_CMAP,
-        clean_args=None,
+        maps_img: SurfaceImage | None = None,
+        mask_img: SurfaceImage | None = None,
+        allow_overlap: bool = True,
+        smoothing_fwhm: SmoothingFwhm = None,
+        standardize: Standardize = None,
+        standardize_confounds: StandardizeConfounds = True,
+        detrend: Detrend = False,
+        high_variance_confounds: bool = False,
+        low_pass: LowPass = None,
+        high_pass: HighPass = None,
+        t_r: Tr = None,
+        dtype: DType = None,
+        memory: MemoryLike = None,
+        memory_level: MemoryLevel = 1,
+        n_jobs: NJobs = 1,
+        verbose: Verbose = 0,
+        reports: bool = True,
+        cmap: ColormapLike = DEFAULT_SEQUENTIAL_CMAP,
+        clean_args: dict[str, Any] | None = None,
     ):
-        self.maps_img = maps_img
-        self.mask_img = mask_img
-        self.allow_overlap = allow_overlap
-        self.smoothing_fwhm = smoothing_fwhm
-        self.standardize = standardize
-        self.standardize_confounds = standardize_confounds
-        self.high_variance_confounds = high_variance_confounds
-        self.detrend = detrend
-        self.low_pass = low_pass
-        self.high_pass = high_pass
-        self.t_r = t_r
-        self.memory = memory
-        self.memory_level = memory_level
-        self.verbose = verbose
-        self.reports = reports
-        self.cmap = cmap
-        self.clean_args = clean_args
         super().__init__(
             maps_img=maps_img,
             mask_img=mask_img,
@@ -142,6 +146,7 @@ class MultiSurfaceMapsMasker(_MultiMixin, SurfaceMapsMasker):
             low_pass=low_pass,
             high_pass=high_pass,
             t_r=t_r,
+            dtype=dtype,
             memory=memory,
             memory_level=memory_level,
             verbose=verbose,
@@ -152,7 +157,7 @@ class MultiSurfaceMapsMasker(_MultiMixin, SurfaceMapsMasker):
         self.n_jobs = n_jobs
 
     @fill_doc
-    def fit(self, imgs=None, y=None):
+    def fit(self, imgs=None, y: None = None) -> Self:
         """Prepare signal extraction from regions.
 
         Parameters
@@ -171,10 +176,11 @@ class MultiSurfaceMapsMasker(_MultiMixin, SurfaceMapsMasker):
         """
         del y
         check_params(self.__dict__)
+        self._check_dtype()
 
-        # Reset warning message
+        # Reset report
         # in case where the masker was previously fitted
-        self._report_content["warning_messages"] = []
+        self._reset_report()
 
         if imgs is not None:
             self._check_imgs(imgs)

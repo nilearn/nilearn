@@ -1,4 +1,4 @@
-"""Tests common to multiple image plotting functions."""
+"""Test common to multiple image plotting functions."""
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -20,7 +20,7 @@ from nilearn.plotting import (
 )
 from nilearn.plotting.image.utils import MNI152TEMPLATE
 
-ALL_PLOTTING_FUNCS = {
+ALL_PLOTTING_FUNCS = (
     plot_img,
     plot_anat,
     plot_stat_map,
@@ -29,16 +29,18 @@ ALL_PLOTTING_FUNCS = {
     plot_glass_brain,
     plot_carpet,
     plot_prob_atlas,
-}
+)
 
 
-PLOTTING_FUNCS_4D = {plot_prob_atlas, plot_carpet}
+PLOTTING_FUNCS_4D = (plot_prob_atlas, plot_carpet)
 
 
-PLOTTING_FUNCS_3D = ALL_PLOTTING_FUNCS.difference(PLOTTING_FUNCS_4D)
+PLOTTING_FUNCS_3D = tuple(
+    func for func in ALL_PLOTTING_FUNCS if func not in PLOTTING_FUNCS_4D
+)
 
 
-def _add_nans_to_img(img, affine_mni=None):
+def _add_nans_to_img(img, affine_mni=None) -> Nifti1Image:
     """Add nans in test image data."""
     if affine_mni is None:
         affine_mni = _affine_mni()
@@ -60,14 +62,14 @@ def test_mni152template_is_reordered():
 
 @pytest.mark.parametrize(
     "plot_func",
-    {
+    (
         plot_img,
         plot_anat,
         plot_stat_map,
         plot_roi,
         plot_glass_brain,
         plot_prob_atlas,
-    },
+    ),
 )
 def test_plot_functions_invalid_threshold(plot_func, img_3d_mni, tmp_path):
     """Test plot functions for negative threshold value."""
@@ -82,7 +84,8 @@ def test_plot_functions_invalid_threshold(plot_func, img_3d_mni, tmp_path):
 
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
-    "plot_func", PLOTTING_FUNCS_3D.difference({plot_glass_brain})
+    "plot_func",
+    [func for func in PLOTTING_FUNCS_3D if func is not plot_glass_brain],
 )
 @pytest.mark.parametrize("cut_coords", [None, 5, (5, 4, 3)])
 def test_plot_functions_mosaic_mode(plot_func, cut_coords, img_3d_rand_eye):
@@ -117,7 +120,6 @@ def test_plot_functions_same_cut(display_mode, img_3d_rand_eye, tmp_path):
         plt.close()
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("plot_func", [plot_stat_map, plot_glass_brain])
 def test_plot_threshold_for_uint8(affine_eye, plot_func):
@@ -164,7 +166,7 @@ def test_invalid_cut_coords_with_display_mode(
     cut_coords,
     img_3d_mni,
 ):
-    """Tests for invalid combinations of cut_coords and display_mode."""
+    """Test for invalid combinations of cut_coords and display_mode."""
     if plot_func is plot_glass_brain:
         return
     with pytest.raises(
@@ -185,7 +187,6 @@ def test_plot_with_nans(plot_func, img_3d_mni):
 
 
 @pytest.mark.thread_unsafe
-@pytest.mark.slow
 @pytest.mark.parametrize(
     "plot_func", [plot_roi, plot_stat_map, plot_glass_brain]
 )
@@ -220,7 +221,6 @@ def test_plotting_functions_with_display_mode_tiled(plot_func, img_3d_mni):
 
 
 @pytest.mark.thread_unsafe
-@pytest.mark.slow
 @pytest.mark.parametrize("plot_func", [plot_stat_map, plot_img])
 @pytest.mark.parametrize(
     "threshold, expected_ticks",
@@ -237,6 +237,7 @@ def test_plotting_functions_with_display_mode_tiled(plot_func, img_3d_mni):
 def test_plot_symmetric_colorbar_threshold(
     tmp_path, plot_func, threshold, expected_ticks
 ):
+    """Test colorbar ticks for a symmetric threshold."""
     img_data = np.zeros((10, 10, 10))
     img_data[4:6, 2:4, 4:6] = -10
     img_data[5:7, 3:7, 3:6] = 10
@@ -268,6 +269,7 @@ def test_plot_symmetric_colorbar_threshold(
 def test_plot_asymmetric_colorbar_threshold(
     tmp_path, plot_func, threshold, expected_ticks
 ):
+    """Test colorbar ticks for an asymmetric threshold."""
     img_data = np.zeros((10, 10, 10))
     img_data[4:6, 2:4, 4:6] = 5
     img_data[5:7, 3:7, 3:6] = 10
@@ -280,7 +282,6 @@ def test_plot_asymmetric_colorbar_threshold(
     plt.close()
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize("plot_func", [plot_stat_map, plot_img])
 @pytest.mark.parametrize("vmax", [None, 0])

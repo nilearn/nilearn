@@ -2,15 +2,19 @@
 
 import warnings
 from copy import deepcopy
-from typing import Literal
+from typing import Any, ClassVar, Literal
 
 import numpy as np
+from nibabel import Nifti1Image
 from sklearn.base import ClassNamePrefixFeaturesOutMixin
 from sklearn.utils.estimator_checks import check_is_fitted
 
 from nilearn._utils.docs import fill_doc
 from nilearn._utils.helpers import is_matplotlib_installed
 from nilearn._utils.logger import find_stack_level
+from nilearn._utils.niimg import (
+    find_non_empty_maps,
+)
 from nilearn._utils.param_validation import (
     check_parameter_in_allowed,
 )
@@ -19,9 +23,11 @@ from nilearn.image import (
     clean_img,
     get_data,
     index_img,
+    new_img_like,
     resample_img,
 )
 from nilearn.image.image import check_same_fov
+from nilearn.maskers._mixin import _MapMaskerMixin, _MaskerReportDefaults
 from nilearn.maskers._utils import compute_middle_image
 from nilearn.maskers.base_masker import (
     BaseMasker,
@@ -31,29 +37,47 @@ from nilearn.maskers.base_masker import (
     sanitize_displayed_maps,
 )
 from nilearn.masking import load_mask_img
+from nilearn.nilearn_typing import (
+    ColormapLike,
+    DataFrameLike,
+    Detrend,
+    DType,
+    HighPass,
+    LowPass,
+    MemoryLevel,
+    MemoryLike,
+    NiimgLike,
+    Signals,
+    SingleConfound,
+    SmoothingFwhm,
+    Standardize,
+    StandardizeConfounds,
+    Tr,
+    Verbose,
+)
 
 
 class _ExtractionFunctor:
     func_name = "nifti_maps_masker_extractor"
 
-    def __init__(self, maps_img_, mask_img_, keep_masked_maps):
+    def __init__(self, maps_img_, mask_img_):
         self.maps_img_ = maps_img_
         self.mask_img_ = mask_img_
-        self.keep_masked_maps = keep_masked_maps
 
     def __call__(self, imgs):
-        from ..regions import signal_extraction
+        from nilearn.regions import signal_extraction
 
         return signal_extraction.img_to_signals_maps(
             imgs,
             self.maps_img_,
             mask_img=self.mask_img_,
-            keep_masked_maps=self.keep_masked_maps,
         )
 
 
 @fill_doc
-class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
+class NiftiMapsMasker(
+    ClassNamePrefixFeaturesOutMixin, _MapMaskerMixin, BaseMasker
+):
     """Class for extracting data from Niimg-like objects \
        using maps of potentially overlapping brain regions.
 
@@ -88,7 +112,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
 
     %(smoothing_fwhm)s
 
-    %(standardize_false)s
+    %(standardize_none)s
 
     %(standardize_confounds)s
 
@@ -105,7 +129,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
 
     %(t_r)s
 
-    %(dtype)s.
+    %(dtype)s
 
     resampling_target : {"data", "mask", "maps", None}, default="data"
         Defines which image gives the final shape/size.
@@ -120,8 +144,6 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
           resampled to the shape and affine of ``maps_img``
         - ``None`` means no resampling: if shapes and affines do not match,
           a :obj:`ValueError` is raised.
-
-    %(keep_masked_maps)s
 
     %(memory)s
 
@@ -140,13 +162,12 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
 
         .. nilearn_versionadded:: 0.12.0
 
-
     Attributes
     ----------
     %(clean_args_)s
 
     maps_img_ : :obj:`nibabel.nifti1.Nifti1Image`
-        The maps mask of the data.
+        ``maps_img`` after fit (potentially masked and resampled).
 
     %(nifti_mask_img_)s
 
@@ -158,45 +179,49 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
 
         .. nilearn_versionadded:: 0.9.2
 
-    Notes
-    -----
-    If resampling_target is set to "maps", every 3D image processed by
-    transform() will be resampled to the shape of maps_img. It may lead to a
-    very large memory consumption if the voxel number in maps_img is large.
-
     See Also
     --------
     nilearn.maskers.NiftiMasker
     nilearn.maskers.NiftiLabelsMasker
 
+    Notes
+    -----
+    If resampling_target is set to "maps", every 3D image processed by
+    transform() will be resampled to the shape of maps_img. It may lead to a
+    very large memory consumption if the voxel number in maps_img is large.
     """
 
+    _REPORT_DEFAULTS: ClassVar[_MaskerReportDefaults] = {
+        "description": (
+            "This report shows the spatial maps provided to the mask."
+        ),
+        "number_of_maps": 0,
+    }
     _template_name = "body_nifti_maps_masker.jinja"
 
     # memory and memory_level are used by CacheMixin.
 
     def __init__(
         self,
-        maps_img=None,
-        mask_img=None,
-        allow_overlap=True,
-        smoothing_fwhm=None,
-        standardize=False,
-        standardize_confounds=True,
-        high_variance_confounds=False,
-        detrend=False,
-        low_pass=None,
-        high_pass=None,
-        t_r=None,
-        dtype=None,
-        resampling_target="data",
-        keep_masked_maps=False,
-        memory=None,
-        memory_level=0,
-        verbose=0,
-        reports=True,
-        cmap="CMRmap_r",
-        clean_args=None,
+        maps_img: NiimgLike | None = None,
+        mask_img: NiimgLike | None = None,
+        allow_overlap: bool = True,
+        smoothing_fwhm: SmoothingFwhm = None,
+        standardize: Standardize = None,
+        standardize_confounds: StandardizeConfounds = True,
+        high_variance_confounds: bool = False,
+        detrend: Detrend = False,
+        low_pass: LowPass = None,
+        high_pass: HighPass = None,
+        t_r: Tr = None,
+        dtype: DType = None,
+        resampling_target: Literal["data", "mask", "maps"] | None = "data",
+        memory: MemoryLike = None,
+        memory_level: MemoryLevel = 0,
+        verbose: Verbose = 0,
+        reports: bool = True,
+        cmap: ColormapLike = "CMRmap_r",
+        clean_args: dict[str, Any] | None = None,
     ):
         self.maps_img = maps_img
         self.mask_img = mask_img
@@ -229,59 +254,23 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         self.reports = reports
         self.cmap = cmap
 
-        self.keep_masked_maps = keep_masked_maps
+        self._reset_report()
 
-        self._report_content = {
-            "description": (
-                "This report shows the spatial maps provided to the mask."
-            ),
-            "displayed_maps": [],
-            "number_of_maps": 0,
-            "summary": {},
-            "warning_messages": [],
-        }
-
-    @fill_doc
-    def generate_report(
-        self,
-        displayed_maps: list[int]
-        | np.typing.NDArray[np.int_]
-        | int
-        | Literal["all"] = 10,
-        title: str | None = None,
-    ):
-        """Generate an HTML report for the current ``NiftiMapsMasker`` object.
-
-        .. note::
-            This functionality requires to have ``Matplotlib`` installed.
-
-        Parameters
-        ----------
-        %(displayed_maps)s
-
-        title : :obj:`str` or None, default=None
-            title for the report. If None, title will be the class name.
-
-        Returns
-        -------
-        report : `nilearn.reporting.html_report.HTMLReport`
-            HTML report for the masker.
-        """
-        check_displayed_maps(displayed_maps)
-
-        self._report_content["number_of_maps"] = 0
-        self._report_content["displayed_maps"] = []
+    def _run_report_checks(self, **kwargs):
+        super()._run_report_checks(**kwargs)
 
         if self._has_report_data():
+            displayed_maps = kwargs.get("displayed_maps", 10)
+            check_displayed_maps(displayed_maps)
+
             maps_image = self._reporting_data["maps_image"]
             n_maps = get_data(maps_image).shape[-1]
-
-            self._report_content["number_of_maps"] = n_maps
 
             self, maps_to_be_displayed = sanitize_displayed_maps(
                 self, displayed_maps, n_maps
             )
 
+            self._report_content["number_of_maps"] = n_maps
             self._report_content["displayed_maps"] = maps_to_be_displayed
 
             img = self._reporting_data["images"]
@@ -291,25 +280,22 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
                     f"No image provided to fit in {self.__class__.__name__}. "
                     "Plotting only spatial maps for reporting."
                 )
-                self._report_content["warning_messages"].append(msg)
+                self._append_report_warning(msg)
 
             elif self._reporting_data["dim"] == 5:
                 msg = (
                     "A list of 4D subject images were provided to fit. "
                     "Only first subject is shown in the report."
                 )
-                self._report_content["warning_messages"].append(msg)
+                self._append_report_warning(msg)
 
-        return super().generate_report(title)
-
-    def _reporting(self) -> list:
+    def _load_report_displays(self) -> list:
         """Return a list of all displays to be rendered.
 
         Returns
         -------
-        displays : list
+        displays : :obj:`list`
             A list of all displays to be rendered.
-
         """
         if not self._has_report_data():
             return [None]
@@ -341,17 +327,13 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
 
         embedded_images = []
 
-        if img is None:
-            for component in maps_to_be_displayed:
+        for component in maps_to_be_displayed:
+            if img is None:
                 display = plot_stat_map(
                     index_img(maps_image, component),
                     cmap=cm.black_blue,  # type: ignore[attr-defined]
                 )
-                embedded_images.append(display)
-                display.close()
-
-        else:
-            for component in maps_to_be_displayed:
+            else:
                 # Find the cut coordinates
                 cut_coords = find_xyz_cut_coords(
                     index_img(maps_image, component)
@@ -366,8 +348,8 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
                     index_img(maps_image, component),
                     cmap=cm.black_blue,  # type: ignore[attr-defined]
                 )
-                embedded_images.append(display)
-                display.close()
+            embedded_images.append(display)
+            display.close()
 
         return embedded_images
 
@@ -395,15 +377,15 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         mask_logger("load_regions", maps_img, verbose=self.verbose)
 
         self.maps_img_ = deepcopy(maps_img)
-        self.maps_img_ = check_niimg(
-            self.maps_img_, dtype=self.dtype, atleast_4d=True
-        )
+        self.maps_img_ = check_niimg(self.maps_img_, atleast_4d=True)
         self.maps_img_ = clean_img(
             self.maps_img_,
             detrend=False,
             standardize=None,
             ensure_finite=True,
         )
+
+        self._check_empty_maps()
 
         if imgs is not None:
             imgs_ = check_niimg(imgs)
@@ -418,8 +400,24 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
             check_same_fov(raise_error=True, **images)
 
         ref_img = None
-        if self.resampling_target == "data" and imgs is not None:
-            ref_img = imgs_
+        if self.resampling_target == "data":
+            if imgs is not None:
+                ref_img = imgs_
+            else:
+                # TODO (nilearn >= 0.17.0) change to an exception
+                warnings.warn(
+                    (
+                        "resampling_target='data' was requested "
+                        "but no image was passed at fit time. "
+                        "To avoid this warning, "
+                        "either change the resamping target "
+                        "or pass image to the fit method. "
+                        "This warning will become an exception "
+                        "in version 0.17.0. "
+                    ),
+                    stacklevel=2,
+                    category=FutureWarning,
+                )
         elif self.resampling_target == "mask":
             ref_img = self.mask_img_
         elif self.resampling_target == "maps":
@@ -430,6 +428,8 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
                 ref_img, self.maps_img_
             ):
                 mask_logger("resample_regions", verbose=self.verbose)
+
+                maps_before = find_non_empty_maps(get_data(self.maps_img_))
 
                 with warnings.catch_warnings():
                     # in case all voxel maps contains same value,
@@ -450,6 +450,32 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
                         target_shape=ref_img.shape[:3],
                         target_affine=ref_img.affine,
                     )
+
+                    maps_after = find_non_empty_maps(get_data(self.maps_img_))
+
+                    maps_diff = maps_before.difference(maps_after)
+
+                    # Raising a warning if any map is emptied by resampling
+                    if maps_diff:
+                        if len(maps_after) == 0:
+                            raise ValueError(
+                                "No map left after resampling maps_img."
+                            )
+
+                        warnings.warn(
+                            "After resampling the maps image, "
+                            "maps with the following indices were "
+                            f"removed: {maps_diff}. "
+                            f"Out of {len(maps_before)} maps, the "
+                            "resampled map image only contains "
+                            f"{len(maps_after)} non-empty maps.",
+                            stacklevel=find_stack_level(),
+                        )
+                        self.maps_img_ = new_img_like(
+                            self.maps_img_,
+                            get_data(self.maps_img_)[..., sorted(maps_after)],
+                        )
+
             if self.mask_img_ is not None and not check_same_fov(
                 ref_img, self.mask_img_
             ):
@@ -465,6 +491,39 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
 
                 # Just check that the mask is valid
                 load_mask_img(self.mask_img_)
+
+        # We have the case of resampling_target == "data"
+        # but no image was passed at fit time
+        # we still need to put the mask and the maps on the same grid
+        elif (
+            self.resampling_target == "data"
+            and imgs is None
+            and self.mask_img_ is not None
+            and not check_same_fov(self.maps_img_, self.mask_img_)
+        ):
+            mask_logger("resample_mask", verbose=self.verbose)
+
+            self.mask_img_ = resample_img(
+                self.mask_img_,
+                target_affine=self.maps_img_.affine,
+                target_shape=self.maps_img_.shape[:3],
+                interpolation="nearest",
+                copy=True,
+            )
+
+            # Just check that the mask is valid
+            load_mask_img(self.mask_img_)
+
+        # Mask and maps are now on the same grid:
+        # drop the maps that are fully excluded by the mask
+        # so that n_elements_ does not change at transform time.
+        if self.mask_img_ is not None:
+            maps_data = get_data(self.maps_img_)
+            mask_data = get_data(self.mask_img_).astype(bool)
+            maps_kept = self._check_maps_removed_by_mask(maps_data, mask_data)
+            maps_data = maps_data[..., maps_kept]
+            maps_data[~mask_data, :] = 0
+            self.maps_img_ = new_img_like(self.maps_img_, maps_data)
 
         self._report_content["reports_at_fit_time"] = self.reports
         if self.reports:
@@ -490,7 +549,16 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         return hasattr(self, "maps_img_") and hasattr(self, "n_elements_")
 
     @fill_doc
-    def fit_transform(self, imgs, y=None, confounds=None, sample_mask=None):
+    def fit_transform(
+        self,
+        imgs,
+        y: None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
+        sample_mask=None,
+    ) -> Signals:
         """Prepare and perform signal extraction.
 
         Parameters
@@ -502,7 +570,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
 
         %(y_dummy)s
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -518,7 +586,15 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         )
 
     @fill_doc
-    def transform_single_imgs(self, imgs, confounds=None, sample_mask=None):
+    def transform_single_imgs(
+        self,
+        imgs,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
+        sample_mask=None,
+    ):
         """Extract signals from a single 4D niimg.
 
         Parameters
@@ -527,10 +603,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
             See :ref:`extracting_data`.
             Images to process.
 
-        confounds : CSV file or array-like, default=None
-            This parameter is passed to :func:`nilearn.signal.clean`.
-            Please see the related documentation for details.
-            shape: (number of scans, number of confounds)
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 
@@ -539,7 +612,6 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         Returns
         -------
         %(signals_transform_nifti)s
-
         """
         check_is_fitted(self)
 
@@ -614,6 +686,11 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
                         target_shape=ref_img.shape[:3],
                         target_affine=ref_img.affine,
                     )
+                    maps_data = get_data(maps_img_)
+                    if np.all(maps_data == 0):
+                        raise ValueError(
+                            "No map left after resampling maps_img."
+                        )
 
             if self.mask_img_ is not None and not check_same_fov(
                 ref_img,
@@ -635,10 +712,6 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
                     target_affine=ref_img.affine,
                 )
 
-            # Remove imgs_ from memory before loading the same image
-            # in filter_and_extract.
-            del imgs_
-
         if not self.allow_overlap:
             # Check if there is an overlap.
 
@@ -656,6 +729,12 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
                     "resampling."
                 )
 
+        target_dtype = self._get_target_dtype(imgs_)
+
+        # Remove imgs_ from memory before loading the same image
+        # in filter_and_extract.
+        del imgs_
+
         target_shape = None
         target_affine = None
         if self.resampling_target != "data":
@@ -669,7 +748,7 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
 
         sklearn_output_config = getattr(self, "_sklearn_output_config", None)
 
-        region_signals, _ = self._cache(
+        region_signals, extracted_maps = self._cache(
             filter_and_extract,
             ignore=["verbose", "memory", "memory_level"],
         )(
@@ -678,13 +757,11 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
             _ExtractionFunctor(
                 maps_img_,
                 mask_img_,
-                self.keep_masked_maps,
             ),
             # Pre-treatments
             params,
             confounds=confounds,
             sample_mask=sample_mask,
-            dtype=self.dtype,
             # Caching
             memory=self.memory_,
             memory_level=self.memory_level,
@@ -692,10 +769,33 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
             verbose=self.verbose,
             sklearn_output_config=sklearn_output_config,
         )
-        return region_signals
+
+        # we update some attributes
+        # that may have been changed by resampling or masking
+        if len(extracted_maps) != self.n_elements_:
+            warnings.warn(
+                (
+                    "Due to masking/resampling done at transform time, "
+                    "more maps were dropped. "
+                    "The extracted data will not have the shape "
+                    "expected by 'inverse_transform()'. "
+                    "To avoid this issue use 'fit_transform()'."
+                ),
+                stacklevel=find_stack_level(),
+            )
+
+        # if target_dtype is still None, self.dtype is None: no explicit
+        # dtype was requested, so keep the dtype produced by the
+        # extraction/cleaning pipeline (e.g. float after standardize)
+        # instead of forcing it back to the source image's dtype.
+        return (
+            region_signals
+            if target_dtype is None
+            else region_signals.astype(target_dtype)
+        )
 
     @fill_doc
-    def inverse_transform(self, region_signals):
+    def inverse_transform(self, region_signals: Signals) -> Nifti1Image:
         """Compute :term:`voxel` signals from region signals.
 
         Any mask given at initialization is taken into account.
@@ -707,9 +807,8 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
         Returns
         -------
         %(img_inv_transform_nifti)s
-
         """
-        from ..regions import signal_extraction
+        from nilearn.regions import signal_extraction
 
         check_is_fitted(self)
 
@@ -717,8 +816,12 @@ class NiftiMapsMasker(ClassNamePrefixFeaturesOutMixin, BaseMasker):
 
         mask_logger("inverse_transform", verbose=self.verbose)
 
-        return signal_extraction.signals_to_img_maps(
+        img = signal_extraction.signals_to_img_maps(
             region_signals,
             self.maps_img_,
             mask_img=self.mask_img_,
         )
+
+        img = self._post_process_inverse_transform(region_signals, img)
+
+        return img

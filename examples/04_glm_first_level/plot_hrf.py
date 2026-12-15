@@ -23,13 +23,7 @@ Glover model does not make a huge
 difference. Adding derivatives should be considered whenever timing
 information has some degree of uncertainty, and is actually useful to detect
 timing issues.
-
-This example requires matplotlib and scipy.
 """
-
-from nilearn._utils.helpers import check_matplotlib
-
-check_matplotlib()
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -63,18 +57,18 @@ def mion_response_function(t_r, oversampling=16, onset=0.0):
 
     Parameters
     ----------
-    t_r : float
+    t_r : :obj:`float`
         scan repeat time, in seconds
     oversampling : int, default=16
         temporal oversampling factor
-    onset : float, default=0.0
+    onset : :obj:`float`, default=0.0
         hrf onset time, in seconds
 
     Returns
     -------
-    response_function :
-        array of shape(length / t_r * oversampling, dtype=float)
-        response_function sampling on the oversampled time grid
+    response_function : array of shape(length / t_r * oversampling, \
+                        dtype=float)
+        Response function sampled on the oversampled time grid.
     """
     dt = t_r / oversampling
     time_stamps = np.linspace(
@@ -98,7 +92,7 @@ def mion_time_derivative(t_r, oversampling=16.0):
 
     Parameters
     ----------
-    t_r : float
+    t_r : :obj:`float`
         scan repeat time, in seconds
     oversampling : int, default=16
         temporal oversampling factor
@@ -106,7 +100,7 @@ def mion_time_derivative(t_r, oversampling=16.0):
     Returns
     -------
     drf : array of shape(time_length / t_r * oversampling, dtype=float)
-        derived_response_function sampling on the provided grid
+        Derived response function sampled on the provided grid.
     """
     do = 0.1
     drf = (

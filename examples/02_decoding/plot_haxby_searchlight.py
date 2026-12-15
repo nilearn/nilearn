@@ -1,43 +1,59 @@
 """
-Searchlight analysis of face vs house recognition
-=================================================
+Searchlight analysis
+====================
 
 Searchlight analysis requires fitting a classifier a large amount of
-times. As a result, it is an intrinsically slow method. In order to speed
-up computing, in this example, Searchlight is run only on one slice on
+times. As a result, it is an intrinsically slow method.
+In order to speed up computing, in this example,
+Searchlight is run only on one slice on
 the :term:`fMRI` (see the generated figures).
 
+.. admonition:: dataset
+
+    This example uses the :ref:`Haxby dataset <haxby>`.
 """
 
 # %%
 # Load Haxby dataset
 # ------------------
-import pandas as pd
-
 from nilearn.datasets import fetch_haxby
 from nilearn.image import get_data, load_img, new_img_like
 
-# We fetch 2nd subject from haxby datasets (which is default)
 haxby_dataset = fetch_haxby()
 
-# print basic information on the dataset
-print(f"Anatomical nifti image (3D) is located at: {haxby_dataset.mask}")
-print(f"Functional nifti image (4D) is located at: {haxby_dataset.func[0]}")
+mask_img = load_img(haxby_dataset.mask)
+func_filename = haxby_dataset.func[0]
 
-fmri_filename = haxby_dataset.func[0]
+print(f"Anatomical nifti image (3D) is located at: {mask_img}")
+print(f"Functional nifti image (4D) is located at: {func_filename}")
+
+# %%
+# Load the events structure
+# -------------------------
+import pandas as pd
+
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-y = labels["labels"]
-run = labels["chunks"]
+
+conditions = labels["labels"]
+
+run_labels = labels["chunks"]
 
 # %%
 # Restrict to faces and houses
 # ----------------------------
+condition_mask = conditions.isin(["face", "house"])
+
+y = conditions[condition_mask]
+
+run = run_labels[condition_mask]
+
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
-condition_mask = y.isin(["face", "house"])
-
-fmri_img = index_img(fmri_filename, condition_mask)
-y, run = y[condition_mask], run[condition_mask]
+fmri_img = index_img(func_filename, condition_mask)
 
 # %%
 # Prepare masks
@@ -47,8 +63,6 @@ y, run = y[condition_mask], run[condition_mask]
 #   should be processed (we only keep the slice z = 29 and the back of the
 #   brain to speed up computation)
 import numpy as np
-
-mask_img = load_img(haxby_dataset.mask)
 
 # .astype() makes a copy.
 process_mask = get_data(mask_img).astype(int)
@@ -75,7 +89,8 @@ n_jobs = 2
 # splitting the samples in 4 folds and make 4 runs using each fold as a test
 # set once and the others as learning sets
 #
-# The radius is the one of the Searchlight sphere that will scan the volume
+# The radius is the one of the Searchlight sphere that will scan the volume.
+#
 from sklearn.model_selection import KFold
 
 from nilearn.decoding import SearchLight
@@ -95,9 +110,8 @@ searchlight.fit(fmri_img, y)
 # %%
 # Visualization
 # -------------
-# %%
 # After fitting the searchlight, we can access the searchlight scores
-# as a NIfTI image using the `scores_img_` attribute.
+# as a NIfTI image using the ``scores_img_`` attribute.
 scores_img = searchlight.scores_img_
 
 # %%
@@ -118,11 +132,14 @@ plot_img(
     display_mode="z",
     cut_coords=[-9],
     vmin=0.2,
+    vmax=0.9,
     cmap="inferno",
     threshold=0.2,
     black_bg=True,
     colorbar=True,
 )
+
+show()
 
 # %%
 # F-scores computation
@@ -135,6 +152,7 @@ from nilearn.maskers import NiftiMasker
 nifti_masker = NiftiMasker(
     mask_img=mask_img,
     runs=run,
+    standardize="zscore_sample",
     memory="nilearn_cache",
     memory_level=1,
     verbose=1,

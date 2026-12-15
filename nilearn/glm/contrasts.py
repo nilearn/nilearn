@@ -2,163 +2,25 @@
 obtain fixed effect results.
 """
 
-from warnings import warn
+import warnings
+from collections.abc import Sequence
+from typing import overload
 
 import numpy as np
 import pandas as pd
 import scipy.stats as sps
+from nibabel import Nifti1Image
 
 from nilearn._utils import logger
 from nilearn._utils.logger import find_stack_level
 from nilearn._utils.param_validation import check_parameter_in_allowed
 from nilearn.glm._utils import pad_contrast, z_score
 from nilearn.maskers import NiftiMasker, SurfaceMasker
+from nilearn.nilearn_typing import NiimgLike
 from nilearn.surface import SurfaceImage
 
 DEF_TINY = 1e-50
 DEF_DOFMAX = 1e10
-
-
-def expression_to_contrast_vector(expression, design_columns):
-    """Convert a string describing a :term:`contrast` \
-       to a :term:`contrast` vector.
-
-    Parameters
-    ----------
-    expression : :obj:`str`
-        The expression to convert to a vector.
-
-    design_columns : :obj:`list` or array of :obj:`str`
-        The column names of the design matrix.
-
-    """
-    if expression in design_columns:
-        contrast_vector = np.zeros(len(design_columns))
-        contrast_vector[list(design_columns).index(expression)] = 1.0
-        return contrast_vector
-
-    eye_design = pd.DataFrame(
-        np.eye(len(design_columns)), columns=design_columns
-    )
-    try:
-        contrast_vector = eye_design.eval(
-            expression, engine="python"
-        ).to_numpy()
-    except Exception as e:
-        raise ValueError(
-            f"The expression ({expression}) is not valid. "
-            "This could be due to "
-            "defining the contrasts using design matrix columns that are "
-            "invalid python identifiers."
-        ) from e
-
-    return contrast_vector
-
-
-def compute_contrast(labels, regression_result, con_val, stat_type=None):
-    """Compute the specified :term:`contrast` given an estimated glm.
-
-    Parameters
-    ----------
-    labels : array of shape (n_voxels,)
-        A map of values on voxels used to identify the corresponding model
-
-    regression_result : :obj:`dict`
-        With keys corresponding to the different labels
-        values are RegressionResults instances corresponding to the voxels.
-
-    con_val : numpy.ndarray of shape (p) or (q, p)
-        Where q = number of :term:`contrast` vectors
-        and p = number of regressors.
-
-    stat_type : {None, 't', 'F'}, default=None
-        Type of the :term:`contrast`.
-        If None, then defaults to 't' for 1D `con_val`
-        and 'F' for 2D `con_val`.
-
-    Returns
-    -------
-    con : Contrast instance,
-        Yields the statistics of the :term:`contrast`
-        (:term:`effects<Parameter Estimate>`, variance, p-values).
-
-    """
-    con_val = np.asarray(con_val)
-    dim = 1
-    if con_val.ndim > 1:
-        dim = con_val.shape[0]
-
-    if stat_type is None:
-        stat_type = "t" if dim == 1 else "F"
-
-    check_parameter_in_allowed(stat_type, ["t", "F"], "stat_type")
-
-    if stat_type == "t":
-        effect_ = np.zeros(labels.size)
-        var_ = np.zeros(labels.size)
-        for label_ in regression_result:
-            label_mask = labels == label_
-            reg = regression_result[label_].Tcontrast(con_val)
-            effect_[label_mask] = reg.effect.T
-            var_[label_mask] = (reg.sd**2).T
-
-    elif stat_type == "F":
-        from scipy.linalg import sqrtm
-
-        effect_ = np.zeros((dim, labels.size))
-        var_ = np.zeros(labels.size)
-        # TODO
-        # explain why we cannot simply do
-        # reg = regression_result[label_].Tcontrast(con_val)
-        # like above or refactor the code so it can be done
-        for label_ in regression_result:
-            label_mask = labels == label_
-            reg = regression_result[label_]
-            con_val = pad_contrast(
-                con_val=con_val, theta=reg.theta, stat_type=stat_type
-            )
-            cbeta = np.atleast_2d(np.dot(con_val, reg.theta))
-            invcov = np.linalg.inv(
-                np.atleast_2d(reg.vcov(matrix=con_val, dispersion=1.0))
-            )
-            wcbeta = np.dot(sqrtm(invcov), cbeta)
-            rss = reg.dispersion
-            effect_[:, label_mask] = wcbeta
-            var_[label_mask] = rss
-
-    dof_ = regression_result[label_].df_residuals
-    return Contrast(
-        effect=effect_,
-        variance=var_,
-        dim=dim,
-        dof=dof_,
-        stat_type=stat_type,
-    )
-
-
-def compute_fixed_effect_contrast(labels, results, con_vals, stat_type=None):
-    """Compute the summary contrast assuming fixed effects.
-
-    Adds the same contrast applied to all labels and results lists.
-
-    """
-    contrast = None
-    n_contrasts = 0
-    for i, (lab, res, con_val) in enumerate(
-        zip(labels, results, con_vals, strict=False)
-    ):
-        if np.all(con_val == 0):
-            warn(
-                f"Contrast for run {int(i)} is null.",
-                stacklevel=find_stack_level(),
-            )
-            continue
-        contrast_ = compute_contrast(lab, res, con_val, stat_type)
-        contrast = contrast_ if contrast is None else contrast + contrast_
-        n_contrasts += 1
-    if contrast is None:
-        raise ValueError("All contrasts provided were null contrasts.")
-    return contrast * (1.0 / n_contrasts)
 
 
 class Contrast:
@@ -238,19 +100,19 @@ class Contrast:
         self.tiny = tiny
         self.dofmax = dofmax
 
-    def effect_size(self):
+    def effect_size(self) -> np.ndarray:
         """Make access to summary statistics more straightforward \
         when computing contrasts.
         """
         return self.effect
 
-    def effect_variance(self):
+    def effect_variance(self) -> np.ndarray:
         """Make access to summary statistics more straightforward \
         when computing contrasts.
         """
         return self.variance
 
-    def stat(self, baseline=0.0):
+    def stat(self, baseline: float = 0.0) -> np.ndarray:
         """Return the decision statistic associated with the test of the \
         null hypothesis: (H0) 'contrast equals baseline'.
 
@@ -262,13 +124,13 @@ class Contrast:
         Returns
         -------
         stat : 1-d array, shape=(n_voxels,)
-            statistical values, one per voxel.
-
+            Statistical values, one per voxel.
         """
         self.baseline = baseline
 
         # Case: one-dimensional contrast ==> t or t**2
         check_parameter_in_allowed(self.stat_type, ["F", "t"], "stat_type")
+        stat = np.empty(1)
         if self.stat_type == "F":
             stat = (
                 np.sum((self.effect - baseline) ** 2, 0)
@@ -284,7 +146,7 @@ class Contrast:
         self.stat_ = stat.ravel()
         return self.stat_
 
-    def p_value(self, baseline=0.0):
+    def p_value(self, baseline=0.0) -> np.ndarray:
         """Return a parametric estimate of the p-value associated with \
         the null hypothesis (H0): 'contrast equals baseline', \
         using the survival function.
@@ -294,12 +156,10 @@ class Contrast:
         baseline : :obj:`float`, default=0.0
             Baseline value for the test statistic.
 
-
         Returns
         -------
         p_values : 1-d array, shape=(n_voxels,)
-            p-values, one per voxel
-
+            P-values, one per voxel.
         """
         if self.stat_ is None or self.baseline != baseline:
             self.stat_ = self.stat(baseline)
@@ -315,7 +175,7 @@ class Contrast:
         self.p_value_ = p_values
         return p_values
 
-    def one_minus_pvalue(self, baseline=0.0):
+    def one_minus_pvalue(self, baseline: float = 0.0) -> np.ndarray:
         """Return a parametric estimate of the 1 - p-value associated \
         with the null hypothesis (H0): 'contrast equals baseline', \
         using the cumulative distribution function, \
@@ -326,12 +186,10 @@ class Contrast:
         baseline : :obj:`float`, default=0.0
             Baseline value for the test statistic.
 
-
         Returns
         -------
         one_minus_pvalues : 1-d array, shape=(n_voxels,)
-            one_minus_pvalues, one per voxel
-
+            One minus p-values, one per voxel.
         """
         if self.stat_ is None or self.baseline != baseline:
             self.stat_ = self.stat(baseline)
@@ -348,7 +206,7 @@ class Contrast:
         self.one_minus_pvalue_ = one_minus_pvalues
         return one_minus_pvalues
 
-    def z_score(self, baseline=0.0):
+    def z_score(self, baseline: float = 0.0) -> np.ndarray:
         """Return a parametric estimation of the z-score associated \
         with the null hypothesis: (H0) 'contrast equals baseline'.
 
@@ -357,17 +215,13 @@ class Contrast:
         baseline : :obj:`float`, default=0.0
             Baseline value for the test statistic.
 
-
         Returns
         -------
         z_score : 1-d array, shape=(n_voxels,)
-            statistical values, one per voxel
-
+            Statistical values, one per voxel.
         """
-        if self.p_value_ is None or self.baseline != baseline:
-            self.p_value_ = self.p_value(baseline)
-        if self.one_minus_pvalue_ is None:
-            self.one_minus_pvalue_ = self.one_minus_pvalue(baseline)
+        self.p_value_ = self.p_value(baseline)
+        self.one_minus_pvalue_ = self.one_minus_pvalue(baseline)
 
         # Avoid inf values kindly supplied by scipy.
         self.z_score_ = z_score(
@@ -390,7 +244,7 @@ class Contrast:
             )
         dof_ = self.dof + other.dof
         if self.stat_type == "F":
-            warn(
+            warnings.warn(
                 "Running approximate fixed effects on F statistics.",
                 category=UserWarning,
                 stacklevel=find_stack_level(),
@@ -420,17 +274,208 @@ class Contrast:
 
     __mul__ = __rmul__
 
-    def __div__(self, scalar):
+    def __truediv__(self, scalar):
+        """Divide a contrast by a scalar."""
         return self.__rmul__(1 / float(scalar))
 
 
+def expression_to_contrast_vector(expression, design_columns) -> np.ndarray:
+    """Convert a string describing a :term:`contrast` \
+       to a :term:`contrast` vector.
+
+    Parameters
+    ----------
+    expression : :obj:`str`
+        The expression to convert to a vector.
+
+    design_columns : :obj:`list` or array of :obj:`str`
+        The column names of the design matrix.
+
+    Returns
+    -------
+    contrast_vector : numpy.ndarray
+        1D array with one entry per design column.
+
+    Examples
+    --------
+    >>> from nilearn.glm.contrasts import expression_to_contrast_vector
+    >>> expression_to_contrast_vector("task", ["task", "rest"])
+    array([1., 0.])
+    >>> expression_to_contrast_vector("task - rest", ["task", "rest"])
+    array([ 1., -1.])
+    """
+    if expression in design_columns:
+        contrast_vector = np.zeros(len(design_columns))
+        contrast_vector[list(design_columns).index(expression)] = 1.0
+        return contrast_vector
+
+    eye_design = pd.DataFrame(
+        np.eye(len(design_columns)), columns=design_columns
+    )
+    try:
+        contrast_vector = eye_design.eval(  # type: ignore[union-attr, assignment]
+            expression, engine="python"
+        ).to_numpy()
+    except pd.errors.UndefinedVariableError as e:
+        raise ValueError(
+            f"The expression ({expression}) is not valid:\n"
+            f"{e}.\n"
+            f"Available matrix columns are: {design_columns}"
+        ) from e
+    except Exception as e:
+        raise ValueError(
+            f"The expression ({expression}) is not valid.\n"
+            "This could be due to "
+            "defining the contrasts using design matrix columns that are "
+            "invalid python identifiers.\n"
+            f"Available matrix columns are: {design_columns}"
+        ) from e
+
+    return contrast_vector
+
+
+def compute_contrast(
+    labels, regression_result, con_val, stat_type=None
+) -> Contrast:
+    """Compute the specified :term:`contrast` given an estimated glm.
+
+    Parameters
+    ----------
+    labels : array of shape (n_voxels,)
+        A map of values on voxels used to identify the corresponding model
+
+    regression_result : :obj:`dict`
+        With keys corresponding to the different labels
+        values are RegressionResults instances corresponding to the voxels.
+
+    con_val : numpy.ndarray of shape (p) or (q, p)
+        Where q = number of :term:`contrast` vectors
+        and p = number of regressors.
+
+    stat_type : {None, 't', 'F'}, default=None
+        Type of the :term:`contrast`.
+        If None, then defaults to 't' for 1D `con_val`
+        and 'F' for 2D `con_val`.
+
+    Returns
+    -------
+    con : Contrast instance,
+        Yields the statistics of the :term:`contrast`
+        (:term:`effects<Parameter Estimate>`, variance, p-values).
+    """
+    con_val = np.asarray(con_val)
+    dim = 1
+    if con_val.ndim > 1:
+        dim = con_val.shape[0]
+
+    if stat_type is None:
+        stat_type = "t" if dim == 1 else "F"
+
+    check_parameter_in_allowed(stat_type, ["t", "F"], "stat_type")
+
+    effect_ = (
+        np.zeros(labels.size)
+        if stat_type == "t"
+        else np.zeros((dim, labels.size))
+    )
+    var_ = np.zeros(labels.size)
+
+    if stat_type == "t":
+        for label_ in regression_result:
+            label_mask = labels == label_
+            reg = regression_result[label_].Tcontrast(con_val)
+            effect_[label_mask] = reg.effect.T
+            var_[label_mask] = (reg.sd**2).T
+
+    elif stat_type == "F":
+        from scipy.linalg import sqrtm
+
+        # TODO
+        # explain why we cannot simply do
+        # reg = regression_result[label_].Tcontrast(con_val)
+        # like above or refactor the code so it can be done
+        for label_ in regression_result:
+            label_mask = labels == label_
+            reg = regression_result[label_]
+            con_val = pad_contrast(
+                con_val=con_val, theta=reg.theta, stat_type=stat_type
+            )
+            cbeta = np.atleast_2d(np.dot(con_val, reg.theta))
+            invcov = np.linalg.inv(
+                np.atleast_2d(reg.vcov(matrix=con_val, dispersion=1.0))
+            )
+            wcbeta = np.dot(sqrtm(invcov), cbeta)
+            rss = reg.dispersion
+            effect_[:, label_mask] = wcbeta
+            var_[label_mask] = rss
+
+    dof_ = regression_result[list(regression_result)[-1]].df_residuals
+    return Contrast(
+        effect=effect_,
+        variance=var_,
+        dim=dim,
+        dof=dof_,
+        stat_type=stat_type,
+    )
+
+
+def compute_fixed_effect_contrast(labels, results, con_vals, stat_type=None):
+    """Compute the summary contrast assuming fixed effects.
+
+    Adds the same contrast applied to all labels and results lists.
+    """
+    contrast = None
+    n_contrasts = 0
+    for i, (lab, res, con_val) in enumerate(
+        zip(labels, results, con_vals, strict=False)
+    ):
+        if np.all(con_val == 0):
+            warnings.warn(
+                f"Contrast for run {int(i)} is null.",
+                stacklevel=find_stack_level(),
+            )
+            continue
+        contrast_ = compute_contrast(lab, res, con_val, stat_type)
+
+        contrast = contrast_ if contrast is None else contrast + contrast_
+        n_contrasts += 1
+    if contrast is None:
+        raise ValueError("All contrasts provided were null contrasts.")
+    return contrast * (1.0 / n_contrasts)
+
+
+@overload
 def compute_fixed_effects(
-    contrast_imgs,
-    variance_imgs,
-    mask=None,
+    contrast_imgs: list[SurfaceImage],
+    variance_imgs: list[SurfaceImage],
+    mask: SurfaceImage | SurfaceMasker | None = ...,
+    precision_weighted: bool = ...,
+    dofs: Sequence[float] | np.ndarray | None = ...,
+) -> tuple[SurfaceImage, SurfaceImage, SurfaceImage, SurfaceImage]: ...
+
+
+@overload
+def compute_fixed_effects(
+    contrast_imgs: list[NiimgLike],
+    variance_imgs: list[NiimgLike],
+    mask: NiimgLike | NiftiMasker | None = ...,
+    precision_weighted: bool = ...,
+    dofs: Sequence[float] | np.ndarray | None = ...,
+) -> tuple[Nifti1Image, Nifti1Image, Nifti1Image, Nifti1Image]: ...
+
+
+def compute_fixed_effects(
+    contrast_imgs: list[SurfaceImage] | list[NiimgLike],
+    variance_imgs: list[SurfaceImage] | list[NiimgLike],
+    mask: SurfaceImage | SurfaceMasker | NiimgLike | NiftiMasker | None = None,
     precision_weighted=False,
-    dofs=None,
-):
+    dofs: Sequence[float] | np.ndarray | None = None,
+) -> tuple[
+    Nifti1Image | SurfaceImage,
+    Nifti1Image | SurfaceImage,
+    Nifti1Image | SurfaceImage,
+    Nifti1Image | SurfaceImage,
+]:
     """Compute the fixed effects, given images of effects and variance.
 
     Parameters
@@ -469,8 +514,7 @@ def compute_fixed_effects(
         The fixed effects stat computed within the mask.
 
     fixed_fx_z_score_img : Nifti1Image or :obj:`~nilearn.surface.SurfaceImage`
-        The fixed effects corresponding z-transform
-
+        The fixed effects corresponding z-transform.
     """
     n_runs = len(contrast_imgs)
     if n_runs != len(variance_imgs):
@@ -480,16 +524,27 @@ def compute_fixed_effects(
         )
 
     if isinstance(mask, (NiftiMasker, SurfaceMasker)):
-        masker = mask.fit()
+        with warnings.catch_warnings():
+            # ignore warning in case the masker
+            # was initialized with a mask image
+            warnings.filterwarnings(
+                "ignore",
+                message=r".*Generation of a mask.*",
+            )
+            masker = mask.fit()
+
+    # TODO (nilearn >=0.15) remove ALL standardize=None below
     elif mask is None:
         if isinstance(contrast_imgs[0], SurfaceImage):
-            masker = SurfaceMasker().fit(contrast_imgs[0])
+            masker = SurfaceMasker(standardize=None).fit(contrast_imgs[0])
         else:
-            masker = NiftiMasker().fit(contrast_imgs)
+            masker = NiftiMasker(standardize=None).fit(contrast_imgs)
     elif isinstance(mask, SurfaceImage):
-        masker = SurfaceMasker(mask_img=mask).fit(contrast_imgs[0])
+        masker = SurfaceMasker(mask_img=mask, standardize=None).fit(
+            contrast_imgs[0]
+        )
     else:
-        masker = NiftiMasker(mask_img=mask).fit()
+        masker = NiftiMasker(mask_img=mask, standardize=None).fit()
 
     variances = np.array(
         [masker.transform(vi).squeeze() for vi in variance_imgs]

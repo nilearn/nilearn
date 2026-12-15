@@ -19,10 +19,17 @@ BASE_TESTS = [
     "nilearn/tests/test_init.py",
     "nilearn/tests/test_package_import.py",
     "nilearn/_utils/tests",
+    "nilearn/_estimator_checks/tests/test_estimator_checks_nilearn.py",
+    "nilearn/_estimator_checks/tests/test_estimator_checks_sklearn.py",
 ]
 
 HIGHEST_LAYER = ["nilearn/utils"]
-TOP_LAYER = ["nilearn/glm", "nilearn/decoding", "nilearn/decomposition"]
+TOP_LAYER = [
+    "nilearn/glm",
+    "nilearn/decoding",
+    "nilearn/decomposition",
+    "nilearn/connectome",
+]
 MID_LAYER = [
     "nilearn/datasets",
     "nilearn/image",
@@ -55,8 +62,9 @@ known_dirs = sorted(
         *TOP_LAYER,
         *MID_LAYER,
         "nilearn/_utils",
-        "nilearn/connectome",
         "nilearn/mass_univariate",
+        "nilearn/_assets",
+        "nilearn/_estimator_checks",
     ]
 )
 assert known_dirs == all_folders, f"\n{known_dirs=}\n{all_folders=}"
@@ -107,6 +115,10 @@ def restrict_tests(changed_files: list[str]) -> list[str]:
     - by default we run some minimal tests
     - only keep subpackage name
     - include higher levels subpackages if they are included
+
+    TODO: a change in connectome
+    (especially on anything _MultiPCA)
+    should trigger to run tests on Parcellations.
     """
     subpackages_changed = []
     for x in changed_files:
@@ -128,7 +140,7 @@ def restrict_tests(changed_files: list[str]) -> list[str]:
         )
 
         # higher layers
-        for top_level in [*TOP_LAYER, "nilearn/connectome"]:
+        for top_level in TOP_LAYER:
             if x == top_level:
                 tests_to_run.extend([x, *HIGHEST_LAYER])
 
@@ -165,17 +177,18 @@ def restrict_tests(changed_files: list[str]) -> list[str]:
             x == lowest_layer
             for lowest_layer in [
                 "nilearn/_utils",
+                "nilearn/_base.py",
                 "nilearn/conftest.py",
                 "nilearn/exceptions.py",
                 "nilearn/signal.py",
-                "nilearn/typing.py",
+                "nilearn/nilearn_typing.py",
+                "nilearn/_assets",
             ]
         ):
             tests_to_run.extend(
                 [
                     "nilearn/tests/test_masking.py",
                     "nilearn/tests/test_signal.py",
-                    "nilearn/connectome",
                     *MID_LAYER,
                     *TOP_LAYER,
                     *HIGHEST_LAYER,
@@ -285,7 +298,6 @@ try:
                     *MID_LAYER,
                     "nilearn/tests/test_masking.py",
                     "nilearn/tests/test_signal.py",
-                    "nilearn/connectome",
                 ],
             ),
             (
@@ -296,7 +308,19 @@ try:
                     *MID_LAYER,
                     "nilearn/tests/test_masking.py",
                     "nilearn/tests/test_signal.py",
-                    "nilearn/connectome",
+                ],
+            ),
+            (
+                # NilearnBaseEstimator, used by nearly every estimator
+                # across the codebase, is defined here: as foundational
+                # as nilearn/_utils
+                ["nilearn/_base.py"],
+                [
+                    *HIGHEST_LAYER,
+                    *TOP_LAYER,
+                    *MID_LAYER,
+                    "nilearn/tests/test_masking.py",
+                    "nilearn/tests/test_signal.py",
                 ],
             ),
             (

@@ -1,18 +1,25 @@
 """
-A introduction tutorial to fMRI decoding
-========================================
+An introduction tutorial to fMRI decoding
+=========================================
 
 Here is a simple tutorial on decoding with nilearn.
-It reproduces the :footcite:t:`Haxby2001` study
-on a face vs cat discrimination task in a mask of the ventral stream.
 
 This tutorial is meant as an introduction to the various steps of a decoding
 analysis using Nilearn meta-estimator: :class:`~nilearn.decoding.Decoder`
 
-It is not a minimalistic example, as it strives to be didactic. It is not
+It is not a minimalistic example,
+as it strives to be didactic. It is not
 meant to be copied to analyze new data: many of the steps are unnecessary.
+
+.. admonition:: dataset
+
+    This example reproduces the :footcite:t:`Haxby2001` study
+    with the :ref:`Haxby dataset <haxby>`
+    on a face vs cat discrimination task in a mask of the ventral stream.
 """
 
+# We ignore some warnings that would otherwise
+# be thrown when reading images.
 import warnings
 
 warnings.filterwarnings(
@@ -29,15 +36,13 @@ warnings.filterwarnings(
 # The :func:`~nilearn.datasets.fetch_haxby` function will download the
 # Haxby dataset if not present on the disk, in the nilearn data directory.
 # It can take a while to download about 310 Mo of data from the Internet.
-from nilearn import datasets
+from nilearn.datasets import fetch_haxby
 
-# By default 2nd subject will be fetched
-haxby_dataset = datasets.fetch_haxby()
-# 'func' is a list of filenames: one for each subject
-fmri_filename = haxby_dataset.func[0]
+haxby_dataset = fetch_haxby()
 
-# print basic information on the dataset
-print(f"First subject functional nifti images (4D) are at: {fmri_filename}")
+print(haxby_dataset.description.content.func)
+func_filename = haxby_dataset.func[0]
+print(f"First subject functional nifti images (4D) are at: {func_filename}")
 
 # %%
 # Visualizing the :term:`fMRI` volume
@@ -58,7 +63,7 @@ print(f"First subject functional nifti images (4D) are at: {fmri_filename}")
 from nilearn.image import mean_img
 from nilearn.plotting import plot_epi, plot_roi, show
 
-plot_epi(mean_img(fmri_filename))
+plot_epi(mean_img(func_filename))
 
 show()
 
@@ -67,43 +72,47 @@ show()
 # ..............................................................
 #
 # These are some really lovely images, but for machine learning
-# we need matrices to work with the actual data. Fortunately, the
-# :class:`~nilearn.decoding.Decoder` object we will use later on can
-# automatically transform Nifti images into matrices.
-# All we have to do for now is define a mask filename.
+# we need matrices to work with the actual data.
+# Fortunately, the :class:`~nilearn.decoding.Decoder` object
+# we will use later on can automatically transform Nifti images into matrices.
 #
-# A mask of the Ventral Temporal (VT) cortex coming from the
-# Haxby study is available:
+# All we have to do for now is define a mask filename
+# to restrict the voxels of the brain
+# we will use as features for our decoding.
+# Here we will use a mask of the Ventral Temporal (VT) cortex
+# coming from the Haxby study:
 mask_filename = haxby_dataset.mask_vt[0]
 
-# Let's visualize it, using the subject's anatomical image as a
-# background
+# Let's visualize it,
+# using the subject's anatomical image as a background
 plot_roi(mask_filename, bg_img=haxby_dataset.anat[0], cmap="Paired")
 
 show()
 
 # %%
-# Load the behavioral labels
-# ..........................
+# Load the event structure
+# ........................
 #
-# Now that the brain images are converted to a data matrix, we can apply
-# machine-learning to them, for instance to predict the task that the subject
-# was doing. The behavioral labels are stored in a CSV file, separated by
-# spaces.
+# We are now almost ready to apply machine-learning to these brain images,
+# for instance to predict the image that the subject was viewing.
+# The labels of those images are stored in a CSV file, separated by spaces.
+# The task was a visual-recognition task,
+# and the labels denote the experimental condition:
+# the type of object that was presented to the subject.
+# This is what we are going to try to predict.
 #
 # We use pandas to load them in an array.
 import pandas as pd
 
-# Load behavioral information
-behavioral = pd.read_csv(haxby_dataset.session_target[0], delimiter=" ")
-print(behavioral)
+labels = pd.read_csv(haxby_dataset.session_target[0], delimiter=" ")
+print(labels)
 
 # %%
-# The task was a visual-recognition task, and the labels denote the
-# experimental condition: the type of object that was presented to the
-# subject. This is what we are going to try to predict.
-conditions = behavioral["labels"]
-print(conditions)
+# Each condition was presented 9 times during each of the 12 runs.
+# So a 108 times in total.
+conditions = labels["labels"]
+print(conditions.value_counts())
+
 
 # %%
 # Restrict the analysis to cats and faces
@@ -124,11 +133,11 @@ print(conditions)
 condition_mask = conditions.isin(["face", "cat"])
 
 # %%
-# Because the data is in one single large 4D image, we need to use
-# index_img to do the split easily.
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
 from nilearn.image import index_img
 
-fmri_niimgs = index_img(fmri_filename, condition_mask)
+fmri_niimgs = index_img(func_filename, condition_mask)
 
 # %%
 # We apply the same mask to the targets
@@ -141,7 +150,7 @@ print(f"{conditions.shape=}")
 # ------------------------------------
 #
 # As a decoder, we use a Support Vector Classifier with a linear kernel. We
-# first create it using by using :class:`~nilearn.decoding.Decoder`.
+# first create it by using :class:`~nilearn.decoding.Decoder`.
 from nilearn.decoding import Decoder
 
 decoder = Decoder(
@@ -167,7 +176,7 @@ decoder
 #
 #   After fitting,
 #   the HTML representation of the estimator looks different
-#   than before before fitting.
+#   than before fitting.
 #
 decoder.fit(fmri_niimgs, conditions)
 
@@ -214,14 +223,16 @@ decoder.fit(fmri_niimgs_train, conditions_train)
 
 prediction = decoder.predict(fmri_niimgs_test)
 
+# %%
+#
 # The prediction accuracy is calculated on the test data: this is the accuracy
-# of our model on examples it hasn't seen to examine how well the model perform
-# in general.
+# of our model on examples it hasn't seen to examine how well the model
+# performs in general.
 
-predicton_accuracy = (prediction == conditions_test).sum() / float(
+prediction_accuracy = (prediction == conditions_test).sum() / float(
     len(conditions_test)
 )
-print(f"Prediction Accuracy: {predicton_accuracy:.3f}")
+print(f"Prediction Accuracy: {prediction_accuracy:.3f}")
 
 # %%
 # Implementing a KFold loop
@@ -242,11 +253,12 @@ for fold, (train, test) in enumerate(cv.split(conditions), start=1):
     )
     decoder.fit(index_img(fmri_niimgs, train), conditions[train])
     prediction = decoder.predict(index_img(fmri_niimgs, test))
-    predicton_accuracy = (prediction == conditions[test]).sum() / float(
+    prediction_accuracy = (prediction == conditions[test]).sum() / float(
         len(conditions[test])
     )
     print(
-        f"CV Fold {fold:01d} | Prediction Accuracy: {predicton_accuracy:.3f}"
+        f"CV Fold {fold:01d} | "
+        f"Prediction Accuracy: {prediction_accuracy:.3f}\n"
     )
 
 # %%
@@ -265,6 +277,7 @@ decoder = Decoder(
     scoring="accuracy",
     screening_percentile=100,
     verbose=1,
+    n_jobs=2,
 )
 decoder.fit(fmri_niimgs, conditions)
 
@@ -285,10 +298,10 @@ print(decoder.cv_params_["face"])
 # the structure of the experiment,
 # for instance by leaving out full runs of acquisition.
 #
-# The number of the run is stored in the CSV file giving
-# the behavioral data.
+# The number of the runs is stored in the CSV file giving
+# the event structure data.
 # We have to apply our run mask, to select only cats and faces.
-run_label = behavioral["chunks"][condition_mask]
+run_labels = labels["chunks"][condition_mask]
 
 # %%
 # The :term:`fMRI` data is acquired by runs,
@@ -306,10 +319,11 @@ decoder = Decoder(
     cv=cv,
     screening_percentile=100,
     verbose=1,
+    n_jobs=2,
 )
-decoder.fit(fmri_niimgs, conditions, groups=run_label)
+decoder.fit(fmri_niimgs, conditions, groups=run_labels)
 
-print(f"{decoder.cv_scores_=}")
+print(f"{decoder.cv_scores_['face']=}")
 
 # %%
 # Inspecting the model weights
@@ -321,21 +335,22 @@ print(f"{decoder.cv_scores_=}")
 # ......................................
 #
 # We retrieve the SVC discriminating weights
-coef_ = decoder.coef_
-print(f"{coef_=}")
+# (we round it to make it more readable).
+print(f"{decoder.coef_.round(decimals=3)=}")
 
 # %%
-# It's a numpy array with only one coefficient per voxel:
-print(f"{coef_.shape=}")
+# It's a numpy array with only one coefficient per voxel.
+print(f"{decoder.coef_.shape=}")
 
 # %%
-# To get the Nifti image of these coefficients, we only need retrieve the
-# `coef_img_` in the decoder and select the class
+# To get the Nifti image of these coefficients, we only need to retrieve the
+# ``coef_img_`` in the decoder and select the class.
 
 coef_img = decoder.coef_img_["face"]
 
 # %%
-# coef_img is now a NiftiImage.  We can save the coefficients as a nii.gz file:
+# ``coef_img`` is now a NiftiImage.
+# We can save the coefficients as a nii.gz file.
 from pathlib import Path
 
 output_dir = Path.cwd() / "results" / "plot_decoding_tutorial"
@@ -347,7 +362,7 @@ decoder.coef_img_["face"].to_filename(output_dir / "haxby_svc_weights.nii.gz")
 # Plotting the :term:`SVM` weights
 # ................................
 #
-# We can plot the weights, using the subject's anatomical as a background
+# We can plot the weights, using the subject's anatomical image as background.
 from nilearn.plotting import view_img
 
 view_img(
@@ -368,19 +383,33 @@ view_img(
 # by comparing to a score at chance.
 
 # %%
-# Let's define a object with Dummy estimator replacing 'svc' for classification
-# setting. This object initializes estimator with default dummy strategy.
+# Let's define an object with a Dummy estimator
+# replacing 'svc' for classification setting.
+# This object initializes estimator
+# with a default dummy strategy.
 dummy_decoder = Decoder(
     estimator="dummy_classifier",
     mask=mask_filename,
     cv=cv,
     screening_percentile=100,
     verbose=1,
+    n_jobs=2,
 )
-dummy_decoder.fit(fmri_niimgs, conditions, groups=run_label)
+dummy_decoder.fit(fmri_niimgs, conditions, groups=run_labels)
 
-# Now, we can compare these scores by simply taking a mean over folds
-print(f"{dummy_decoder.cv_scores_=}")
+# %%
+# Now, we can compare these scores by simply taking a mean over folds.
+import numpy as np
+
+print(
+    f"decoder: {np.mean(decoder.cv_scores_['face']).round(decimals=3)} "
+    f"+:- {np.std(decoder.cv_scores_['face']).round(decimals=3)}"
+)
+print(
+    "dummy_decoder: "
+    f"{np.mean(dummy_decoder.cv_scores_['face']).round(decimals=3)} "
+    f"+:- {np.std(dummy_decoder.cv_scores_['face']).round(decimals=3)}"
+)
 
 # %%
 # References
@@ -404,6 +433,5 @@ print(f"{dummy_decoder.cv_scores_=}")
 #
 #   * :ref:`space_net`
 #
-# ______________
 
 # sphinx_gallery_dummy_images=1

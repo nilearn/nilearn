@@ -1,4 +1,4 @@
-"""Tests for :func:`nilearn.plotting.plot_stat_map`."""
+"""Test for :func:`nilearn.plotting.plot_stat_map`."""
 
 # ruff: noqa: ARG001
 
@@ -16,7 +16,6 @@ from nilearn.plotting.find_cuts import find_cut_slices
 
 
 @pytest.mark.thread_unsafe
-@pytest.mark.slow
 def test_plot_stat_map_bad_input(matplotlib_pyplot, img_3d_mni, tmp_path):
     """Test for bad input arguments (cf. #510)."""
     filename = tmp_path / "temp.png"
@@ -32,7 +31,6 @@ def test_plot_stat_map_bad_input(matplotlib_pyplot, img_3d_mni, tmp_path):
     )
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
     "params", [{}, {"display_mode": "x", "cut_coords": 3}]
@@ -43,7 +41,7 @@ def test_save_plot_stat_map(matplotlib_pyplot, params, img_3d_mni, tmp_path):
 
     display = plot_stat_map(img_3d_mni, output_file=filename, **params)
 
-    assert display is None
+    assert display is not None
 
     display = plot_stat_map(img_3d_mni, **params)
 
@@ -51,7 +49,6 @@ def test_save_plot_stat_map(matplotlib_pyplot, params, img_3d_mni, tmp_path):
 
 
 @pytest.mark.thread_unsafe
-@pytest.mark.slow
 @pytest.mark.parametrize(
     "display_mode,cut_coords",
     [("ortho", (-90, -125, -70)), ("y", 2), ("yx", None)],
@@ -59,7 +56,7 @@ def test_save_plot_stat_map(matplotlib_pyplot, params, img_3d_mni, tmp_path):
 def test_plot_stat_map_cut_coords_and_display_mode(
     matplotlib_pyplot, display_mode, cut_coords, img_3d_mni
 ):
-    """Smoke-tests for plot_stat_map.
+    """Run smoke tests for plot_stat_map.
 
     Tests different combinations of parameters `cut_coords`
     and `display_mode`.
@@ -68,7 +65,6 @@ def test_plot_stat_map_cut_coords_and_display_mode(
 
 
 @pytest.mark.thread_unsafe
-@pytest.mark.slow
 def test_plot_stat_map_with_masked_image(
     matplotlib_pyplot, img_3d_mni, affine_mni
 ):
@@ -82,7 +78,6 @@ def test_plot_stat_map_with_masked_image(
 
 
 @pytest.mark.thread_unsafe
-@pytest.mark.slow
 @pytest.mark.parametrize(
     "data",
     [
@@ -91,14 +86,15 @@ def test_plot_stat_map_with_masked_image(
     ],
 )
 def test_plot_stat_map_threshold(matplotlib_pyplot, data, affine_eye):
-    """Tests plot_stat_map with threshold (see #510)."""
+    """Test plot_stat_map with threshold (see #510)."""
     plot_stat_map(Nifti1Image(data, affine_eye), threshold=1000, colorbar=True)
 
 
+@pytest.mark.thread_unsafe
 def test_plot_stat_map_threshold_for_affine_with_rotation(
     matplotlib_pyplot, rng
 ):
-    """Tests for plot_stat_map with thresholding and resampling.
+    """Test for plot_stat_map with thresholding and resampling.
 
     Threshold was not being applied when affine has a rotation.
     See https://github.com/nilearn/nilearn/issues/599 for more details.
@@ -126,7 +122,6 @@ def test_plot_stat_map_threshold_for_affine_with_rotation(
     assert plotted_array.mask.any()
 
 
-@pytest.mark.slow
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
     "params",
@@ -157,21 +152,19 @@ def test_plot_stat_map_colorbar_variations(
 
 
 @pytest.mark.thread_unsafe
-@pytest.mark.slow
 @pytest.mark.parametrize(
     "shape,direction", [((1, 6, 7), "x"), ((5, 1, 7), "y"), ((5, 6, 1), "z")]
 )
 def test_plot_stat_map_singleton_ax_dim(
     matplotlib_pyplot, shape, direction, affine_eye
 ):
-    """Tests for plot_stat_map and singleton display mode."""
+    """Test for plot_stat_map and singleton display mode."""
     plot_stat_map(
         Nifti1Image(np.ones(shape), affine_eye), None, display_mode=direction
     )
 
 
 @pytest.mark.thread_unsafe
-@pytest.mark.slow
 def test_outlier_cut_coords(matplotlib_pyplot):
     """Test to plot a subset of a large set of cuts found for a small area."""
     bg_img = load_mni152_template(resolution=2)

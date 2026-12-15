@@ -35,15 +35,13 @@ seeing from the :term:`fMRI` activity recorded in regions of the ventral visual 
 Significant prediction shows that the signal in the region contains
 information on the corresponding category.
 
-.. figure:: ../auto_examples/02_decoding/images/sphx_glr_plot_haxby_stimuli_007.png
-   :target: ../auto_examples/02_decoding/plot_haxby_stimuli.html
+.. figure:: ../images/haxby_stim-faces.png
    :scale: 30
    :align: center
 
    Face stimuli
 
-.. figure:: ../auto_examples/02_decoding/images/sphx_glr_plot_haxby_stimuli_004.png
-   :target: ../auto_examples/02_decoding/plot_haxby_stimuli.html
+.. figure:: ../images/haxby_stim-cats.png
    :scale: 30
    :align: center
 
@@ -105,7 +103,6 @@ Loading the data into nilearn
   paths to the files downloaded on the disk. To input your own data to
   nilearn, you can pass in the path to your own files
   (:ref:`more on data input <loading_data>`).
-
 
 * **Masking fMRI data**: To perform the analysis on some :term:`voxels<voxel>` only, we will
   provide a spatial mask of :term:`voxels<voxel>` to keep, which is provided with the dataset
@@ -181,14 +178,19 @@ Decoding made easy
 Nilearn makes it easy to train a model with a principled pipeline using the
 :class:`nilearn.decoding.Decoder` object. Using the mask we defined before
 and an SVC estimator as we already introduced, we can create a pipeline in
-two lines. The additional ``standardize=True`` argument adds a normalization
-of images signal to a zero mean and unit variance, which will improve
-performance of most estimators.
+two lines. The decoder also standardizes the signal out of the box: by
+default it passes ``standardize="zscore_sample"`` to its masker, shifting
+each voxel's time series to a zero mean and scaling it to unit variance,
+which will improve performance of most estimators. Pass
+``standardize=None`` or ``standardize="psc"`` to change this behavior;
+see :ref:`sphx_glr_auto_examples_02_decoding_plot_haxby_standardize.py`
+for a comparison of the three options.
 
 .. code-block:: python
 
      from nilearn.decoding import Decoder
-     decoder = Decoder(estimator='svc', mask=mask_filename)
+
+     decoder = Decoder(estimator="svc", mask=mask_filename)
 
 Then we can fit it on the images and the conditions we chose before.
 

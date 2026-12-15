@@ -18,22 +18,38 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import requests
+from requests.adapters import HTTPAdapter, Retry
 
 from nilearn._utils import logger
-from nilearn._utils.docs import fill_doc
-from nilearn._utils.logger import find_stack_level
+from nilearn._utils.docs import (
+    fill_doc,
+    render_description_directives,
+)
+from nilearn._utils.helpers import is_notebook
+from nilearn._utils.logger import _has_rich, find_stack_level, readable_time
 from nilearn._utils.param_validation import (
+    check_is_of_allowed_type,
     check_parameter_in_allowed,
     check_params,
 )
-
-from .utils import get_data_dirs
+from nilearn.datasets.utils import get_data_dirs
+from nilearn.nilearn_typing import NSubject, Verbose
 
 _REQUESTS_TIMEOUT = (15.1, 61)
+
+# Retry policy for HTTP(S) downloads.
+# Some servers hosting datasets (e.g. OSF)
+# occasionally time out or return server errors:
+# retry a few times with an exponential backoff
+# (2, 4, 8 seconds between attempts) before giving up.
+_DOWNLOAD_RETRIES = 3
+_DOWNLOAD_BACKOFF_FACTOR = 2
+_RETRY_STATUS_CODES = (429, 500, 502, 503, 504)
 PACKAGE_DIRECTORY = Path(__file__).absolute().parent
 
 
 ALLOWED_DATA_TYPES = (
+    "area",
     "curvature",
     "sulcal",
     "thickness",
@@ -48,15 +64,44 @@ ALLOWED_MESH_TYPES = {
 }
 
 
+def _validate_subjects(
+    n_subjects: NSubject,
+    max_subjects: int,
+    *,
+    warning_message: str | None = None,
+) -> tuple[int, ...]:
+    """Validate and normalize a dataset subject selection."""
+    check_params({"n_subjects": n_subjects})
+
+    if n_subjects is None:
+        return tuple(range(max_subjects))
+
+    if isinstance(n_subjects, (list, tuple)):
+        if not n_subjects:
+            raise ValueError("'n_subjects' cannot be an empty list or tuple.")
+        for subject_id in n_subjects:
+            check_is_of_allowed_type(subject_id, int, "subject id")
+            check_parameter_in_allowed(
+                subject_id, range(1, max_subjects + 1), "subject id"
+            )
+        return tuple(subject_id - 1 for subject_id in n_subjects)
+
+    if n_subjects < 1:
+        raise ValueError("'n_subjects' must be greater than zero.")
+
+    if n_subjects <= max_subjects:
+        return tuple(range(n_subjects))
+
+    if warning_message is not None:
+        warnings.warn(warning_message, stacklevel=find_stack_level())
+    return tuple(range(max_subjects))
+
+
 def md5_hash(string):
     """Calculate the MD5 hash of a string."""
     m = hashlib.md5()
     m.update(string.encode("utf-8"))
     return m.hexdigest()
-
-
-def _format_time(t):
-    return f"{t / 60.0:4.1f}min" if t > 60 else f" {t:5.1f}s"
 
 
 def _md5_sum_file(path):
@@ -74,7 +119,7 @@ def _md5_sum_file(path):
 
 def read_md5_sum_file(path):
     """Read a MD5 checksum file and returns hashes as a dictionary."""
-    with Path(path).open() as f:
+    with Path(path).open(encoding="utf-8") as f:
         hashes = {}
         while True:
             line = f.readline()
@@ -85,6 +130,7 @@ def read_md5_sum_file(path):
     return hashes
 
 
+@fill_doc
 def _chunk_report_(
     bytes_so_far, total_size, initial_size, t0, verbose
 ) -> None:
@@ -106,6 +152,7 @@ def _chunk_report_(
         If resuming, indicate the initial size of the file.
         If not resuming, set to zero.
 
+    %(verbose)s
     """
     if not total_size:
         logger.log(f"\rDownloaded {int(bytes_so_far)} of ? bytes.", verbose)
@@ -125,9 +172,39 @@ def _chunk_report_(
         logger.log(
             f"\rDownloaded {bytes_so_far} of {total_size} bytes "
             f"({total_percent * 100:.1f}%%, "
-            f"{_format_time(time_remaining)} remaining)",
+            f"{readable_time(time_remaining)} remaining)",
             verbose=verbose,
         )
+
+
+def _use_rich_progress() -> bool:
+    """Check whether a rich progress bar should be used for downloads.
+
+    The progress bar redraws itself in place
+    using terminal control sequences.
+    When the output is not an interactive terminal
+    (for example in continuous integration or when redirected to a file),
+    those sequences end up as stray characters in the logs
+    and each redraw becomes a new line.
+
+    So a rich progress bar is only used if rich is installed
+    and the output is an interactive terminal
+    or a notebook (Jupyter or marimo).
+    """
+    if not _has_rich():
+        return False
+
+    if is_notebook():
+        return True
+
+    isatty = getattr(sys.stdout, "isatty", None)
+    if isatty is None:
+        return False
+    try:
+        return bool(isatty())
+    except ValueError:
+        # stdout is closed
+        return False
 
 
 @fill_doc
@@ -135,12 +212,17 @@ def _chunk_read_(
     response,
     local_file,
     chunk_size=8192,
-    report_hook=None,
+    report_hook: bool = False,
     initial_size=0,
     total_size=None,
-    verbose=1,
+    verbose: Verbose = 1,
 ) -> None:
     """Download a file chunk by chunk and show advancement.
+
+    If ``rich`` is installed and the output is an interactive terminal
+    or a notebook (Jupyter or marimo), a :class:`rich.progress.Progress` bar is
+    used to display advancement. Otherwise, a fallback text-based report
+    is printed instead (see :func:`_chunk_report_`).
 
     Parameters
     ----------
@@ -153,8 +235,8 @@ def _chunk_read_(
     chunk_size : int, default=8192
         Size of downloaded chunks.
 
-    report_hook : bool or None, default=None
-        Whether or not to show downloading advancement. default=None
+    report_hook : :obj:`bool`, default=False
+        Whether or not to show downloading advancement.
 
     initial_size : int, default=0
         If resuming, indicate the initial size of the file.
@@ -166,9 +248,8 @@ def _chunk_read_(
 
     Returns
     -------
-    data : string
+    data : :obj:`str`
         The downloaded file.
-
     """
     try:
         if total_size is None:
@@ -186,25 +267,68 @@ def _chunk_read_(
             msg_level=3,
         )
         total_size = None
+
+    task_id = None
+    use_rich = report_hook and _use_rich_progress()
+    if use_rich:
+        from rich.progress import (
+            BarColumn,
+            DownloadColumn,
+            Progress,
+            TextColumn,
+            TimeRemainingColumn,
+            TransferSpeedColumn,
+        )
+
+        description = Path(getattr(local_file, "name", "")).name
+        description = description.removesuffix(".part") or "file"
+        progress = Progress(
+            TextColumn("[progress.description]{task.description}"),
+            BarColumn(),
+            DownloadColumn(),
+            TransferSpeedColumn(),
+            TimeRemainingColumn(),
+        )
+        task_id = progress.add_task(
+            f"Downloading {description}",
+            total=total_size,
+            completed=initial_size,
+        )
+
     bytes_so_far = initial_size
 
     t0 = time_last_display = time.time()
-    for chunk in response.iter_content(chunk_size):
-        bytes_so_far += len(chunk)
-        time_last_read = time.time()
-        if (
-            report_hook
-            and
-            # Refresh report every second or when download is
-            # finished.
-            (time_last_read > time_last_display + 1.0 or not chunk)
-        ):
-            _chunk_report_(bytes_so_far, total_size, initial_size, t0, verbose)
-            time_last_display = time_last_read
-        if chunk:
-            local_file.write(chunk)
-        else:
-            break
+
+    try:
+        # Start the progress bar in the try block
+        # so it is always stopped:
+        # otherwise the progress bar stays as the active live display
+        # and all subsequent downloads fail.
+        if use_rich:
+            progress.start()  # type: ignore[unbound-name]
+        for chunk in response.iter_content(chunk_size):
+            bytes_so_far += len(chunk)
+
+            if use_rich:
+                progress.update(task_id, completed=bytes_so_far)
+
+            elif report_hook:
+                time_last_read = time.time()
+                # Refresh report every second or when download is finished.
+                if time_last_read > time_last_display + 1.0 or not chunk:
+                    _chunk_report_(
+                        bytes_so_far, total_size, initial_size, t0, verbose
+                    )
+                    time_last_display = time_last_read
+
+            if chunk:
+                local_file.write(chunk)
+            else:
+                break
+
+    finally:
+        if use_rich:
+            progress.stop()
 
 
 @fill_doc
@@ -215,12 +339,12 @@ def get_dataset_dir(
 
     Parameters
     ----------
-    dataset_name : string
+    dataset_name : :obj:`str`
         The unique name of the dataset.
 
     %(data_dir)s
 
-    default_paths : list of string or None, default=None
+    default_paths : :obj:`list` of :obj:`str` or None, default=None
         Default system paths in which the dataset may already have been
         installed by a third party software. They will be checked first.
 
@@ -241,7 +365,6 @@ def get_dataset_dir(
     3. the global environment variable NILEARN_SHARED_DATA
     4. the user environment variable NILEARN_DATA
     5. nilearn_data in the user home folder
-
     """
     paths = []
     # Search possible data-specific system paths
@@ -264,8 +387,22 @@ def get_dataset_dir(
             path = path.resolve()
         if path.exists() and path.is_dir():
             logger.log(
-                f"Dataset found in {path}", verbose=verbose, msg_level=1
+                f"Dataset directory found: {path}",
+                verbose=verbose,
+                msg_level=1,
             )
+            if len(list(path.iterdir())) == 0:
+                logger.log(
+                    " Dataset directory is empty",
+                    verbose=verbose,
+                    msg_level=1,
+                )
+            else:
+                logger.log(
+                    " Note that some files still may be missing.",
+                    verbose=verbose,
+                    msg_level=2,
+                )
             return path
 
     # If not, create a folder in the first writable directory
@@ -318,9 +455,7 @@ def _is_within_directory(directory, target):
     abs_directory = Path(directory).resolve().absolute()
     abs_target = Path(target).resolve().absolute()
 
-    prefix = os.path.commonprefix([abs_directory, abs_target])
-
-    return prefix == str(abs_directory)
+    return abs_target.is_relative_to(abs_directory)
 
 
 def _safe_extract(tar, path=".", members=None, *, numeric_owner=False) -> None:
@@ -348,17 +483,16 @@ def uncompress_file(file_, delete_archive=True, verbose=1) -> None:
 
     Parameters
     ----------
-    file_ : string
+    file_ : :obj:`str`
         Path of file to be uncompressed.
 
-    delete_archive : bool, default=True
+    delete_archive : :obj:`bool`, default=True
         Whether or not to delete archive once it is uncompressed.
     %(verbose)s
 
     Notes
     -----
     This handles zip, tar, gzip and bzip files only.
-
     """
     logger.log(f"Extracting data from {file_}...", verbose=verbose)
 
@@ -418,14 +552,14 @@ def _filter_column(array, col: str, criteria):
     array : array-like with columns
         Array in which data will be filtered.
 
-    col : string
+    col : :obj:`str`
         Name of the column.
 
-    criteria : integer (or float), pair of integers, string or list of these
+    criteria : :obj:`int` (or float), pair of integers,
+               :obj:`str` or list of these
         if integer, select elements in column matching integer
         if a tuple, select elements between the limits given by the tuple
         if a string, select elements that match the string
-
     """
     # Raise an error if the column does not exist. This is the only way to
     # test it across all possible types (pandas, recarray...)
@@ -475,13 +609,12 @@ def filter_columns(array, filters, combination="and"):
     array : numpy array with columns
         Array in which data will be filtered.
 
-    filters : list of criteria
+    filters : :obj:`list` of criteria
         See _filter_column.
 
-    combination : string {'and', 'or'}, default='and'
+    combination : :obj:`str` {'and', 'or'}, default='and'
         String describing the combination operator. Possible values are "and"
         and "or".
-
     """
     check_parameter_in_allowed(combination, ["and", "or"], "combination")
     if combination == "and":
@@ -500,8 +633,11 @@ class _NaiveFTPAdapter(requests.adapters.BaseAdapter):
     def send(
         self,
         request,
+        stream=False,  # noqa: ARG002
         timeout=None,
-        **kwargs,  # noqa: ARG002
+        verify=True,  # noqa: ARG002
+        cert=None,  # noqa: ARG002
+        proxies=None,  # noqa: ARG002
     ):
         with contextlib.suppress(Exception):
             timeout, _ = timeout
@@ -521,16 +657,43 @@ class _NaiveFTPAdapter(requests.adapters.BaseAdapter):
         pass
 
 
+def _new_session() -> requests.Session:
+    """Create a requests session to download datasets.
+
+    HTTP(S) requests are retried on connection errors, read timeouts
+    and transient server errors (see ``_RETRY_STATUS_CODES``),
+    with an exponential backoff between attempts.
+    ``Retry-After`` headers (e.g. sent with a 429 response) are respected.
+
+    If all retries fail on a server error,
+    the last response is returned
+    so that it can be handled with ``raise_for_status``.
+    """
+    session = requests.Session()
+    retries = Retry(
+        total=_DOWNLOAD_RETRIES,
+        backoff_factor=_DOWNLOAD_BACKOFF_FACTOR,
+        status_forcelist=_RETRY_STATUS_CODES,
+        respect_retry_after_header=True,
+        raise_on_status=False,
+    )
+    adapter = HTTPAdapter(max_retries=retries)
+    session.mount("http://", adapter)
+    session.mount("https://", adapter)
+    session.mount("ftp:", _NaiveFTPAdapter())
+    return session
+
+
 @fill_doc
 def fetch_single_file(
     url,
-    data_dir,
-    resume=True,
-    overwrite=False,
+    data_dir: Path,
+    resume: bool = True,
+    overwrite: bool = False,
     md5sum=None,
     username=None,
     password=None,
-    verbose=1,
+    verbose: Verbose = 1,
     session=None,
 ):
     """Load requested file, downloading it if needed or requested.
@@ -538,18 +701,21 @@ def fetch_single_file(
     Parameters
     ----------
     %(url)s
+
     %(data_dir)s
+
     %(resume)s
-    overwrite : bool, default=False
+
+    overwrite : :obj:`bool`, default=False
         If true and file already exists, delete it.
 
-    md5sum : string or None, default=None
+    md5sum : :obj:`str` or None, default=None
         MD5 sum of the file. Checked if download of the file is required.
 
-    username : string or None, default=None
+    username : :obj:`str` or None, default=None
         Username used for basic HTTP authentication.
 
-    password : string or None, default=None
+    password : :obj:`str` or None, default=None
         Password used for basic HTTP authentication.
 
     %(verbose)s
@@ -566,11 +732,9 @@ def fetch_single_file(
     -----
     If, for any reason, the download procedure fails, all downloaded files are
     removed.
-
     """
     if session is None:
-        with requests.Session() as sess:
-            sess.mount("ftp:", _NaiveFTPAdapter())
+        with _new_session() as sess:
             return fetch_single_file(
                 url,
                 data_dir,
@@ -645,7 +809,7 @@ def fetch_single_file(
                         _chunk_read_(
                             resp,
                             fh,
-                            report_hook=(verbose > 0),
+                            report_hook=bool(verbose > 0),
                             initial_size=initial_size,
                             verbose=verbose,
                         )
@@ -677,7 +841,7 @@ def fetch_single_file(
                     _chunk_read_(
                         resp,
                         fh,
-                        report_hook=(verbose > 0),
+                        report_hook=bool(verbose > 0),
                         initial_size=initial_size,
                         verbose=verbose,
                     )
@@ -704,11 +868,13 @@ def fetch_single_file(
     return full_name
 
 
-def get_dataset_descr(ds_name):
+def get_dataset_descr(ds_name: str) -> str:
     """Return the description of a dataset."""
     try:
+        # read in text mode to normalize line endings across platforms
+        # (CRLF on windows)
         with (PACKAGE_DIRECTORY / "description" / f"{ds_name}.rst").open(
-            "rb"
+            encoding="utf-8"
         ) as rst_file:
             descr = rst_file.read()
     except OSError:
@@ -720,10 +886,7 @@ def get_dataset_descr(ds_name):
             stacklevel=find_stack_level(),
         )
 
-    if isinstance(descr, bytes):
-        descr = descr.decode("utf-8")
-
-    return descr
+    return render_description_directives(str(descr))
 
 
 def movetree(src, dst) -> None:
@@ -777,7 +940,7 @@ def fetch_files(data_dir, files, resume=True, verbose=1, session=None):
     ----------
     %(data_dir)s
 
-    files : list of (string, string, dict)
+    files : :obj:`list` of (:obj:`str`, :obj:`str`, dict)
         List of files and their corresponding url with dictionary that contains
         options regarding the files. Eg. (file_path, url, opt). If a file_path
         is not found in data_dir, as in data_dir/file_path the download will
@@ -797,15 +960,13 @@ def fetch_files(data_dir, files, resume=True, verbose=1, session=None):
 
     Returns
     -------
-    files : list of string
+    files : :obj:`list` of string
         Absolute paths of downloaded files on disk.
-
     """
     check_params(locals())
 
     if session is None:
-        with requests.Session() as sess:
-            sess.mount("ftp:", _NaiveFTPAdapter())
+        with _new_session() as sess:
             return fetch_files(
                 data_dir,
                 files,
@@ -849,6 +1010,12 @@ def fetch_files(data_dir, files, resume=True, verbose=1, session=None):
             overwrite
             or (not target_file.exists() and not temp_target_file.exists())
         ):
+            logger.log(
+                f"Downloading missing file: {target_file}",
+                verbose=verbose,
+                msg_level=2,
+            )
+
             # We may be in a global read-only repository. If so, we cannot
             # download files.
             if not os.access(data_dir, os.W_OK):
@@ -918,15 +1085,14 @@ def tree(path, pattern=None, dictionary=False):
 
     Parameters
     ----------
-    path : string or pathlib.Path
+    path : :obj:`str` or pathlib.Path
         Path browsed.
 
-    pattern : string or None, default=None
+    pattern : :obj:`str` or None, default=None
         Pattern used to filter files (see fnmatch).
 
-    dictionary : boolean, default=False
+    dictionary : :obj:`bool`, default=False
         If True, the function will return a dict instead of a list.
-
     """
     path = Path(path)
     files = []
@@ -950,3 +1116,8 @@ def tree(path, pattern=None, dictionary=False):
     if len(files) > 0:
         dirs["."] = files
     return dirs
+
+
+def zenodo_url(record: int, file: str) -> str:
+    """Build a url for a file on zenodo."""
+    return f"https://zenodo.org/api/records/{record}/files/{file}/content"
