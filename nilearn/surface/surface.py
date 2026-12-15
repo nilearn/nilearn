@@ -659,6 +659,27 @@ class SurfaceImage:
             Dictionary of extra key-words arguments to pass
             to :func:`nilearn.surface.vol_to_surf`.
 
+        Notes
+        -----
+
+        .. admonition:: Projecting volume to the fsaverage space
+           :class: attention
+
+            Projecting volume data registered to MNI space
+            onto surface meshes in the Freesurfer fsaverage space
+            can lead to inaccuracie
+            and volume data should ideally first be refgistered to fsaverage
+            before projection.
+            This can be done with the function
+            `neuromaps.transforms.mni152_to_fsaverage
+            <https://netneurolab.github.io/neuromaps/generated/neuromaps.transforms.mni152_to_fsaverage.html>`_
+            from the `neuromaps package
+            <https://netneurolab.github.io/neuromaps/index.html>`_.
+
+            For more information,
+            see :ref:`sphx_glr_auto_examples_
+            07_advanced_plot_projecting_to_fsaverage.py`.
+
         Examples
         --------
         >>> from nilearn.surface import SurfaceImage
@@ -1458,6 +1479,24 @@ def vol_to_surf(
         be assigned the most frequent value in the neighborhood (out of the
         `n_samples` samples) instead of the mean value. This option works
         better if `img` is a :term:`deterministic atlas<Deterministic atlas>`.
+
+    .. admonition:: Projecting volume to the fsaverage space
+       :class: attention
+
+        Projecting volume data registered to MNI space
+        onto surface meshes in the Freesurfer fsaverage space
+        can lead to inaccuracie
+        and volume data should ideally first be refgistered to fsaverage
+        before projection.
+        This can be done with the function
+        `neuromaps.transforms.mni152_to_fsaverage
+        <https://netneurolab.github.io/neuromaps/generated/neuromaps.transforms.mni152_to_fsaverage.html>`_
+        from the `neuromaps package
+        <https://netneurolab.github.io/neuromaps/index.html>`_.
+
+        For more information,
+        see :ref:`sphx_glr_auto_examples_
+        07_advanced_plot_projecting_to_fsaverage.py`.
 
     Examples
     --------
