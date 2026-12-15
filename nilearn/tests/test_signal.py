@@ -211,7 +211,7 @@ def test_butterworth_multiple_timeseries(
 def test_butterworth_default_padtype_low_pass_edges():
     """Check that low-pass filtering does not distort the edges.
 
-    Regression test for #5415.
+    Regression test for https://github.com/nilearn/nilearn/issues/5415.
     The fast oscillation is at its peak on the first sample:
     padding with "odd" or "constant" leaks it in the filtered signal
     (max error at the edges of ~1.0 and ~0.5 respectively).
