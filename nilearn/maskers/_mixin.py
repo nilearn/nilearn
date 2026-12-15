@@ -733,11 +733,14 @@ class MaskerReportMixin(ReportMixin):
             title for the report. If None, title will be the class name.
 
         report_dims : Sequence[:obj:`int`, :obj:`int`], default=None
-            Specifies width, height (in pixels) of report window within a
-            notebook.
-            Only applicable when inserting the report into a Jupyter
-            notebook. Can be set after report creation using report.width,
-            report.height.
+            Specifies width, height (in pixels) of report window.
+
+            Can also be set after report generation by calling
+            ``report.resize(width, height)``.
+
+            When not specified, report takes all available width and height of
+            the screen. In notebooks, height will be the default cell output
+            region height.
 
         kwargs : :obj:`dict` [ :obj:`str` , Any]
             Dictionary of key-word arguments necessary for report generation.
