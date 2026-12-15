@@ -28,7 +28,11 @@ from nilearn.decomposition._multi_pca import _MultiPCA
 from nilearn.image.image import iter_check_niimg, new_img_like
 from nilearn.maskers import NiftiLabelsMasker, SurfaceLabelsMasker
 from nilearn.maskers.surface_labels_masker import signals_to_surf_img_labels
-from nilearn.nilearn_typing import SingleConfound, TableLike
+from nilearn.nilearn_typing import (
+    DataFrameLike,
+    SingleConfound,
+    Standardize,
+)
 from nilearn.regions.hierarchical_kmeans_clustering import HierarchicalKMeans
 from nilearn.regions.rena_clustering import ReNA, make_edges_surface
 from nilearn.surface import SurfaceImage
@@ -143,8 +147,16 @@ def _estimator_fit(data, estimator, method=None):
     return labels_
 
 
-def _check_parameters_transform(imgs, confounds):
+def _check_parameters_transform(
+    imgs,
+    confounds: SingleConfound
+    | DataFrameLike
+    | Sequence[SingleConfound | DataFrameLike | None]
+    | None,
+):
     """Check the parameters and prepare for processing as a list."""
+    # TODO see if we can in parts use _sanitize_confounds
+    # from _BaseDecomposition
     imgs = stringify_path(imgs)
     confounds = stringify_path(confounds)
     if not isinstance(imgs, (list, tuple)) or isinstance(imgs, str):
@@ -171,7 +183,9 @@ def _check_parameters_transform(imgs, confounds):
     return imgs, confounds, single_subject
 
 
-def _labels_masker_extraction(img, masker, confound):
+def _labels_masker_extraction(
+    img, masker, confound: SingleConfound | DataFrameLike | None
+):
     """Parallelize NiftiLabelsMasker extractor on list of Nifti images.
 
     Parameters
@@ -394,7 +408,7 @@ class Parcellations(_MultiPCA):
         random_state=0,
         mask=None,
         smoothing_fwhm=4.0,
-        standardize=None,
+        standardize: Standardize = None,
         standardize_confounds=True,
         detrend=False,
         low_pass=None,
@@ -585,8 +599,8 @@ class Parcellations(_MultiPCA):
         self,
         imgs,
         confounds: SingleConfound
-        | TableLike
-        | Sequence[SingleConfound | TableLike | None]
+        | DataFrameLike
+        | Sequence[SingleConfound | DataFrameLike | None]
         | None = None,
     ):
         """Extract signals from :term:`parcellations<parcellation>` learned \
@@ -662,8 +676,8 @@ class Parcellations(_MultiPCA):
         imgs,
         y: None = None,
         confounds: SingleConfound
-        | TableLike
-        | Sequence[SingleConfound | TableLike | None]
+        | DataFrameLike
+        | Sequence[SingleConfound | DataFrameLike | None]
         | None = None,
     ):
         """Fit the images to :term:`parcellations<parcellation>` and \

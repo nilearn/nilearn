@@ -15,7 +15,25 @@ from nilearn._utils.logger import find_stack_level
 from nilearn._utils.param_validation import check_is_of_allowed_type
 from nilearn.decomposition._multi_pca import _MultiPCA
 from nilearn.maskers import MultiNiftiMasker, MultiSurfaceMasker
-from nilearn.nilearn_typing import NiimgLike
+from nilearn.nilearn_typing import (
+    Detrend,
+    DType,
+    HighPass,
+    Integer,
+    LowPass,
+    MaskStrategy,
+    MemoryLevel,
+    MemoryLike,
+    NiimgLike,
+    NJobs,
+    SmoothingFwhm,
+    Standardize,
+    StandardizeConfounds,
+    TargetAffine,
+    TargetShape,
+    Tr,
+    Verbose,
+)
 from nilearn.surface import SurfaceImage
 
 
@@ -127,27 +145,27 @@ class CanICA(_MultiPCA):
     def __init__(
         self,
         mask=None,
-        n_components=20,
-        smoothing_fwhm=6,
-        do_cca=True,
+        n_components: Integer = 20,
+        smoothing_fwhm: SmoothingFwhm = 6,
+        do_cca: bool = True,
         threshold="auto",
-        n_init=10,
+        n_init: Integer = 10,
         random_state=None,
-        standardize="zscore_sample",
-        standardize_confounds=True,
-        detrend=True,
-        low_pass=None,
-        high_pass=None,
-        t_r=None,
-        dtype=None,
-        target_affine=None,
-        target_shape=None,
-        mask_strategy="epi",
+        standardize: Standardize = "zscore_sample",
+        standardize_confounds: StandardizeConfounds = True,
+        detrend: Detrend = True,
+        low_pass: LowPass = None,
+        high_pass: HighPass = None,
+        t_r: Tr = None,
+        dtype: DType = None,
+        target_affine: TargetAffine = None,
+        target_shape: TargetShape = None,
+        mask_strategy: MaskStrategy = "epi",
         mask_args=None,
-        memory=None,
-        memory_level=0,
-        n_jobs=1,
-        verbose=0,
+        memory: MemoryLike = None,
+        memory_level: MemoryLevel = 0,
+        n_jobs: NJobs = 1,
+        verbose: Verbose = 0,
     ):
         super().__init__(
             n_components=n_components,
