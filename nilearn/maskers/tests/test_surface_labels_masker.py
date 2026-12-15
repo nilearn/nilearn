@@ -48,6 +48,7 @@ def test_no_label_error(surf_mesh):
         masker.fit()
 
 
+@pytest.mark.ai_generated
 def test_all_labels_masked_error(surf_mesh):
     """Raise an error at fit time all labels are masked by mask_img."""
     label_img = SurfaceImage(
@@ -66,7 +67,8 @@ def test_all_labels_masked_error(surf_mesh):
     )
     masker = SurfaceLabelsMasker(label_img, mask_img=mask_img)
     with pytest.raises(
-        ValueError, match="Image has no label left after masking"
+        ValueError,
+        match="No label left after applying mask to the labels image",
     ):
         masker.fit()
 
