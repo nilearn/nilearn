@@ -83,7 +83,7 @@ Fixes
 Enhancements
 ------------
 
-- :bdg-success:`API` The ``add_regs`` parameter of :func:`~nilearn.glm.first_level.make_first_level_design_matrix` now also accepts polars dataframes (:gh:`XXXX` by `Rémi Gau`_).
+- :bdg-success:`API` The ``add_regs`` parameter of :func:`~nilearn.glm.first_level.make_first_level_design_matrix` now also accepts polars dataframes (:gh:`6824` by `Rémi Gau`_).
 
 - :bdg-primary:`Doc` An example and associated scripts have been added to explain how to create glass brain visualizations for other brain templates than the human adult MNI one that ships with Nilearn (:gh:`6219` by `Rémi Gau`_).
 
