@@ -10,7 +10,6 @@ from pathlib import Path
 from queue import Empty, Queue
 from socketserver import TCPServer
 from threading import Thread
-from typing import Literal
 
 from nilearn._utils.logger import find_stack_level
 
@@ -152,9 +151,7 @@ class HTMLDocument:
                 stacklevel=find_stack_level(),
             )
 
-    def resize(
-        self, width: int | Literal[".*/d\\%"], height: int | Literal[".*/d\\%"]
-    ):
+    def resize(self, width: int | str, height: int | str):
         """Resize the document displayed.
 
         Parameters
