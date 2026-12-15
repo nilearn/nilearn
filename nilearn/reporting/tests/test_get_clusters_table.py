@@ -159,7 +159,11 @@ def test_get_clusters_table(
 def test_cluster_volume_under_shear(
     simple_stat_img, image_class, shear, direction
 ):
-    """Shearing or reflecting the voxel grid preserves cluster volume."""
+    """Shearing or reflecting the voxel grid preserves cluster volume.
+
+    Regression test for:
+    https://github.com/nilearn/nilearn/issues/6825
+    """
     affine = np.diag([2.0 * direction, 2.0, 2.0, 1.0])
     affine[0, 1] = shear
     img = image_class(simple_stat_img.get_fdata(), affine)
@@ -194,6 +198,8 @@ def test_cluster_volume_after_rotation(simple_stat_img):
     [
         (Nifti1Image, 1.09375, 8),
         (Nifti1Image, 1 - 2**-24, 7),
+        # A float32 tolerance would round this NIfTI-2 volume
+        # from 7.99999952 mm³ to 8 instead of truncating it to 7.
         (Nifti2Image, 0.99999994, 7),
     ],
 )
