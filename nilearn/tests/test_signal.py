@@ -233,7 +233,7 @@ def test_butterworth_default_padtype_low_pass_edges():
 def test_clean_butterworth_preserves_edge_norm(rng, low_pass):
     """Check that first and last volumes are not shrunk by the filter.
 
-    Regression test for #6819.
+    Regression test for https://github.com/nilearn/nilearn/issues/6819.
     With "odd" or "constant" padding, the norm of the edge volumes
     is respectively < 0.25 and < 0.7 times the median norm.
     """
