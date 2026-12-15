@@ -4,7 +4,7 @@ from copy import deepcopy
 import numpy as np
 import pandas as pd
 import pytest
-from nibabel import Nifti1Image
+from nibabel import Nifti1Image, Nifti2Image
 from numpy.testing import assert_array_equal
 
 from nilearn.conftest import _surf_img_1d
@@ -150,6 +150,66 @@ def test_get_clusters_table(
         return_label_maps=True,
     )
     validate_clusters_table(clusters_table, expected_n_cluster)
+
+
+@pytest.mark.ai_generated
+@pytest.mark.parametrize("image_class", [Nifti1Image, Nifti2Image])
+@pytest.mark.parametrize("shear", [0.0, 1.5, -1.5])
+@pytest.mark.parametrize("direction", [1, -1])
+def test_cluster_volume_under_shear(
+    simple_stat_img, image_class, shear, direction
+):
+    """Shearing or reflecting the voxel grid preserves cluster volume."""
+    affine = np.diag([2.0 * direction, 2.0, 2.0, 1.0])
+    affine[0, 1] = shear
+    img = image_class(simple_stat_img.get_fdata(), affine)
+    img.header.set_xyzt_units("mm")
+
+    table, _ = get_clusters_table(
+        img, stat_threshold=4, two_sided=True, return_label_maps=True
+    )
+
+    # Each cluster has eight voxels, each with a volume of 8 mm³.
+    assert_array_equal(table["Cluster Size (mm3)"], [64, 64])
+
+
+@pytest.mark.ai_generated
+def test_cluster_volume_after_rotation(simple_stat_img):
+    """A round trip through NIfTI-1 stores the affine in single precision."""
+    affine = np.eye(4)
+    affine[:2, :2] = np.array([[1, -1], [1, 1]]) / np.sqrt(2)
+    img = Nifti1Image(simple_stat_img.get_fdata(), affine)
+    img.header.set_xyzt_units("mm")
+    img = Nifti1Image.from_bytes(img.to_bytes())
+    table, _ = get_clusters_table(
+        img, stat_threshold=4, return_label_maps=True
+    )
+    assert table["Cluster Size (mm3)"].iloc[0] == 8
+
+
+@pytest.mark.ai_generated
+@pytest.mark.parametrize("shear", [0.0, 1.5])
+@pytest.mark.parametrize(
+    "image_class, z_scale, expected",
+    [
+        (Nifti1Image, 1.09375, 8),
+        (Nifti1Image, 1 - 2**-24, 7),
+        (Nifti2Image, 0.99999994, 7),
+    ],
+)
+def test_fractional_cluster_volume(
+    simple_stat_img, image_class, z_scale, expected, shear
+):
+    """Keep truncating genuinely fractional cluster volumes."""
+    affine = np.diag([1.0, 1.0, z_scale, 1.0])
+    affine[0, 1] = shear
+    img = image_class(simple_stat_img.get_fdata(), affine)
+    img.header.set_xyzt_units("mm")
+    img = image_class.from_bytes(img.to_bytes())
+    table, _ = get_clusters_table(
+        img, stat_threshold=4, return_label_maps=True
+    )
+    assert table["Cluster Size (mm3)"].iloc[0] == expected
 
 
 @pytest.mark.parametrize("call_style", ["omitted", "keyword", "positional"])
