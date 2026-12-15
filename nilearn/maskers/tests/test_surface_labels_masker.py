@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 from numpy.testing import assert_array_equal
 
+from nilearn._utils.dataframes import to_pandas
 from nilearn.maskers import SurfaceLabelsMasker
 from nilearn.surface import SurfaceImage
 
@@ -155,7 +156,7 @@ def test_fit_with_lut(surf_label_img, tmp_path):
     Check that lut can be read from:
     - a TSV file (str or path)
     - a CSV file (doc strings only mention TSV but testing for robustness)
-    - a dataframe
+    - a dataframe (polars or pandas)
     """
     lut_df = pd.DataFrame({"index": [0, 1], "name": ["Background", "bar"]})
 
@@ -165,7 +166,7 @@ def test_fit_with_lut(surf_label_img, tmp_path):
     lut_csv = tmp_path / "lut.csv"
     lut_df.to_csv(lut_csv, sep="\t", index=False)
 
-    for lut in [lut_tsv, lut_csv, lut_df, str(lut_tsv)]:
+    for lut in [lut_tsv, lut_csv, lut_df, to_pandas(lut_df), str(lut_tsv)]:
         masker = SurfaceLabelsMasker(labels_img=surf_label_img, lut=lut).fit()
 
         if isinstance(lut, pd.DataFrame):
