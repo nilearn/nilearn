@@ -1011,7 +1011,10 @@ def test_permuted_ols_exchangeability_blocks_validation(
 @pytest.mark.parametrize(
     "blocks, message",
     [
-        ([np.datetime64("NaT"), np.datetime64("2020-01-01")], "NaTs"),
+        (
+            [np.datetime64("NaT", "D"), np.datetime64("2020-01-01", "D")],
+            "NaTs",
+        ),
         (np.array([None, "subject"], dtype=object), "missing values"),
         (np.array([np.nan, "subject"], dtype=object), "missing values"),
         (np.array([1, "subject"], dtype=object), "comparable scalar labels"),
