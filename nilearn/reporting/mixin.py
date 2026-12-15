@@ -368,9 +368,20 @@ class ReportMixin:
         body_tpl_path = f"html{estimator_type}/{self._template_name}"
         return get_template(body_tpl_path)
 
-    def _assemble_report(self) -> HTMLReport:
+    def _assemble_report(
+        self, report_dims: tuple[int, int] | None = None
+    ) -> HTMLReport:
         """Assemble report head and body acquiring body template corresponding
         to estimator type and populating it with report data.
+
+        Parameters
+        ----------
+        report_dims : Sequence[:obj:`int`, :obj:`int`], default=None
+            Specifies width, height (in pixels) of report window within a
+            notebook.
+            Only applicable when inserting the report into a Jupyter
+            notebook. Can be set after report creation using report.width,
+            report.height.
         """
         if self._report_content["engine"] == "brainsprite":
             self._set_brainsprite_data()
@@ -394,6 +405,9 @@ class ReportMixin:
                 else "",
             },
         )
+
+        if report_dims is not None:
+            html_report.resize(*report_dims)
 
         return html_report
 

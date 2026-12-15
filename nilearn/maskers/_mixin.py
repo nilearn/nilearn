@@ -761,9 +761,7 @@ class MaskerReportMixin(ReportMixin):
         self._run_report_checks(**kwargs)
         self._generate_report_htmls()
         self._display_report_warnings()
-        html_report = self._assemble_report()
-        if report_dims is not None:
-            html_report.resize(*report_dims)
+        html_report = self._assemble_report(report_dims)
 
         return html_report
 
