@@ -70,23 +70,26 @@ def _open_in_browser(content):
     server_thread.join()
 
 
-def _check_dim_value_valid(value: int | str | None, default_value: int | str):
+def _sanitize_dimension(value: int | str | None, default_value: int | str):
+    """Sanitize specified ``value`` to be a valid dimension value."""
     if value is None:
         return default_value
 
+    value_to_test = value
+
     if isinstance(value, str) and "%" in value:
-        return value
+        value_to_test = value.replace("%", "")
 
     try:
-        value_to_return = int(value)
+        int(value_to_test)
     except ValueError:
         warnings.warn(
             f"Invalid dimension value {value=}. "
             f"Using default instead {default_value}",
             stacklevel=find_stack_level(),
         )
-        value_to_return = default_value
-    return value_to_return
+        return default_value
+    return value
 
 
 class HTMLDocument:
@@ -122,7 +125,7 @@ class HTMLDocument:
 
     @width.setter
     def width(self, value: int | str | None):
-        self._width = _check_dim_value_valid(value, WIDTH_DEFAULT)
+        self._width = _sanitize_dimension(value, WIDTH_DEFAULT)
 
     @property
     def height(self):
@@ -130,7 +133,7 @@ class HTMLDocument:
 
     @height.setter
     def height(self, value: int | str | None):
-        self._height = _check_dim_value_valid(value, HEIGHT_DEFAULT)
+        self._height = _sanitize_dimension(value, HEIGHT_DEFAULT)
 
     def _check_n_open(self) -> None:
         HTMLDocument._all_open_html_repr.add(self)
