@@ -7,64 +7,57 @@ decoding task of the Haxby dataset.
 
 .. admonition:: dataset
 
-    This example uses the :ref:`Haxby dataset <haxby_dataset>`.
+    This example uses the :ref:`Haxby dataset <haxby>`.
 """
-
-# We start by loading data using nilearn dataset fetcher
-from nilearn import datasets
-from nilearn.image import get_data
-from nilearn.plotting import plot_stat_map, show
 
 # %%
 # Loading the data
 # ----------------
+# We start by loading data using nilearn dataset fetcher
+from nilearn.datasets import fetch_haxby
+from nilearn.image import get_data
+from nilearn.plotting import plot_stat_map, show
 
+haxby_dataset = fetch_haxby()
 
-# by default 2nd subject data will be fetched
-haxby_dataset = datasets.fetch_haxby()
-
-# print basic information on the dataset
-print(
-    "First subject anatomical nifti image (3D) is located "
-    f"at: {haxby_dataset.anat[0]}"
-)
-print(
-    "First subject functional nifti image (4D) is located "
-    f"at: {haxby_dataset.func[0]}"
-)
-
-# load labels
-import numpy as np
-import pandas as pd
-
-labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-stimuli = labels["labels"]
-
-# identify resting state (baseline) labels in order to be able to remove them
-resting_state = stimuli == "rest"
-
-# extract the indices of the images corresponding to some condition or task
-task_mask = np.logical_not(resting_state)
-
-# find names of remaining active labels
-categories = stimuli[task_mask].unique()
-
-# extract tags indicating to which acquisition run a tag belongs
-run_labels = labels["chunks"][task_mask]
-
-
-# Load the fMRI data
-# For decoding, standardizing is often very important
 mask_filename = haxby_dataset.mask_vt[0]
+
 func_filename = haxby_dataset.func[0]
 
+print(
+    f"First subject functional nifti image (4D) is located at: {func_filename}"
+)
 
+# %%
+# Load the events structure
+# -------------------------
+import pandas as pd
+
+print(haxby_dataset.description.content.session_target)
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+
+conditions = labels["labels"]
+
+run_labels = labels["chunks"]
+
+# %%
+# Restrict to the conditions of interest
+# --------------------------------------
+# We identify the task labels and restrict the labels to those.
+conditions_mask = conditions != "rest"
+
+classification_target = conditions[conditions_mask]
+
+categories = classification_target.unique()
+
+run_labels = run_labels[conditions_mask]
+
+# %%
 # Because the data is in one single large 4D image, we need to use
 # index_img to do the split easily.
 from nilearn.image import index_img
 
-fmri_niimgs = index_img(func_filename, task_mask)
-classification_target = stimuli[task_mask]
+fmri_niimgs = index_img(func_filename, conditions_mask)
 
 # %%
 # Training the decoder
@@ -83,6 +76,7 @@ classifiers = [
 # classifiers
 import time
 
+import numpy as np
 from sklearn.model_selection import LeaveOneGroupOut
 
 from nilearn.decoding import Decoder
@@ -171,11 +165,15 @@ plt.title(
 #
 # Restrict the decoding to face vs house
 
-condition_mask = np.logical_or(stimuli == "face", stimuli == "house")
-stimuli = stimuli[condition_mask]
+condition_mask = np.logical_or(conditions == "face", conditions == "house")
+
+stimuli = conditions[condition_mask]
 assert len(stimuli) == 216
+
 fmri_niimgs_condition = index_img(func_filename, condition_mask)
+
 run_labels = labels["chunks"][condition_mask]
+
 categories = stimuli.unique()
 assert len(categories) == 2
 

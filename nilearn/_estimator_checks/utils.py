@@ -1,4 +1,6 @@
+import re
 import warnings
+from contextlib import contextmanager
 from functools import wraps
 
 import numpy as np
@@ -12,7 +14,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.utils._testing import set_random_state
 
 from nilearn._base import NilearnBaseEstimator
-from nilearn._utils.helpers import is_gil_enabled
+from nilearn._utils.helpers import is_gil_enabled, is_matplotlib_installed
 from nilearn._utils.numpy_conversions import get_target_dtype
 from nilearn.conftest import (
     _affine_eye,
@@ -35,6 +37,7 @@ from nilearn.decomposition.tests.conftest import (
 )
 from nilearn.image.image import new_img_like
 from nilearn.maskers.nifti_spheres_masker import NiftiSpheresMasker
+from nilearn.reporting.html_report import MISSING_ENGINE_MSG
 from nilearn.surface import SurfaceImage
 from nilearn.utils.tags import (
     accepts_surface,
@@ -71,6 +74,22 @@ def get_expected_dtype(dtype, target_dtype):
     return target_dtype
 
 
+@contextmanager
+def ignore_missing_plotting_engine_warning():
+    """Silence the 'no plotting back-end' warning of generate_report.
+
+    Only does so when matplotlib is not installed.
+    """
+    with warnings.catch_warnings():
+        if not is_matplotlib_installed():
+            warnings.filterwarnings(
+                "ignore",
+                message=re.escape(MISSING_ENGINE_MSG),
+                category=UserWarning,
+            )
+        yield
+
+
 def run_method(estimator, method, X, y):
     """Run the specified method on the estimator with correct parameters."""
     if method == "score":
@@ -80,7 +99,8 @@ def run_method(estimator, method, X, y):
         # fix for free threaded python
         if not is_gil_enabled():
             pytest.xfail("May fail without the GIL")
-        return getattr(estimator, method)()
+        with ignore_missing_plotting_engine_warning():
+            return getattr(estimator, method)()
     else:
         return getattr(estimator, method)(X)
 
@@ -241,7 +261,8 @@ def skip_if(*conditions):
     def decorator(check_func):
 
         @wraps(check_func)
-        def wrapper(estimator):
+        def wrapper(*args, **kwargs):
+            estimator = args[0]
             for condition in conditions:
                 if isinstance(condition, tuple):
                     condition, reason = condition
@@ -253,8 +274,8 @@ def skip_if(*conditions):
                         f"'{estimator.__class__.__name__}'. "
                         f"{reason}"
                     )
-                    return estimator
-            return check_func(estimator)
+                    return None
+            return check_func(*args, **kwargs)
 
         return wrapper
 
@@ -267,7 +288,8 @@ def skip_if_not(*conditions):
     def decorator(check_func):
 
         @wraps(check_func)
-        def wrapper(estimator):
+        def wrapper(*args, **kwargs):
+            estimator = args[0]
             for condition in conditions:
                 if isinstance(condition, tuple):
                     condition, reason = condition
@@ -279,8 +301,8 @@ def skip_if_not(*conditions):
                         f"'{estimator.__class__.__name__}'. "
                         f"{reason}"
                     )
-                    return estimator
-            return check_func(estimator)
+                    return None
+            return check_func(*args, **kwargs)
 
         return wrapper
 
@@ -299,14 +321,15 @@ def xfail_if_not_gil(classes=None):
     def decorator(check_func):
 
         @wraps(check_func)
-        def wrapper(estimator):
+        def wrapper(*args, **kwargs):
+            estimator = args[0]
             if not is_gil_enabled() and (
                 classes is None
                 or (classes and isinstance(estimator, tuple(classes)))
             ):
                 pytest.xfail("May fail without the GIL")
             else:
-                return check_func(estimator)
+                return check_func(*args, **kwargs)
 
         return wrapper
 

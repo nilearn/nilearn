@@ -45,6 +45,9 @@ jobs:
             skip_type: test
 
     free_threaded:
+        permissions:
+            contents: read
+            issues: write
         if: github.repository == 'nilearn/nilearn'
         name: 'Test with ${{ matrix.py }} on ${{ matrix.os }}: ${{ matrix.description }}'
         runs-on: ${{ matrix.os }}
@@ -87,11 +90,12 @@ jobs:
             # but as some tests can be flaky,
             # they will more systematically fail with more threads
             id: test_free_threaded
+            continue-on-error: true
             run: |
                 source .venv/bin/activate
                 PYTEST_RUN_PARALLEL_VERBOSE=1
                 N_THREADS=16
-                pytest -m 'not flaky' --report=report.html --parallel-threads $N_THREADS nilearn
+                pytest -m 'not flaky' --report=report.html --parallel-threads $N_THREADS nilearn --max-warnings=10000
 
         -   name: Upload test report
             if: success() || failure()
@@ -99,3 +103,20 @@ jobs:
             with:
                 name: ${{ matrix.os }}_${{ matrix.py }}_${{ matrix.description }}_report.html
                 path: report.html
+
+        -   name: Create issue
+            if: ${{ steps.test_free_threaded.outcome != 'success' }}
+            uses: JasonEtco/create-an-issue@1b14a70e4d8dc185e5cc76d3bec9eab20257b2c5 # v2.9.2
+            env:
+                GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                run_id: ${{ github.run_id }}
+                repository: ${{ github.repository }}
+                workflow_name: FREE THREADED TESTS
+            with:
+                filename: .github/workflow_failure.md
+                update_existing: true
+                search_existing: open
+
+        -   name: Return failure
+            if: ${{ steps.test_free_threaded.outcome != 'success' }}
+            run: exit 1

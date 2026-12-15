@@ -11,46 +11,55 @@ about `multiclass classification <https://scikit-learn.org/stable/modules/multic
 
 .. admonition:: dataset
 
-    This example uses the :ref:`Haxby dataset <haxby_dataset>`.
+    This example uses the :ref:`Haxby dataset <haxby>`.
 """
-
-import numpy as np
-import pandas as pd
-
-from nilearn import datasets
 
 # %%
 # Load and prepare the Haxby dataset
 # ----------------------------------
-# By default 2nd subject from haxby datasets will be fetched.
-haxby_dataset = datasets.fetch_haxby()
+import numpy as np
+import pandas as pd
+
+from nilearn.datasets import fetch_haxby
+
+haxby_dataset = fetch_haxby()
 
 func_filename = haxby_dataset.func[0]
-mask_filename = haxby_dataset.mask
-
-print(f"Mask nifti images are located at: {mask_filename}")
 print(f"Functional nifti images are located at: {func_filename}")
 
+mask_filename = haxby_dataset.mask
+print(f"Mask nifti images are located at: {mask_filename}")
 
 # %%
-# We load the behavioral data that we will predict and
-# remove the ``"rest"`` condition, as it is of no interest to us.
-#
-# .. seealso::
-#
-#   For more information about the dataset
-#   see its :ref:`description <haxby_dataset>`.
-#
+# Load the events structure
+# -------------------------
 
+print(haxby_dataset.description.content.session_target)
 labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
 
-non_rest = labels["labels"] != "rest"
+conditions = labels["labels"]
 
-y = labels["labels"][non_rest]
+run_labels = labels["chunks"]
 
-run = labels["chunks"]
+# %%
+# Restrict to the conditions of interest
+# --------------------------------------
+# We remove the ``"rest"`` condition, as it is of no interest to us.
+
+conditions_mask = conditions != "rest"
+
+y = conditions[conditions_mask]
+
+run = run_labels[conditions_mask]
+
 n_runs = len(np.unique(run))
 
+# %%
+# Because the data is in one single large 4D image,
+# we need to use index_img to do the split easily.
+from nilearn.image import index_img
+
+func_filename = index_img(func_filename, conditions_mask)
 
 # %%
 # We extract the data with a NiftiMasker.
@@ -69,11 +78,6 @@ nifti_masker = NiftiMasker(
     verbose=1,
 )
 X = nifti_masker.fit_transform(func_filename)
-
-# %%
-# Remove the ``"rest"`` condition
-X = X[non_rest]
-run = run[non_rest]
 
 # %%
 # Build the decoders, using scikit-learn

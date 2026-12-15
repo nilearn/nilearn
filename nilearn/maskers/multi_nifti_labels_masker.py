@@ -119,7 +119,12 @@ class MultiNiftiLabelsMasker(_MultiMixin, NiftiLabelsMasker):
     %(clean_args_)s
 
     labels_img_ : :obj:`nibabel.nifti1.Nifti1Image`
-        The labels image.
+        The labels image,
+        resampled to the data (if ``resampling_target="data"``)
+        and with the mask applied (if any).
+        The region in ``labels_img_``
+        that takes the value ``region_ids_[i]``
+        is used to compute the signal in ``region_signal[:, i]``.
 
     lut_ : :obj:`pandas.DataFrame`
         Look-up table derived from the ``labels`` or ``lut``

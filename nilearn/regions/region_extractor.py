@@ -431,7 +431,7 @@ class RegionExtractor(NiftiMapsMasker):
         each separate region of its corresponding family of brain maps.
 
     maps_img_ : :obj:`nibabel.nifti1.Nifti1Image`
-        The maps mask of the data.
+        ``maps_img`` after fit (potentially masked and resampled).
 
     %(nifti_mask_img_)s
 
