@@ -208,6 +208,47 @@ def test_butterworth_multiple_timeseries(
     assert_almost_equal(out1, data)
 
 
+def test_butterworth_default_padtype_low_pass_edges():
+    """Check that low-pass filtering does not distort the edges.
+
+    Regression test for #5415.
+    The fast oscillation is at its peak on the first sample:
+    padding with "odd" or "constant" leaks it in the filtered signal
+    (max error at the edges of ~1.0 and ~0.5 respectively).
+    """
+    n_edge = 20
+    time = np.arange(1000)
+    slow = np.sin(time * 0.01)
+    fast = np.cos(time)
+
+    filtered = butterworth(slow + fast, sampling_rate=1, low_pass=0.1)
+
+    error = np.abs(filtered - slow)
+    assert error[n_edge:-n_edge].max() < 0.05
+    assert error[:n_edge].max() < 0.05
+    assert error[-n_edge:].max() < 0.05
+
+
+@pytest.mark.parametrize("low_pass", [None, 0.1])
+def test_clean_butterworth_preserves_edge_norm(rng, low_pass):
+    """Check that first and last volumes are not shrunk by the filter.
+
+    Regression test for #6819.
+    With "odd" or "constant" padding, the norm of the edge volumes
+    is respectively < 0.25 and < 0.7 times the median norm.
+    """
+    signals = rng.standard_normal((200, 500))
+
+    filtered = clean(
+        signals, standardize=None, high_pass=0.01, low_pass=low_pass, t_r=2.0
+    )
+
+    norms = np.linalg.norm(filtered, axis=1)
+    edge_ratio = norms[[0, -1]] / np.median(norms)
+    assert np.all(edge_ratio > 0.8)
+    assert np.all(edge_ratio < 1.5)
+
+
 def test_butterworth_nyquist_frequency_clipping(
     data_butterworth_multiple_timeseries,
 ):
@@ -1127,7 +1168,10 @@ def test_clean_frequencies_using_power_spectrum_density():
 
     # Verify that the filtered frequencies are removed
     assert np.sum(Pxx_den_low[f >= low_pass * 2.0]) <= 1e-4
-    assert np.sum(Pxx_den_high[f <= high_pass / 2.0]) <= 1e-4
+    # Higher tolerance for the butterworth high-pass filter:
+    # its default padtype "even" leaks more low frequencies (~4e-4)
+    # than "odd" (~2e-5) or "constant" (~6e-5) on these signals.
+    assert np.sum(Pxx_den_high[f <= high_pass / 2.0]) <= 5e-4
     assert np.sum(Pxx_den_cos[f <= high_pass / 2.0]) <= 1e-4
 
 
