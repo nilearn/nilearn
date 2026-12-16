@@ -1340,11 +1340,9 @@ def vol_to_surf(
         and "faces" attributes,
         or a :obj:`~nibabel.gifti.gifti.GiftiImage` object.
 
-        .. admonition:: For PolyMesh
-
-            If you want to project an image on a PolyMesh
-            containing for example left and right hemisphere surface meshes,
-            use :meth:`nilearn.surface.SurfaceImage.from_volume`.
+        If you want to project an image on a PolyMesh
+        containing for example left and right hemisphere surface meshes,
+        use :meth:`nilearn.surface.SurfaceImage.from_volume`.
 
     radius : :obj:`float`, default=3.0
         The size (in mm) of the neighbourhood from which samples are drawn

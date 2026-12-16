@@ -97,9 +97,7 @@ Enhancements
 
 - :bdg-dark:`Code` Use a `rich <https://github.com/Textualize/rich>`_ progress bar to report dataset download progress when it is installed (:gh:`6434` by `Rémi Gau`_).
 
-- :bdg-primary:`Doc` Add an example explaining how to use `neuromaps <https://netneurolab.github.io/neuromaps>`_
-to transform data from :term:`MNI` space to fsaverage space
-and get more accurate surface projections. (:gh:`6754` by `Rémi Gau`_).
+- :bdg-primary:`Doc` Add an example explaining how to use `neuromaps <https://netneurolab.github.io/neuromaps>`_ to transform data from :term:`MNI` space to fsaverage space and get more accurate surface projections. (:gh:`6754` by `Rémi Gau`_).
 
 - :bdg-primary:`Doc` Add an example comparing the effect of ``standardize="zscore_sample"``, ``standardize="psc"`` and ``standardize=None`` on decoding performance (:gh:`6597` by `Reyyi Shreyas`_).
 
