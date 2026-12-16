@@ -2661,7 +2661,21 @@ def fetch_openneuro_dataset(
     %(data_dir)s
 
     dataset_version : :obj:`str`, default='ds000030_R1.0.4'
-        Dataset version name. Assumes it is of the form [name]_[version].
+        Name of the dataset. It can be either:
+
+        - of the form ``[name]_[version]`` (for example ``ds000030_R1.0.4``),
+          for URLs that contain
+          ``/[name]/[name]_[version]/uncompressed/``,
+
+        - the name of a dataset without any version
+          (for example ``ds000114`` or ``ds000114-fmriprep``),
+          for URLs that contain ``/[name]/``.
+          This is the layout currently used by OpenNeuro
+          for raw datasets and for derivatives.
+
+        .. nilearn_versionchanged:: 0.15.0
+
+            Added support for dataset names without version.
 
     %(verbose)s
 
@@ -2718,9 +2732,12 @@ def fetch_openneuro_dataset(
             verbose=verbose,
         )
     else:
-        data_prefix = (
-            f"{dataset_version.split('_')[0]}/{dataset_version}/uncompressed"
-        )
+        if "_" in dataset_version:
+            name = dataset_version.split("_")[0]
+            data_prefix = f"{name}/{dataset_version}/uncompressed"
+        else:
+            # current OpenNeuro layout: no version in the URLs
+            data_prefix = dataset_version
         dataset_dir = get_dataset_dir(
             data_prefix,
             data_dir=data_dir,
@@ -2732,7 +2749,8 @@ def fetch_openneuro_dataset(
     files_dir = []
 
     # Check that data prefix is found in each URL
-    bad_urls = [url for url in urls if data_prefix not in url]
+    # The slashes ensure that 'ds000114' does not match 'ds000114-fmriprep'.
+    bad_urls = [url for url in urls if f"/{data_prefix}/" not in url]
     if bad_urls:
         raise ValueError(
             f"data_prefix ({data_prefix}) is not found in at least one URL. "
@@ -2742,7 +2760,7 @@ def fetch_openneuro_dataset(
         )
 
     for url in urls:
-        url_path = url.split(data_prefix + "/")[1]
+        url_path = url.split(f"/{data_prefix}/", maxsplit=1)[1]
         file_dir = dataset_dir / url_path
         files_spec.append((file_dir.name, url, {}))
         files_dir.append(file_dir.parent)
