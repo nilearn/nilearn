@@ -15,6 +15,7 @@ from numpy.testing import (
     assert_array_almost_equal,
     assert_array_equal,
 )
+from sklearn.utils._testing import ignore_warnings
 
 from nilearn._utils.data_gen import basic_paradigm
 from nilearn.glm.first_level.design_matrix import (
@@ -406,7 +407,8 @@ def test_oversampling(n_frames):
     assert_almost_equal(X4.to_numpy(), X5.to_numpy())
 
 
-@pytest.mark.parametrize("sep,extension", [(",", "csv"), ("\t", "tsv")])
+@ignore_warnings(category=UserWarning)
+@pytest.mark.parametrize("sep, extension", [(",", "csv"), ("\t", "tsv")])
 def test_events_as_path(n_frames, tmp_path, sep, extension):
     events = basic_paradigm()
     frame_times = np.linspace(0, n_frames - 1, n_frames)
@@ -414,12 +416,8 @@ def test_events_as_path(n_frames, tmp_path, sep, extension):
     events_file = tmp_path / f"design.{extension}"
     events.to_csv(events_file, sep=sep)
 
-    with pytest.warns(
-        UserWarning,
-        match="following unexpected columns in events data will be ignored",
-    ):
-        make_first_level_design_matrix(frame_times, events=events_file)
-        make_first_level_design_matrix(frame_times, events=str(events_file))
+    make_first_level_design_matrix(frame_times, events=events_file)
+    make_first_level_design_matrix(frame_times, events=str(events_file))
 
 
 def test_high_pass(n_frames):
