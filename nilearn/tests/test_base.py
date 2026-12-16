@@ -78,7 +78,8 @@ class TestBaseEstimator:
 
 
 class TestNilearnBaseEstimator(TestBaseEstimator, ABC):
-    """Abstract base test class to test NilearnBaseEstimator methods.
+    """Abstract base test class to test common functionality of estimators
+    inheriting from NilearnBaseEstimator.
 
     For each estimator, a test class inheriting from TestNilearnBaseEstimator
     should be implemented. The test class should override ``estimator``
@@ -108,3 +109,7 @@ class TestNilearnBaseEstimator(TestBaseEstimator, ABC):
         tags = estimator.__sklearn_tags__().input_tags
         assert hasattr(tags, "niimg_like")
         assert tags.niimg_like is False
+
+
+class TestCacheMixin:
+    """Abstract base test class to test CacheMixin functionality."""
