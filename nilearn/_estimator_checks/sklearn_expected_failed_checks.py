@@ -17,7 +17,6 @@ Replacement checks are in ``nilearn._utils.estimator_checks`` module.
 from sklearn.base import is_classifier, is_regressor
 
 from nilearn._base import NilearnBaseEstimator
-from nilearn.connectome import GroupSparseCovariance, GroupSparseCovarianceCV
 from nilearn.decoding.decoder import _BaseDecoder
 from nilearn.decoding.searchlight import SearchLight
 from nilearn.decoding.space_net import BaseSpaceNet
@@ -65,19 +64,6 @@ def return_expected_failed_checks(
 
     if isinstance(estimator, (HierarchicalKMeans, ReNA)):
         return expected_failed_checks_clustering()
-
-    elif isinstance(
-        estimator, (GroupSparseCovariance, GroupSparseCovarianceCV)
-    ):
-        expected_failed_checks = {
-            "check_estimator_sparse_data": "removed when dropping sklearn 1.4",
-            "check_estimator_sparse_array": "TODO",
-            "check_estimator_sparse_matrix": "TODO",
-            "check_estimator_sparse_tag": "TODO",
-        }
-        if isinstance(estimator, GroupSparseCovarianceCV):
-            expected_failed_checks |= {"check_dtype_object": "TODO"}
-        return expected_failed_checks
 
     # below this point we should only deal with estimators
     # that accept images as input
