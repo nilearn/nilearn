@@ -679,7 +679,7 @@ class SurfaceImage:
 
             For more information,
             see :ref:`sphx_glr_auto_examples_\
-            07_advanced_plot_projecting_to_fsaverage.py`.
+07_advanced_plot_projecting_to_fsaverage.py`.
 
         Examples
         --------
@@ -1507,7 +1507,7 @@ def vol_to_surf(
 
         For more information,
         see :ref:`sphx_glr_auto_examples_\
-            07_advanced_plot_projecting_to_fsaverage.py`.
+07_advanced_plot_projecting_to_fsaverage.py`.
 
     Examples
     --------
