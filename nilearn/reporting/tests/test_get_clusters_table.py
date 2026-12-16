@@ -152,7 +152,6 @@ def test_get_clusters_table(
     validate_clusters_table(clusters_table, expected_n_cluster)
 
 
-@pytest.mark.ai_generated
 @pytest.mark.parametrize("image_class", [Nifti1Image, Nifti2Image])
 @pytest.mark.parametrize("shear", [0.0, 1.5, -1.5])
 @pytest.mark.parametrize("direction", [1, -1])
@@ -177,7 +176,6 @@ def test_cluster_volume_under_shear(
     assert_array_equal(table["Cluster Size (mm3)"], [64, 64])
 
 
-@pytest.mark.ai_generated
 def test_cluster_volume_after_rotation(simple_stat_img):
     """A round trip through NIfTI-1 stores the affine in single precision."""
     affine = np.eye(4)
@@ -191,7 +189,6 @@ def test_cluster_volume_after_rotation(simple_stat_img):
     assert table["Cluster Size (mm3)"].iloc[0] == 8
 
 
-@pytest.mark.ai_generated
 @pytest.mark.parametrize("shear", [0.0, 1.5])
 @pytest.mark.parametrize(
     "image_class, z_scale, expected",
