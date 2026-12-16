@@ -178,6 +178,7 @@ Some other past or present contributors are:
 * `Matthias Ekman`_: Donders Institute, Nijmegen, The Netherlands
 * `Matthieu Joulot`_: Aramis, Paris Brain Institute, Paris, France
 * `Maximilian Cosmo Sitter`_
+* `Mayan km`_
 * `Mehdi Rahim`_: Air Liquide, France
 * `Mia Zwally`_: DSST, National Institute of Mental Health, USA
 * `Micha Burkhardt`_: University of Oldenburg, Germany

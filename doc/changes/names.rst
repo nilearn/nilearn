@@ -263,6 +263,8 @@
 
 .. _Maximilian Cosmo Sitter: https://github.com/mcsitter
 
+.. _Mayan km: https://github.com/mayankm00007
+
 .. _Mehdi Rahim: https://github.com/mrahim
 
 .. _Mia Zwally: https://github.com/MIZwally
