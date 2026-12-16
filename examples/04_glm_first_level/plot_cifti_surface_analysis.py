@@ -76,6 +76,12 @@ cifti_file, events_file = fetch_files(
     ],
 )
 
+from nilearn.plotting import plot_event, show
+
+plot_event(events_file)
+
+show()
+
 # The fsLR 32k meshes and the sulcal depth maps come from TemplateFlow.
 # The data are in fsLR space, so the fsaverage meshes shipped with Nilearn
 # would not match them.
@@ -137,7 +143,11 @@ mesh = {"left": mesh_left, "right": mesh_right}
 surface_image = SurfaceImage.from_cifti(mesh=mesh, cifti_img=cifti_file)
 print(surface_image)
 
+# %%
 events = pd.read_csv(events_file, sep="\t")
+conditions = events["trial_type"].unique()
+
+print(conditions)
 
 # %%
 # Perform first level analysis
@@ -177,8 +187,7 @@ contrast_matrix = np.eye(design_matrix.shape[1])
 # %%
 # At first, we create basic contrasts.
 basic_contrasts = {
-    column: contrast_matrix[i]
-    for i, column in enumerate(design_matrix.columns)
+    column: contrast_matrix[i] for i, column in enumerate(conditions)
 }
 
 # %%
@@ -186,7 +195,7 @@ basic_contrasts = {
 # correct and incorrect responses.
 # We contrast them against each other.
 contrast = glm.compute_contrast(
-    basic_contrasts["Correct_Task"] - basic_contrasts["Incorrect_Task"],
+    basic_contrasts["Incorrect_Task"] - basic_contrasts["Correct_Task"],
     stat_type="t",
 )
 
@@ -200,7 +209,7 @@ from scipy.stats import norm
 
 from nilearn.reporting import get_clusters_table
 
-p_val = 0.001
+p_val = 0.01
 threshold = norm.isf(p_val)
 cluster_threshold = 20
 
@@ -208,6 +217,7 @@ table = get_clusters_table(
     contrast,
     stat_threshold=threshold,
     cluster_threshold=cluster_threshold,
+    two_sided=False,
 )
 print(table)
 
@@ -225,9 +235,30 @@ plot_surf_stat_map(
     surf_mesh=surface_image.mesh,
     stat_map=contrast,
     hemi="both",
-    title="Correct - Incorrect line bisection",
+    title="Incorrect - Correct line bisection",
     threshold=threshold,
     bg_map=sulcal,
+    view="posterior",
+    vmin=0,
+)
+
+show()
+
+# %%
+contrast = glm.compute_contrast(
+    basic_contrasts["Incorrect_Task"] + basic_contrasts["Correct_Task"],
+    stat_type="t",
+)
+
+plot_surf_stat_map(
+    surf_mesh=surface_image.mesh,
+    stat_map=contrast,
+    hemi="both",
+    title="Incorrect + Correct line bisection",
+    threshold=threshold,
+    bg_map=sulcal,
+    view="posterior",
+    vmin=0,
 )
 
 show()
