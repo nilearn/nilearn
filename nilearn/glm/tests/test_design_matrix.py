@@ -406,21 +406,13 @@ def test_oversampling(n_frames):
     assert_almost_equal(X4.to_numpy(), X5.to_numpy())
 
 
-def test_events_as_path(n_frames, tmp_path):
+@pytest.mark.parametrize("sep,extension", [(",", "csv"), ("\t", "tsv")])
+def test_events_as_path(n_frames, tmp_path, sep, extension):
     events = basic_paradigm()
     frame_times = np.linspace(0, n_frames - 1, n_frames)
 
-    events_file = tmp_path / "design.csv"
-    events.to_csv(events_file)
-    with pytest.warns(
-        UserWarning,
-        match="following unexpected columns in events data will be ignored",
-    ):
-        make_first_level_design_matrix(frame_times, events=events_file)
-        make_first_level_design_matrix(frame_times, events=str(events_file))
-
-    events_file = tmp_path / "design.tsv"
-    events.to_csv(events_file, sep="\t")
+    events_file = tmp_path / f"design.{extension}"
+    events.to_csv(events_file, sep=sep)
 
     with pytest.warns(
         UserWarning,
