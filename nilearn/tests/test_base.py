@@ -56,7 +56,7 @@ def sklearn_estimator_checks(cls):
         expected_failed_checks=lambda est: cls.expected_failed_checks(),
     )(test_run_sklearn_checks)
 
-    cls.test_sklearn_compatible_estimator = decorated_test
+    cls.test_sklearn_compatibility = decorated_test
 
     return cls
 
