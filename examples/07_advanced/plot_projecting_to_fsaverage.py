@@ -1,13 +1,13 @@
 """
-From NMI to fsaverage
+From MNI to fsaverage
 =====================
 
 In this example,
 we show how to use `neuromaps <https://netneurolab.github.io/neuromaps>`_
-to transform data from MNI space to fsaverage space
+to transform data from :term:`MNI` space to fsaverage space
 and get more accurate surface projections.
 
-This also how the meshes of different densities
+This also how the :term:`meshes <mesh>` of different densities
 match in nilearn and neuromaps.
 
 .. admonition:: dataset
@@ -76,14 +76,14 @@ show()
 
 
 # %%
-# The fsaverage4 gives unpexected results.
+# The fsaverage4 :term:`mesh` gives unexpected results.
 # This is because the order of the vertices of the fsaverage mesh
 # shipped with Nilearn (and their associated data)
 # were reordered for fsaverage3 and fsaverage4
 # in version 0.14.0 (see :gh:`6127`).
 #
-# To fix this we need to access older versions of that mesh.
-# This can be done via TemplateFlow.
+# To fix this we need to access the `FreeSurfer <https://surfer.nmr.mgh.harvard.edu>`_ versions of that mesh.
+# This can be done via `TemplateFlow <https://www.templateflow.org>`_.
 
 import templateflow.api as tflow
 
