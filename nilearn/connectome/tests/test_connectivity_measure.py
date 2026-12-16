@@ -2,13 +2,13 @@ import pytest
 
 from nilearn.connectome.connectivity_matrices import ConnectivityMeasure
 from nilearn.tests.test_base import (
-    TestNilearnBaseEstimator,
+    ATestNilearnBaseEstimator,
     sklearn_estimator_checks,
 )
 
 
 @sklearn_estimator_checks
-class TestConnectivityMeasure(TestNilearnBaseEstimator):
+class TestConnectivityMeasure(ATestNilearnBaseEstimator):
     """A test class to test ConnectivityMeasure class."""
 
     estimator_list = (ConnectivityMeasure(),)

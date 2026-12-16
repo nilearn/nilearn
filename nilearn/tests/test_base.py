@@ -63,8 +63,8 @@ def sklearn_estimator_checks(cls):
     return cls
 
 
-class TestBaseEstimator:
-    """Test class to run scikit-learn checks on the estimator."""
+class ATestBaseEstimator:
+    """Abstract test class to run scikit-learn checks on the estimator."""
 
     # the list of estimators to run scikit-learn estimator checks
     # each concrete class should set the list of estimators
@@ -79,7 +79,7 @@ class TestBaseEstimator:
         return {}
 
 
-class TestNilearnBaseEstimator(TestBaseEstimator, ABC):
+class ATestNilearnBaseEstimator(ATestBaseEstimator, ABC):
     """Abstract base test class to test common functionality of estimators
     inheriting from NilearnBaseEstimator.
 
@@ -113,5 +113,5 @@ class TestNilearnBaseEstimator(TestBaseEstimator, ABC):
         assert tags.niimg_like is False
 
 
-class TestCacheMixin:
+class ATestCacheMixin:
     """Abstract base test class to test CacheMixin functionality."""

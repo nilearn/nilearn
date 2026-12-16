@@ -3,12 +3,12 @@ import pytest
 from nilearn.decoding.decoder import Decoder
 from nilearn.tests.test_base import (
     RANDOM_STATE,
-    TestCacheMixin,
-    TestNilearnBaseEstimator,
+    ATestCacheMixin,
+    ATestNilearnBaseEstimator,
 )
 
 
-class ATestBaseDecoder(TestCacheMixin, TestNilearnBaseEstimator):
+class ATestBaseDecoder(ATestCacheMixin, ATestNilearnBaseEstimator):
     """Abstract base test class to test common functionality of estimators
     inheriting from _BaseDecoder class.
     """

@@ -5,14 +5,14 @@ from nilearn.connectome.group_sparse_cov import (
     GroupSparseCovarianceCV,
 )
 from nilearn.tests.test_base import (
-    TestCacheMixin,
-    TestNilearnBaseEstimator,
+    ATestCacheMixin,
+    ATestNilearnBaseEstimator,
     sklearn_estimator_checks,
 )
 
 
 @sklearn_estimator_checks
-class TestGroupSparseCovariance(TestCacheMixin, TestNilearnBaseEstimator):
+class TestGroupSparseCovariance(ATestCacheMixin, ATestNilearnBaseEstimator):
     """A test class to test GroupSparseCovariance class."""
 
     estimator_list = (GroupSparseCovariance(),)
@@ -34,7 +34,7 @@ class TestGroupSparseCovariance(TestCacheMixin, TestNilearnBaseEstimator):
 
 
 @sklearn_estimator_checks
-class TestGroupSparseCovarianceCV(TestNilearnBaseEstimator):
+class TestGroupSparseCovarianceCV(ATestNilearnBaseEstimator):
     """A test class to test GroupSparseCovarianceCV class."""
 
     estimator_list = (GroupSparseCovarianceCV(),)
