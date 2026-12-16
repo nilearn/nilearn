@@ -125,7 +125,7 @@ def pytest_collection_modifyitems(items):
 
     single_process = {"check_verbosity_embedded_masker"}
 
-    slow_estimators = {"CanICA", "DictLearning"}
+    slow_estimators = {"CanICA", "DictLearning", "Parcellations"}
 
     for item in items:
         if not isinstance(item, pytest.Function):

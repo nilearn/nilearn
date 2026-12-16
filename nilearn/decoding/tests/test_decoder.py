@@ -549,6 +549,7 @@ def test_parallel_fit_builtin_cv(
     assert isinstance(best_param[fitted_param_name], numbers.Number)
 
 
+@ignore_warnings(category=ConvergenceWarning)
 def test_decoder_param_grid_sequence(binary_classification_data):
     """Check decoder with param grid passed as a sequence of dicts."""
     X, y, _ = binary_classification_data
