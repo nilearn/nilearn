@@ -161,40 +161,17 @@ def _estimator_fit(data, estimator, method=None):
     return labels_
 
 
-def _check_parameters_transform(
-    imgs,
-    confounds: SingleConfound
-    | DataFrameLike
-    | Sequence[SingleConfound | DataFrameLike | None]
-    | None,
-):
+def _check_parameters_transform(imgs):
     """Check the parameters and prepare for processing as a list."""
-    # TODO see if we can in parts use _sanitize_confounds
-    # from _BaseDecomposition
     imgs = stringify_path(imgs)
-    confounds = stringify_path(confounds)
+    single_subject = False
     if not isinstance(imgs, (list, tuple)) or isinstance(imgs, str):
         imgs = [imgs]
         single_subject = True
     elif len(imgs) == 1:
         single_subject = True
-    else:
-        single_subject = False
 
-    if confounds is None and isinstance(imgs, (list, tuple)):
-        confounds = [None] * len(imgs)
-
-    if confounds is not None and (
-        not isinstance(confounds, (list, tuple)) or isinstance(confounds, str)
-    ):
-        confounds = [confounds]
-
-    if len(confounds) != len(imgs):
-        raise ValueError(
-            "Number of confounds given does not match with "
-            "the given number of images."
-        )
-    return imgs, confounds, single_subject
+    return imgs, single_subject
 
 
 def _labels_masker_extraction(
@@ -635,12 +612,11 @@ class Parcellations(_MultiPCA):
             (number of scans, number of labels).
         """
         check_is_fitted(self)
-        imgs, confounds, single_subject = _check_parameters_transform(
-            imgs, confounds
-        )
+        imgs, single_subject = _check_parameters_transform(imgs)
+        confounds = self._sanitize_confounds(confounds, imgs)
+
         # Required for special cases like extracting signals on list of
         # 3D images or SurfaceImages.
-
         if isinstance(self.masker_.mask_img_, SurfaceImage):
             imgs_list = imgs.copy()
             masker = SurfaceLabelsMasker(
