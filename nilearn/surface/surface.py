@@ -642,8 +642,8 @@ class SurfaceImage:
              or a :obj:`dict` of  \
              :obj:`nilearn.surface.SurfaceMesh`, \
              :obj:`str`, \
-             :obj:`pathlib.Path`,
-             or :obj:`~nibabel.gifti.gifti.GiftiImage`.
+             :obj:`pathlib.Path`, \
+             or :obj:`~nibabel.gifti.gifti.GiftiImage`
              Surface mesh.
 
         volume_img : Niimg-like object
@@ -1329,8 +1329,8 @@ def vol_to_surf(
         See :ref:`extracting_data`.
 
     surf_mesh : :obj:`str`, :obj:`pathlib.Path`, :obj:`numpy.ndarray`, or \
-                :obj:`~nilearn.surface.InMemoryMesh`,
-                :obj:`~nilearn.surface.FileMesh` or
+                :obj:`~nilearn.surface.InMemoryMesh`, \
+                :obj:`~nilearn.surface.FileMesh` or \
                 :obj:`~nibabel.gifti.gifti.GiftiImage`
         Either a file containing surface :term:`mesh` geometry
         (valid formats are .gii or Freesurfer specific files
