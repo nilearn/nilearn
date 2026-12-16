@@ -9,6 +9,8 @@ from sklearn.utils.estimator_checks import parametrize_with_checks
 
 from nilearn._base import NilearnBaseEstimator
 
+RANDOM_STATE = 0
+
 
 def clone(estimator):
     """Clone estimator, set random_state and return."""
