@@ -31,6 +31,8 @@ HIGHLIGHTS
 Fixes
 -----
 
+- :bdg-dark:`Code` Fix :func:`~nilearn.image.index_img` raising a ``ValueError`` for negative-step slices of surface images (:gh:`6753` by `Mayan km`_).
+
 - :bdg-info:`Plotting` Fix :func:`~nilearn.plotting.plot_matrix` not centering the color range on 0 for matrices with both positive and negative values (:gh:`6804` by `Rohan Thomas Jepegnanam`_).
 
 - :bdg-dark:`Code` Fix :func:`~nilearn.image.concat_imgs` ignoring ``dtype`` when concatenating a single surface image (:gh:`6745` by `Tanmay Pandor`_).
@@ -50,6 +52,8 @@ Fixes
 - :bdg-dark:`Code` Fix functions like :func:`~nilearn.image.concat_imgs` or :func:`~nilearn.glm.second_level.non_parametric_inference` reshaping in place the data of the 1D :class:`~nilearn.surface.SurfaceImage` passed as input. As a consequence, ``transform`` of :class:`~nilearn.maskers.SurfaceLabelsMasker` and :class:`~nilearn.maskers.SurfaceMapsMasker` now returns a 1D array for a single 1D surface image, and ``inverse_transform`` returns a 1D surface image for a 1D array, like other surface maskers (:gh:`6772` by `Rémi Gau`_).
 
 - :bdg-dark:`Code` Fix :func:`~nilearn.image.clean_img` reshaping its output using the raw ``sample_mask`` shape instead of the actual cleaned-signal shape, which raised a ``ValueError`` whenever ``sample_mask`` was passed as a boolean array (:gh:`6709` by `Siddhardha Nanda`_).
+
+- :bdg-dark:`Code` Change the default ``padtype`` of :func:`~nilearn.signal.butterworth` from ``"odd"`` to ``"even"`` to reduce distortions at the edges of the filtered signals. This changes the output of :func:`~nilearn.signal.clean`, and of the functions and maskers that rely on it, when a butterworth filter is applied, mostly for the first and last volumes of a run. To restore the previous behavior, pass ``padtype="odd"`` to :func:`~nilearn.signal.butterworth`, ``butterworth__padtype="odd"`` to :func:`~nilearn.signal.clean`, or ``clean_args={"butterworth__padtype": "odd"}`` to maskers (:gh:`6075` by `Basile Pinsard`_).
 
 - :bdg-dark:`Code` Check tar extraction destinations by path components so sibling directories with a shared name prefix are rejected (:gh:`6654` by `Jeffrey Cooney`_).
 
