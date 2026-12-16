@@ -1,6 +1,6 @@
 import pytest
 
-from nilearn.connectome import ConnectivityMeasure
+from nilearn.connectome.connectivity_matrices import ConnectivityMeasure
 from nilearn.tests.test_base import (
     TestNilearnBaseEstimator,
     sklearn_estimator_checks,
@@ -15,7 +15,9 @@ class TestConnectivityMeasure(TestNilearnBaseEstimator):
 
     @classmethod
     def expected_failed_checks(cls) -> dict[str, str]:
-        """Return expected failing sklearn checks for ConnectivityMeasure."""
+        """Return expected failing sklearn checks for ConnectivityMeasure
+        class.
+        """
         return {
             "check_fit2d_predict1d": "not applicable",
             "check_estimator_sparse_array": "TODO",
