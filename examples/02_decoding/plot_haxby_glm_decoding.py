@@ -16,7 +16,7 @@ More specifically:
 
 .. admonition:: dataset
 
-    This example uses the :ref:`Haxby dataset <haxby_dataset>`.
+    This example uses the :ref:`Haxby dataset <haxby>`.
 """
 # %%
 # Fetch example Haxby dataset
@@ -24,7 +24,6 @@ More specifically:
 # We download the Haxby dataset
 # This is a study of visual object category representation
 
-# By default 2nd subject will be fetched
 import numpy as np
 import pandas as pd
 
@@ -32,37 +31,40 @@ from nilearn.datasets import fetch_haxby
 
 haxby_dataset = fetch_haxby()
 
-# %%
-# Load the behavioral data
-# ------------------------
-
-# Load target information as string and give a numerical identifier to each
-behavioral = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
-conditions = behavioral["labels"].to_numpy()
-
-# Record these as an array of runs
-runs = behavioral["chunks"].to_numpy()
-unique_runs = behavioral["chunks"].unique()
-
-# fMRI data: a unique file for each run
+# fMRI data: a unique file for all runs
 func_filename = haxby_dataset.func[0]
+
+# %%
+# Load the events structure
+# -------------------------
+
+print(haxby_dataset.description.content.session_target)
+labels = pd.read_csv(haxby_dataset.session_target[0], sep=" ")
+
+conditions = labels["labels"].to_numpy()
+
+run_labels = labels["chunks"].to_numpy()
+
+unique_runs = labels["chunks"].unique()
 
 # %%
 # Build a proper event structure for each run
 # -------------------------------------------
-
+# All the events for the 12 runs are stored in a single dataframe,
+# so we must first build a single dataframe for each run
+# that determines when, and for how long,
+# each condition was presented.
 events = {}
-# events will take the form of a dictionary of Dataframes, one per run
 for run in unique_runs:
     # get the condition label per run
-    conditions_run = conditions[runs == run]
-    # get the number of scans per run, then the corresponding
-    # vector of frame times
+    conditions_run = conditions[run_labels == run]
+    # get the number of scans per run,
+    # then the corresponding vector of frame times
     n_scans = len(conditions_run)
     frame_times = haxby_dataset.t_r * np.arange(n_scans)
     # each event last the full TR
     duration = haxby_dataset.t_r * np.ones(n_scans)
-    # Define the events object
+    # define the events object
     events_ = pd.DataFrame(
         {
             "onset": frame_times,
@@ -99,12 +101,11 @@ glm = FirstLevelModel(
 # %%
 # Run the :term:`GLM` on data from each run
 # -----------------------------------------
-events[run].trial_type.unique()
 from nilearn.image import index_img
 
 for run in unique_runs:
     # grab the fmri data for that particular run
-    fmri_run = index_img(func_filename, runs == run)
+    fmri_run = index_img(func_filename, run_labels == run)
 
     # fit the GLM
     glm.fit(fmri_run, events=events[run])

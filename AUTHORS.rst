@@ -63,6 +63,7 @@ Some other past or present contributors are:
 * `Alice Schiavone`_: University of Copenhagen
 * `Alisha Kodibagkar`_: MIT McGovern Institute, Cambridge, Massachusetts, United States
 * Amadeus Kanaan
+* `Amirali Moradniaei`_
 * `Ana Luisa Pinho`_: Western University, London, Ontario, Canada
 * `Anand Joshi`_: University of Southern California, Los Angeles, California, United States
 * `Andrew Chen`_
@@ -127,6 +128,7 @@ Some other past or present contributors are:
 * `Hugo Delhaye`_: SIMEXP, Université de Montréal, Montréal, Canada
 * `Ian Abenes`_
 * `Idrissa Traore`_: IMT Atlantique, Brest, France
+* `Ilyass Emssaad`_
 * `Ishaan Gupta`_
 * `Jake Vogel`_: Department of Clinical Sciences, SciLifeLab, Lund University, Lund, Sweden
 * `Jan Margeta`_: KardioMe, Nova Dubnica, Slovakia
@@ -240,6 +242,7 @@ Some other past or present contributors are:
 * `Sylvain Lan`_
 * `Sylvain Takerkart`_: CNRS, Institut des Neurosciences de la Timone, Marseille, France
 * `Tamer Gezici`_: Bilkent University
+* `Tanmay Pandor`_
 * `Tarun Samanta`_: Acharya Prafulla Chandra College
 * `Taylor Hanayik`_: QuantCo
 * `Taylor Salo`_: Lifespan Informatics & Neuroimaging Center, University of Pennsylvania, USA

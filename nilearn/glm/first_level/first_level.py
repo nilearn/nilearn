@@ -1582,13 +1582,23 @@ def first_level_from_bids(
     n_jobs: NJobs = 1,
     minimize_memory=True,
     derivatives_folder="derivatives",
+    return_sample_masks: bool = False,
     **kwargs,
-) -> tuple[
-    list[FirstLevelModel],
-    list[list[str] | list[SurfaceImage]],
-    list[list[pd.DataFrame]],
-    list[list[pd.DataFrame] | None],
-]:
+) -> (
+    tuple[
+        list[FirstLevelModel],
+        list[list[str] | list[SurfaceImage]],
+        list[list[pd.DataFrame]],
+        list[list[pd.DataFrame] | None],
+    ]
+    | tuple[
+        list[FirstLevelModel],
+        list[list[str] | list[SurfaceImage]],
+        list[list[pd.DataFrame]],
+        list[list[pd.DataFrame] | None],
+        list[list[np.ndarray | None] | None],
+    ]
+):
     """Create FirstLevelModel objects and fit arguments \
        from a :term:`BIDS` dataset.
 
@@ -1666,6 +1676,24 @@ def first_level_from_bids(
         derivatives and app folder path containing preprocessed files.
         Like ``"derivatives/FMRIPREP"``.
 
+    return_sample_masks : :obj:`bool`, default=False
+
+        .. nilearn_versionadded:: 0.15.0
+
+        If ``True``, also return the ``sample_mask`` computed by
+        :func:`~nilearn.interfaces.fmriprep.load_confounds` for each run,
+        as a fifth ``models_sample_masks`` return value. This is the only
+        way to apply scrubbing (motion censoring) requested through
+        ``confounds_strategy``: pass each one to the matching call of
+        :meth:`~nilearn.glm.first_level.FirstLevelModel.fit`.
+
+        .. warning::
+
+            The default value of ``return_sample_masks`` will change to
+            ``True`` in :bdg-danger:`Deprecated` Nilearn 0.16.0, and the
+            parameter will be removed in Nilearn 0.17.0 once sample masks
+            are always returned.
+
     kwargs : :obj:`dict`
 
         .. nilearn_versionadded:: 0.10.3
@@ -1731,6 +1759,14 @@ def first_level_from_bids(
             Any NaN values on the first row of the loaded confounds
             will be replaced by 0 to avoid later errors
             during design matrix creation.
+
+    models_sample_masks : :obj:`list` of :obj:`list` of :class:`numpy.ndarray`\
+        or ``None``, or ``None``
+        Only returned when ``return_sample_masks=True``.
+        ``models_sample_masks[i][j]`` corresponds to the ``sample_mask``
+        computed by :func:`~nilearn.interfaces.fmriprep.load_confounds`
+        for the j\\ :sup:`th` run of the i\\ :sup:`th` subject, or
+        ``None`` when no censoring was requested or no volume was flagged.
 
     Notes
     -----
@@ -1972,6 +2008,7 @@ def first_level_from_bids(
     models_run_imgs = []
     models_events = []
     models_confounds = []
+    models_sample_masks = []
 
     sub_labels = _list_valid_subjects(derivatives_path, sub_labels)
     if len(sub_labels) == 0:
@@ -2029,7 +2066,7 @@ def first_level_from_bids(
         ]
         models_events.append(events)
 
-        confounds = _get_confounds(
+        confounds, sample_masks = _get_confounds(
             derivatives_path=derivatives_path,
             sub_label=sub_label_,
             task_label=task_label,
@@ -2037,8 +2074,10 @@ def first_level_from_bids(
             imgs=files_to_check,
             verbose=verbose,
             kwargs_load_confounds=kwargs_load_confounds,
+            return_sample_masks=return_sample_masks,
         )
         models_confounds.append(confounds)
+        models_sample_masks.append(sample_masks)
 
         if mask_img == "derivatives":
             masks = _get_masks_files(
@@ -2056,7 +2095,14 @@ def first_level_from_bids(
                 )
                 model.mask_img = mask_img
 
-    return models, models_run_imgs, models_events, models_confounds
+    return _format_first_level_from_bids_output(
+        models,
+        models_run_imgs,
+        models_events,
+        models_confounds,
+        models_sample_masks,
+        return_sample_masks=return_sample_masks,
+    )
 
 
 def _list_valid_subjects(derivatives_path, sub_labels) -> list[str]:
@@ -2458,7 +2504,8 @@ def _get_confounds(
     imgs,
     verbose,
     kwargs_load_confounds,
-) -> list[pd.DataFrame] | None:
+    return_sample_masks=False,
+) -> tuple[list[pd.DataFrame] | None, list[np.ndarray | None] | None]:
     """Get confounds.tsv files for a given subject, task and filters.
 
     Also checks that the number of confounds.tsv files
@@ -2485,9 +2532,19 @@ def _get_confounds(
     verbose : :obj:`int`
         Indicate the level of verbosity.
 
+    return_sample_masks : :obj:`bool`, default=False
+        If False and some sample was flagged by the "scrub" strategy,
+        warn that first_level_from_bids() silently drops it unless this
+        is set to True.
+
     Returns
     -------
     confounds : :obj:`list` of :class:`pandas.DataFrame` or None
+
+    sample_masks : :obj:`list` of :class:`numpy.ndarray` or None, \
+        or None
+        Only computed when confounds were loaded through
+        :func:`~nilearn.interfaces.fmriprep.load_confounds`.
     """
     # pop the 'desc' filter
     # it would otherwise trigger some meaningless warnings
@@ -2519,7 +2576,7 @@ def _get_confounds(
         check_n_confounds_match_n_images(confounds_files, imgs)
 
     if not confounds_files or kwargs_load_confounds is None:
-        return None
+        return None, None
 
     if len(kwargs_load_confounds) == 0:
         confounds = [
@@ -2531,9 +2588,88 @@ def _get_confounds(
         # when building the design matrix later
         for c in confounds:
             c.iloc[0] = c.iloc[0].fillna(0.0)
-        return confounds
+        return confounds, None
 
-    return load_confounds(img_files=imgs, **kwargs_load_confounds)[0]
+    confounds, sample_masks = load_confounds(
+        img_files=imgs, **kwargs_load_confounds
+    )
+
+    # load_confounds unwraps its (confounds, sample_mask) output when a
+    # single image was passed in, instead of returning one-element lists.
+    confounds_list = confounds if isinstance(confounds, list) else [confounds]
+    sample_masks_list = (
+        sample_masks if isinstance(sample_masks, list) else [sample_masks]
+    )
+
+    # load_confounds does not drop the censored rows from the confounds
+    # it returns: the sample_mask is the only record of which volumes the
+    # "scrub" strategy flagged. Warn here, unless the caller already opted
+    # in to getting the sample_mask back via return_sample_masks, since
+    # they can then apply it to FirstLevelModel.fit() themselves.
+    if not return_sample_masks:
+        _warn_if_scrub_silently_discarded(
+            kwargs_load_confounds, confounds_list, sample_masks_list
+        )
+
+    return confounds, sample_masks_list
+
+
+def _warn_if_scrub_silently_discarded(
+    kwargs_load_confounds, confounds_list, sample_masks_list
+) -> None:
+    """Warn when scrubbing was requested but its sample_mask is discarded.
+
+    first_level_from_bids() does not apply or return load_confounds()'s
+    sample_mask unless return_sample_masks=True, so a caller requesting
+    scrubbing through confounds_strategy would otherwise never find out
+    that the flagged volumes were never excluded from the model.
+    """
+    # TODO (nilearn 0.16) update warning
+    # TODO (nilearn 0.17) remove the whole function
+    if "scrub" not in kwargs_load_confounds.get("strategy", ()):
+        return
+    some_flagged = any(
+        sample_mask is not None and len(sample_mask) < len(confound)
+        for sample_mask, confound in zip(
+            sample_masks_list, confounds_list, strict=True
+        )
+    )
+    if not some_flagged:
+        return
+    warn(
+        "Scrubbing (motion censoring) was requested via "
+        "'confounds_strategy' and some volumes were flagged for "
+        "removal, but first_level_from_bids() does not exclude them "
+        "from the model unless their sample_mask is applied. Pass "
+        "'return_sample_masks=True' to get it back as a fifth return "
+        "value and apply it to FirstLevelModel.fit() yourself. The "
+        "default of 'return_sample_masks' will change to True in "
+        "Nilearn 0.16.0, and the parameter will be removed in "
+        "Nilearn 0.17.0, once sample masks are always returned.",
+        FutureWarning,
+        stacklevel=find_stack_level(),
+    )
+
+
+def _format_first_level_from_bids_output(
+    models,
+    models_run_imgs,
+    models_events,
+    models_confounds,
+    models_sample_masks,
+    return_sample_masks,
+):
+    """Assemble first_level_from_bids()'s 4- or 5-item return tuple."""
+    if return_sample_masks:
+        # TODO (nilearn>=0.17.0) always return 5 values)
+        return (
+            models,
+            models_run_imgs,
+            models_events,
+            models_confounds,
+            models_sample_masks,
+        )
+    return models, models_run_imgs, models_events, models_confounds
 
 
 def _check_confounds_list(confounds, imgs) -> None:

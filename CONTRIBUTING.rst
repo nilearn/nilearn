@@ -810,10 +810,7 @@ Glass brains
 The background images for the glass brains are stored in
 ``nilearn/plotting/glass_brain_files``.
 Once the SVG file have been modified (or added) make sure
-to regenerate the associated JSON file
-(this will require to make sure that the svg module
-from https://github.com/cjlano/svg
-is in the python path).
+to regenerate the associated JSON file.
 
 .. code-block:: bash
 
@@ -858,7 +855,7 @@ and link to the full dataset description
 
       # .. admonition:: dataset
       #
-      #    This example uses the :ref:`haxby dataset <haxby_dataset>`.
+      #    This example uses the :ref:`haxby dataset <haxby>`.
       #
 
 Where possible the dataset used should be mentioned in the title of the example.

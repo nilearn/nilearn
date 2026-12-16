@@ -1,6 +1,5 @@
 """Extract data from a SurfaceImage, averaging over atlas regions."""
 
-import warnings
 from copy import deepcopy
 from typing import Any, ClassVar, Self
 
@@ -11,7 +10,6 @@ from sklearn.utils.estimator_checks import check_is_fitted
 from nilearn import DEFAULT_SEQUENTIAL_CMAP
 from nilearn._utils.docs import fill_doc
 from nilearn._utils.helpers import is_matplotlib_installed
-from nilearn._utils.logger import find_stack_level
 from nilearn._utils.masker_validation import (
     check_compatibility_mask_and_images,
 )
@@ -27,6 +25,7 @@ from nilearn.maskers._mixin import (
 from nilearn.maskers.base_masker import _BaseSurfaceMasker, mask_logger
 from nilearn.nilearn_typing import (
     ColormapLike,
+    DataFrameLike,
     Detrend,
     DType,
     HighPass,
@@ -317,28 +316,9 @@ class SurfaceLabelsMasker(_LabelMaskerMixin, _BaseSurfaceMasker):
                     self.background_label
                 )
 
-            labels_after_mask = {
-                int(x) for x in np.unique(get_data(self.labels_img_))
-            }
-            if labels_after_mask == {self.background_label}:
-                raise ValueError("Image has no label left after masking.")
-
-            labels_before_mask = {
-                int(x) for x in np.unique(get_data(self.labels_img))
-            }
-
-            labels_diff = labels_before_mask - labels_after_mask
-            if labels_diff:
-                warnings.warn(
-                    "After applying mask to the labels image, "
-                    "the following labels were "
-                    f"removed: {labels_diff}. "
-                    f"Out of {len(labels_before_mask)} labels, the "
-                    "masked labels image only contains "
-                    f"{len(labels_after_mask)} labels "
-                    "(including background).",
-                    stacklevel=find_stack_level(),
-                )
+            self._check_labels_removed_by_mask(
+                get_data(self.labels_img), get_data(self.labels_img_)
+            )
 
         self.lut_ = self._generate_lut()
 
@@ -395,7 +375,10 @@ class SurfaceLabelsMasker(_LabelMaskerMixin, _BaseSurfaceMasker):
     def transform_single_imgs(
         self,
         imgs,
-        confounds: SingleConfound | list[SingleConfound] | None = None,
+        confounds: SingleConfound
+        | DataFrameLike
+        | list[SingleConfound | DataFrameLike]
+        | None = None,
         sample_mask=None,
     ):
         """Extract signals from surface object.
@@ -407,7 +390,7 @@ class SurfaceLabelsMasker(_LabelMaskerMixin, _BaseSurfaceMasker):
             Images to process.
             Mesh and data for both hemispheres.
 
-        %(confounds)s
+        %(confounds_clean_img)s
 
         %(sample_mask)s
 

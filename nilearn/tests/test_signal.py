@@ -146,7 +146,6 @@ def data_butterworth_multiple_timeseries(
     return data
 
 
-@pytest.mark.thread_unsafe
 def test_butterworth(data_butterworth_single_timeseries):
     """Check butterworth onsingle timeseries."""
     sampling = 100
@@ -155,7 +154,8 @@ def test_butterworth(data_butterworth_single_timeseries):
 
     # Compare output for different options.
     # single timeseries
-    data = data_butterworth_single_timeseries
+    # modified in place, and the fixture is shared across threads
+    data = data_butterworth_single_timeseries.copy()
     data_original = data.copy()
 
     out_single = butterworth(
@@ -172,7 +172,6 @@ def test_butterworth(data_butterworth_single_timeseries):
     assert id(out_single) != id(data)
 
 
-@pytest.mark.thread_unsafe
 def test_butterworth_multiple_timeseries(
     data_butterworth_single_timeseries, data_butterworth_multiple_timeseries
 ):
@@ -181,7 +180,8 @@ def test_butterworth_multiple_timeseries(
     low_pass = 30
     high_pass = 10
 
-    data = data_butterworth_multiple_timeseries
+    # modified in place, and the fixture is shared across threads
+    data = data_butterworth_multiple_timeseries.copy()
     data_original = data.copy()
 
     out_single = butterworth(
@@ -206,6 +206,47 @@ def test_butterworth_multiple_timeseries(
     )
 
     assert_almost_equal(out1, data)
+
+
+def test_butterworth_default_padtype_low_pass_edges():
+    """Check that low-pass filtering does not distort the edges.
+
+    Regression test for https://github.com/nilearn/nilearn/issues/5415.
+    The fast oscillation is at its peak on the first sample:
+    padding with "odd" or "constant" leaks it in the filtered signal
+    (max error at the edges of ~1.0 and ~0.5 respectively).
+    """
+    n_edge = 20
+    time = np.arange(1000)
+    slow = np.sin(time * 0.01)
+    fast = np.cos(time)
+
+    filtered = butterworth(slow + fast, sampling_rate=1, low_pass=0.1)
+
+    error = np.abs(filtered - slow)
+    assert error[n_edge:-n_edge].max() < 0.05
+    assert error[:n_edge].max() < 0.05
+    assert error[-n_edge:].max() < 0.05
+
+
+@pytest.mark.parametrize("low_pass", [None, 0.1])
+def test_clean_butterworth_preserves_edge_norm(rng, low_pass):
+    """Check that first and last volumes are not shrunk by the filter.
+
+    Regression test for https://github.com/nilearn/nilearn/issues/6819.
+    With "odd" or "constant" padding, the norm of the edge volumes
+    is respectively < 0.25 and < 0.7 times the median norm.
+    """
+    signals = rng.standard_normal((200, 500))
+
+    filtered = clean(
+        signals, standardize=None, high_pass=0.01, low_pass=low_pass, t_r=2.0
+    )
+
+    norms = np.linalg.norm(filtered, axis=1)
+    edge_ratio = norms[[0, -1]] / np.median(norms)
+    assert np.all(edge_ratio > 0.8)
+    assert np.all(edge_ratio < 1.5)
 
 
 def test_butterworth_nyquist_frequency_clipping(
@@ -766,7 +807,6 @@ def test_clean_errors(signals):
         clean(signals, ensure_finite=None)
 
 
-@pytest.mark.thread_unsafe
 def test_clean_confounds():
     """Check output of cleaning when counfoun is passed."""
     signals, noises, confounds = generate_signals(
@@ -841,7 +881,6 @@ def test_clean_confounds_detrending():
     assert (abs(coeffs) < 1000.0 * EPS).all()  # trend removed
 
 
-@pytest.mark.thread_unsafe
 def test_clean_standardize_none_zscore():
     """Check difference between standardize None and zscore_sample."""
     signals, _, _ = generate_signals(n_features=41, n_confounds=5, length=45)
@@ -1129,7 +1168,10 @@ def test_clean_frequencies_using_power_spectrum_density():
 
     # Verify that the filtered frequencies are removed
     assert np.sum(Pxx_den_low[f >= low_pass * 2.0]) <= 1e-4
-    assert np.sum(Pxx_den_high[f <= high_pass / 2.0]) <= 1e-4
+    # Higher tolerance for the butterworth high-pass filter:
+    # its default padtype "even" leaks more low frequencies (~4e-4)
+    # than "odd" (~2e-5) or "constant" (~6e-5) on these signals.
+    assert np.sum(Pxx_den_high[f <= high_pass / 2.0]) <= 5e-4
     assert np.sum(Pxx_den_cos[f <= high_pass / 2.0]) <= 1e-4
 
 
@@ -1853,10 +1895,11 @@ def test_create_cosine_drift_terms():
 # load the spm file to test cosine basis
 my_path = Path(__file__).parents[1] / "glm" / "tests"
 full_path_design_matrix_file = my_path / "spm_dmtx.npz"
-DESIGN_MATRIX = np.load(full_path_design_matrix_file)
+# load all arrays now: reading lazily from the npz file is not thread safe
+with np.load(full_path_design_matrix_file) as npz_file:
+    DESIGN_MATRIX = dict(npz_file)
 
 
-@pytest.mark.thread_unsafe
 def test_cosine_drift():
     """Check cosine drift created by nilearn."""
     spm_drifts = DESIGN_MATRIX["cosbf_dt_1_nt_20_hcut_0p1"]

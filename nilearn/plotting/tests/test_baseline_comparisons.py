@@ -5,6 +5,9 @@ See the  maintenance page of our documentation for more information
 https://nilearn.github.io/dev/maintenance.html#generating-new-baseline-figures-for-plotting-tests
 """
 
+import os
+import time
+
 import matplotlib as mpl
 import numpy as np
 import pandas as pd
@@ -507,6 +510,54 @@ def test_plot_surf_colorbar_no_overlapping_ticks():
 
 
 @pytest.mark.mpl_image_compare(tolerance=5)
+@mpl.rc_context({"axes.autolimit_mode": "data"})
+@pytest.mark.parametrize("hemi", ["left", "right"])
+def test_plot_surf_flat_aspect_ratio(hemi):
+    """Check flat maps are displayed with their true aspect ratio.
+
+    Regression test for https://github.com/nilearn/nilearn/pull/4184
+    """
+    surf_img = load_fsaverage_data(
+        mesh="fsaverage5", mesh_type="flat", data_type="sulcal"
+    )
+    return plot_surf(
+        surf_img.mesh,
+        surf_img,
+        engine="matplotlib",
+        view="dorsal",
+        hemi=hemi,
+        title=f"fsaverage5 flat {hemi=}",
+    )
+
+
+@pytest.mark.skipif(
+    not (is_plotly_installed() and is_kaleido_installed()),
+    reason="This test requires plotly and kaleido to be installed",
+)
+@pytest.mark.mpl_image_compare(
+    tolerance=5, savefig_kwargs={}, deterministic=False
+)
+@pytest.mark.parametrize("hemi", ["left", "right"])
+def test_plot_surf_flat_aspect_ratio_plotly(hemi):
+    """Check flat maps are displayed with their true aspect ratio \
+       with the plotly engine.
+
+    Regression test for https://github.com/nilearn/nilearn/pull/4184
+    """
+    surf_img = load_fsaverage_data(
+        mesh="fsaverage5", mesh_type="flat", data_type="sulcal"
+    )
+    return plot_surf(
+        surf_img.mesh,
+        surf_img,
+        engine="plotly",
+        view="dorsal",
+        hemi=hemi,
+        title=f"fsaverage5 flat {hemi=}",
+    )
+
+
+@pytest.mark.mpl_image_compare(tolerance=5)
 @pytest.mark.parametrize("bg_on_data", [True, False])
 @pytest.mark.parametrize("symmetric_cmap", [True, False])
 @pytest.mark.parametrize("colorbar", [True, False])
@@ -536,6 +587,44 @@ def test_plot_img_on_surf(bg_on_data, symmetric_cmap, colorbar, title):
     return fig
 
 
+@pytest.fixture(scope="session")
+def _fetch_fsaverage_once(tmp_path_factory):
+    """Download fsaverage3 and fsaverage4 a single time.
+
+    Unlike fsaverage5, those meshes are not shipped with nilearn.
+    When several pytest-xdist workers fetch the same dataset concurrently,
+    they share the same temporary download directory
+    and end up deleting or reading each others' partial downloads.
+    So workers take turns via a lock directory
+    (``mkdir`` is atomic) shared by all workers of this session.
+    """
+    meshes = ("fsaverage3", "fsaverage4")
+    if os.environ.get("PYTEST_XDIST_WORKER") is None:
+        for mesh in meshes:
+            fetch_surf_fsaverage(mesh=mesh)
+        return
+
+    lock = tmp_path_factory.getbasetemp().parent / "fsaverage_download.lock"
+    timeout = 600
+    start = time.monotonic()
+    while True:
+        try:
+            lock.mkdir()
+            break
+        except FileExistsError:
+            if time.monotonic() - start > timeout:
+                raise TimeoutError(
+                    f"Could not acquire {lock} after {timeout} seconds."
+                ) from None
+            time.sleep(0.5)
+    try:
+        for mesh in meshes:
+            fetch_surf_fsaverage(mesh=mesh)
+    finally:
+        lock.rmdir()
+
+
+@pytest.mark.usefixtures("_fetch_fsaverage_once")
 @pytest.mark.mpl_image_compare(tolerance=5)
 @pytest.mark.parametrize(
     "resolution", ["fsaverage3", "fsaverage4", "fsaverage5"]
@@ -607,6 +696,7 @@ def test_surface_fs_data(hemi, resolution):
     return fig
 
 
+@pytest.mark.usefixtures("_fetch_fsaverage_once")
 @pytest.mark.mpl_image_compare(tolerance=5)
 @pytest.mark.parametrize("hemi", ["left", "right"])
 def test_surface_fs_vertices_order(hemi):
@@ -718,6 +808,18 @@ def test_plot_matrix_labels(matrix_to_plot, labels):
 def test_plot_matrix_grid(matrix_to_plot, tri):
     """Test plotting full matrix or upper / lower half of it."""
     ax = plot_matrix(matrix_to_plot, tri=tri)
+
+    return ax.get_figure()
+
+
+@pytest.mark.mpl_image_compare
+def test_plot_matrix_symmetric_range(rng):
+    """Test color range is centered on 0 for values from -1 to 5.
+
+    matrix_to_plot spans about -5 to 5,
+    so its default range is already close to symmetric.
+    """
+    ax = plot_matrix(rng.random((10, 10)) * 6 - 1)
 
     return ax.get_figure()
 
