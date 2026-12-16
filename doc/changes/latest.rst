@@ -67,6 +67,8 @@ Fixes
 
 - :bdg-info:`Plotting` Avoid overlapping colorbar tick labels when ``0`` is very close to the minimum or maximum value of the colorbar (:gh:`6609` by `Rémi Gau`_).
 
+- :bdg-info:`Plotting` Fix aspect ratio for flat maps (:gh:`4184` by `Yasmin Mzayek`_ and `Rémi Gau`_).
+
 - :bdg-info:`Plotting` Fixes a bug where calling :func:`~nilearn.plotting.plot_anat` with ``black_bg=False`` inadvertently introduced spurious negative values into non-negative structural scans (:gh:`6625` by `Achintya Singh`_).
 
 - :bdg-dark:`Code` Fix :meth:`~nilearn.decoding.Decoder.fit` logging ``The decoding model will be trained on N features`` twice per fit (:gh:`6614` by `Reyyi Shreyas`_).
@@ -170,4 +172,4 @@ Changes
 
 - :bdg-success:`API` Calling ``fit`` in :class:`~nilearn.maskers.NiftiLabelsMasker` and :class:`~nilearn.maskers.NiftiMapsMasker` without passing any data will raise a warning if ``resampling_target="data"``. This will raise an error in a future version. To avoid this, it recommended to directly call ``fit_transform`` (:gh:`6658` and :gh:`6680` by `Yuvraj Lamba`_ and `Rémi Gau`_).
 
-- :bdg-success:`API` :class:`~nilearn.maskers.SurfaceMapsMasker` and :class:`~nilearn.maskers.MultiSurfaceMapsMasker` now drop, with a warning, the maps that are empty or that are completely excluded by the mask image, like :class:`~nilearn.maskers.NiftiMapsMasker` does. ``maps_img_`` and ``n_elements_`` reflect the maps that are kept, so ``transform`` returns one column per kept map (:gh:`XXXX` by `Rémi Gau`_).
+- :bdg-success:`API` :class:`~nilearn.maskers.SurfaceMapsMasker` and :class:`~nilearn.maskers.MultiSurfaceMapsMasker` now drop, with a warning, the maps that are empty or that are completely excluded by the mask image, like :class:`~nilearn.maskers.NiftiMapsMasker` does. ``maps_img_`` and ``n_elements_`` reflect the maps that are kept, so ``transform`` returns one column per kept map (:gh:`6820` by `Rémi Gau`_).
