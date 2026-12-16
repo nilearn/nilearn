@@ -3,19 +3,89 @@
 from abc import ABC, abstractmethod
 
 import pytest
+from sklearn.base import clone as sklearn_clone
+from sklearn.utils._testing import set_random_state
+from sklearn.utils.estimator_checks import parametrize_with_checks
 
 from nilearn._base import NilearnBaseEstimator
 
 
-class TestNilearnBaseEstimator(ABC):
-    """Abstract test class to test NilearnBaseEstimator methods.
+def clone(estimator):
+    """Clone estimator, set random_state and return."""
+    estimator = sklearn_clone(estimator)
+    # sets random_state to 0 if parameter exists for the estimator
+    set_random_state(estimator)
+    return estimator
+
+
+def sklearn_estimator_checks(cls):
+    """Generate test functions to run scikit learn checks and add them to the
+    test class it decorates.
+
+    Gets the list of estimators to check from ``estimator_list`` class
+    attribute.
+
+    Gets the list of expected failed checks from ``expected_failed_checks``
+    class method.
+
+    Each test class that requires to run scikit-learn estimator check should
+    define ``estimator_list`` and ``expected_failed_checks`` if there are any
+    known checks that would fail.
+
+    Notes
+    -----
+    @sklearn_estimator_checks
+    class TestEstimatorX(TestBaseEstimator):
+
+        estimator_list = [EstimatorX()]
+
+        @classmethod
+        def expected_failed_checks(cls) -> dict[str, str]:
+            return {
+                "check_dict_unchanged": (
+                    "replaced by check_img_estimator_dict_unchanged"
+            )
+        }
+    """
+
+    def test_run_sklearn_checks(self, estimator, check):  # noqa: ARG001
+        check(clone(estimator))
+
+    decorated_test = parametrize_with_checks(
+        estimators=cls.estimator_list,
+        expected_failed_checks=lambda est: cls.expected_failed_checks(),
+    )(test_run_sklearn_checks)
+
+    cls.test_sklearn_compatible_estimator = decorated_test
+
+    return cls
+
+
+class TestBaseEstimator:
+    """Test class to run scikit-learn checks on the estimator."""
+
+    # the list of estimators to run scikit-learn estimator checks
+    # each concrete class should set the list of estimators
+    estimator_list: tuple[NilearnBaseEstimator, ...] = ()
+
+    @classmethod
+    def expected_failed_checks(cls) -> dict[str, str]:
+        """Define the expected failed checks from sklearn estimator checks
+        (https://scikit-learn.org/stable/modules/generated/sklearn.utils.estimator_checks.check_estimator.html)
+        for the estimators that are being tested by this test class.
+        """
+        return {}
+
+
+class TestNilearnBaseEstimator(TestBaseEstimator, ABC):
+    """Abstract base test class to test NilearnBaseEstimator methods.
 
     For each estimator, a test class inheriting from TestNilearnBaseEstimator
     should be implemented. The test class should override ``estimator``
     fixture.
 
-    Example:
-
+    Notes
+    -----
     class TestEstimatorExample(TestNilearnBaseEstimator):
 
         @pytest.fixture
