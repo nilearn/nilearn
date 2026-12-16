@@ -82,7 +82,9 @@ show()
 # were reordered for fsaverage3 and fsaverage4
 # in version 0.14.0 (see :gh:`6127`).
 #
-# To fix this we need to access the `FreeSurfer <https://surfer.nmr.mgh.harvard.edu>`_ versions of that mesh.
+# To fix this we need to access
+# the `FreeSurfer <https://surfer.nmr.mgh.harvard.edu>`_
+# versions of that mesh.
 # This can be done via `TemplateFlow <https://www.templateflow.org>`_.
 
 import templateflow.api as tflow

@@ -639,10 +639,11 @@ class SurfaceImage:
         Parameters
         ----------
         mesh : :obj:`nilearn.surface.PolyMesh` \
-             or :obj:`dict` of  \
+             or a :obj:`dict` of  \
              :obj:`nilearn.surface.SurfaceMesh`, \
              :obj:`str`, \
-             :obj:`pathlib.Path`
+             :obj:`pathlib.Path`,
+             or :obj:`~nibabel.gifti.gifti.GiftiImage`.
              Surface mesh.
 
         volume_img : Niimg-like object
@@ -677,7 +678,7 @@ class SurfaceImage:
             <https://netneurolab.github.io/neuromaps/index.html>`_.
 
             For more information,
-            see :ref:`sphx_glr_auto_examples_
+            see :ref:`sphx_glr_auto_examples_\
             07_advanced_plot_projecting_to_fsaverage.py`.
 
         Examples
@@ -1328,12 +1329,22 @@ def vol_to_surf(
         See :ref:`extracting_data`.
 
     surf_mesh : :obj:`str`, :obj:`pathlib.Path`, :obj:`numpy.ndarray`, or \
-                :obj:`~nilearn.surface.InMemoryMesh`
+                :obj:`~nilearn.surface.InMemoryMesh`,
+                :obj:`~nilearn.surface.FileMesh` or
+                :obj:`~nibabel.gifti.gifti.GiftiImage`
         Either a file containing surface :term:`mesh` geometry
         (valid formats are .gii or Freesurfer specific files
-        such as .orig, .pial, .sphere, .white, .inflated)
-        or a :obj:`~nilearn.surface.InMemoryMesh` object with "coordinates"
-        and "faces" attributes.
+        such as .orig, .pial, .sphere, .white, .inflated),
+        a :obj:`~nilearn.surface.FileMesh` associated to such file,
+        a :obj:`~nilearn.surface.InMemoryMesh` object with "coordinates"
+        and "faces" attributes,
+        or a :obj:`~nibabel.gifti.gifti.GiftiImage` object.
+
+        .. admonition:: For PolyMesh
+
+            If you want to project an image on a PolyMesh
+            containing for example left and right hemisphere surface meshes,
+            use :meth:`nilearn.surface.SurfaceImage.from_volume`.
 
     radius : :obj:`float`, default=3.0
         The size (in mm) of the neighbourhood from which samples are drawn
@@ -1495,8 +1506,8 @@ def vol_to_surf(
         <https://netneurolab.github.io/neuromaps/index.html>`_.
 
         For more information,
-        see :ref:`sphx_glr_auto_examples_
-        07_advanced_plot_projecting_to_fsaverage.py`.
+        see :ref:`sphx_glr_auto_examples_\
+            07_advanced_plot_projecting_to_fsaverage.py`.
 
     Examples
     --------

@@ -863,6 +863,27 @@ def test_vol_to_surf(kind, n_scans, use_mask):
     assert correlation > 0.99
 
 
+@pytest.mark.parametrize("n_scans", [1, 5])
+def test_vol_to_surf_inputs(n_scans):
+    """Smoke test for several input types."""
+    img, _ = data_gen.generate_mni_space_img(n_scans)
+
+    fsaverage = datasets.fetch_surf_fsaverage()
+
+    in_memory_mesh = load_surf_mesh(fsaverage["pial_left"])
+
+    inputs = [
+        fsaverage["pial_left"],
+        Path(fsaverage["pial_left"]),
+        FileMesh(fsaverage["pial_left"]),
+        in_memory_mesh,
+        _gifti_mesh(in_memory_mesh),
+    ]
+
+    for mesh in inputs:
+        vol_to_surf(img, mesh)
+
+
 def test_vol_to_surf_nearest_most_frequent(img_labels):
     """Test nearest most frequent interpolation method in vol_to_surf when
     converting deterministic atlases with integer labels.
