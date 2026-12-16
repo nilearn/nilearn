@@ -89,7 +89,7 @@ Fixes
 Enhancements
 ------------
 
-- :bdg-success:`API` Allow :func:`~nilearn.datasets.fetch_openneuro_dataset` to download files from the current OpenNeuro layout, for raw datasets and derivatives, by passing a ``dataset_version`` without version (for example ``ds000114-fmriprep``) (:gh:`XXXX` by `Rémi Gau`_).
+- :bdg-success:`API` Allow :func:`~nilearn.datasets.fetch_openneuro_dataset` to download files from the current OpenNeuro layout, for raw datasets and derivatives, by passing a ``dataset_version`` without version (for example ``ds000114-fmriprep``) (:gh:`6834` by `Rémi Gau`_).
 
 - :bdg-primary:`Doc` An example and associated scripts have been added to explain how to create glass brain visualizations for other brain templates than the human adult MNI one that ships with Nilearn (:gh:`6219` by `Rémi Gau`_).
 
@@ -176,4 +176,4 @@ Changes
 
 - :bdg-success:`API` Calling ``fit`` in :class:`~nilearn.maskers.NiftiLabelsMasker` and :class:`~nilearn.maskers.NiftiMapsMasker` without passing any data will raise a warning if ``resampling_target="data"``. This will raise an error in a future version. To avoid this, it recommended to directly call ``fit_transform`` (:gh:`6658` and :gh:`6680` by `Yuvraj Lamba`_ and `Rémi Gau`_).
 
-- :bdg-success:`API` :class:`~nilearn.maskers.SurfaceMapsMasker` and :class:`~nilearn.maskers.MultiSurfaceMapsMasker` now drop, with a warning, the maps that are empty or that are completely excluded by the mask image, like :class:`~nilearn.maskers.NiftiMapsMasker` does. ``maps_img_`` and ``n_elements_`` reflect the maps that are kept, so ``transform`` returns one column per kept map (:gh:`XXXX` by `Rémi Gau`_).
+- :bdg-success:`API` :class:`~nilearn.maskers.SurfaceMapsMasker` and :class:`~nilearn.maskers.MultiSurfaceMapsMasker` now drop, with a warning, the maps that are empty or that are completely excluded by the mask image, like :class:`~nilearn.maskers.NiftiMapsMasker` does. ``maps_img_`` and ``n_elements_`` reflect the maps that are kept, so ``transform`` returns one column per kept map (:gh:`6834` by `Rémi Gau`_).
