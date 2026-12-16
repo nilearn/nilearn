@@ -161,19 +161,6 @@ def _estimator_fit(data, estimator, method=None):
     return labels_
 
 
-def _check_parameters_transform(imgs):
-    """Check the parameters and prepare for processing as a list."""
-    imgs = stringify_path(imgs)
-    single_subject = False
-    if not isinstance(imgs, (list, tuple)) or isinstance(imgs, str):
-        imgs = [imgs]
-        single_subject = True
-    elif len(imgs) == 1:
-        single_subject = True
-
-    return imgs, single_subject
-
-
 def _labels_masker_extraction(
     img, masker, confound: SingleConfound | DataFrameLike | None
 ):
@@ -585,6 +572,18 @@ class Parcellations(_MultiPCA):
     def __sklearn_is_fitted__(self) -> bool:
         return hasattr(self, "labels_img_")
 
+    def _check_parameters_transform(self, imgs):
+        """Check the parameters and prepare for processing as a list."""
+        imgs = stringify_path(imgs)
+        single_subject = False
+        if not isinstance(imgs, (list, tuple)) or isinstance(imgs, str):
+            imgs = [imgs]
+            single_subject = True
+        elif len(imgs) == 1:
+            single_subject = True
+
+        return imgs, single_subject
+
     @fill_doc
     def transform(
         self,
@@ -612,7 +611,7 @@ class Parcellations(_MultiPCA):
             (number of scans, number of labels).
         """
         check_is_fitted(self)
-        imgs, single_subject = _check_parameters_transform(imgs)
+        imgs, single_subject = self._check_parameters_transform(imgs)
         confounds = self._sanitize_confounds(confounds, imgs)
 
         # Required for special cases like extracting signals on list of
