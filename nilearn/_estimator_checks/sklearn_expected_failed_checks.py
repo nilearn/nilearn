@@ -18,7 +18,6 @@ from sklearn.base import is_classifier, is_regressor
 
 from nilearn._base import NilearnBaseEstimator
 from nilearn.connectome import GroupSparseCovariance, GroupSparseCovarianceCV
-from nilearn.connectome.connectivity_matrices import ConnectivityMeasure
 from nilearn.decoding.decoder import _BaseDecoder
 from nilearn.decoding.searchlight import SearchLight
 from nilearn.decoding.space_net import BaseSpaceNet
@@ -64,22 +63,7 @@ def return_expected_failed_checks(
     """
     expected_failed_checks: dict[str, str] = {}
 
-    if isinstance(estimator, ConnectivityMeasure):
-        expected_failed_checks = {
-            "check_fit2d_predict1d": "not applicable",
-            "check_estimator_sparse_array": "TODO",
-            "check_estimator_sparse_matrix": "TODO",
-            "check_methods_sample_order_invariance": "TODO",
-            "check_methods_subset_invariance": "TODO",
-            "check_readonly_memmap_input": "TODO",
-            "check_transformer_data_not_an_array": "TODO",
-            "check_transformer_general": "TODO",
-            "check_transformer_preserve_dtypes": "TODO",
-        }
-
-        return expected_failed_checks
-
-    elif isinstance(estimator, (HierarchicalKMeans, ReNA)):
+    if isinstance(estimator, (HierarchicalKMeans, ReNA)):
         return expected_failed_checks_clustering()
 
     elif isinstance(
