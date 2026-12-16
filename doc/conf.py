@@ -13,6 +13,8 @@ values that are commented out serve to show the default.
 
 import os
 import re
+import shutil
+import subprocess
 import sys
 import warnings
 from pathlib import Path
@@ -53,6 +55,23 @@ except ImportError:
         message="Plotly is not installed. Plotly figures will not be shown.",
         category=UserWarning,
     )
+
+# -- Pyodide configuration (building wheel of current dev version) -----------
+
+here = Path(__file__).parent
+shutil.rmtree(here / "pypi", ignore_errors=True)  # remove old wheels
+subprocess.run(
+    [
+        sys.executable,
+        "-m",
+        "build",
+        "--wheel",
+        "--outdir",
+        str(here / "pypi"),
+        str(here.parent),
+    ],
+    check=True,
+)
 
 # -- General configuration ---------------------------------------------------
 
@@ -534,14 +553,14 @@ if with_jupyterlite:
         "Running the Nilearn examples in JupyterLite is experimental"
         " and you may encounter unexpected behavior.\n\n"
         " In particular, note that load times may take a lot longer"
-        " than usual—for example, the `%pip install -q nilearn`"
+        " than usual—for example, the `%pip install -q --pre nilearn`"
         " call can take roughly 10-20s—and that the "
         " version of Nilearn used in Jupyterlite might be different "
         " than the one used to generate the documentation.\n\n"
         " If you encounter any problems, please report them in a new"
         " [issue](https://github.com/nilearn/nilearn/issues/new/choose)."
     )
-    try_examples_preamble = "%pip install -q nilearn"
+    try_examples_preamble = "%pip install -q --pre nilearn"
 
 mermaid_version = "11.4.0"
 
