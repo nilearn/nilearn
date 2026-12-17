@@ -131,6 +131,23 @@ class ATestTransformerMixin:
     functionality.
     """
 
+    @classmethod
+    def expected_failed_checks(cls) -> dict[str, str]:
+        """Return expected failing sklearn checks for classes inheriting
+        TransformerMixin mixin.
+        """
+        return {
+            "check_transformer_data_not_an_array": (
+                "replaced by check_masker_transformer"
+            ),
+            "check_transformer_general": (
+                "replaced by check_masker_transformer"
+            ),
+            "check_transformer_preserve_dtypes": (
+                "replaced by check_img_estimator_dtypes"
+            ),
+        }
+
     def test_sklearn_tags(self, estimator) -> None:
         """Test if the estimator has expected tags and corresponding values."""
         tags = estimator.__sklearn_tags__()
