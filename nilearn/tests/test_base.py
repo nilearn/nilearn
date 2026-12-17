@@ -115,3 +115,7 @@ class ATestNilearnBaseEstimator(ATestBaseEstimator, ABC):
 
 class ATestCacheMixin:
     """Abstract base test class to test CacheMixin functionality."""
+
+
+class ATestTransformerMixin:
+    """Abstract base test class to test TransformerMixin functionality."""
