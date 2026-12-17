@@ -3,18 +3,24 @@ From MNI to fsaverage
 =====================
 
 In this example,
-we show how to use `neuromaps <https://netneurolab.github.io/neuromaps>`_
-to transform data from :term:`MNI` space to fsaverage space
-and get more accurate surface projections.
+we compare two different methods for projecting a volumetric image 
+in :term:`MNI` space to the surface in fsaverage space.
 
-This also how the :term:`meshes <mesh>` of different densities
-match in nilearn and neuromaps.
+We compare :meth:`SurfaceImage.from_volume` with
+the `transforms.mni_to_fsaverage <https://neuromaps.readthedocs.io/en/latest/generated/neuromaps.transforms.mni152_to_fsaverage.html>`_ method 
+in `neuromaps <https://netneurolab.github.io/neuromaps>`_,
+a Python library specialized for transformations between standardized spaces. 
+
+
+This example also shows how fsaverage :term:`meshes <mesh>` of different densities
+compare in nilearn and neuromaps.
 
 .. admonition:: dataset
 
     This example uses:
-    - the :ref:`fsaverage template <fsaverage>`,
-    - the :ref:`Brainomics Localizer dataset <brainomics_maps>`.
+    
+        * the :ref:`fsaverage template <fsaverage>`,
+        * the :ref:`Brainomics Localizer dataset <brainomics_maps>`.
 """
 
 import matplotlib.pyplot as plt
@@ -35,7 +41,7 @@ for space, fsavg_density in zip(
 ):
     fsaverage_meshes = load_fsaverage(mesh=space)
 
-    # transform the data
+    # transform the data with neuromaps
     fslr = mni152_to_fsaverage(stat_img, fsavg_density=fsavg_density)
     fslr_lh, fslr_rh = fslr
 
@@ -44,7 +50,7 @@ for space, fsavg_density in zip(
         mesh=fsaverage_meshes["pial"], data={"left": fslr_lh, "right": fslr_rh}
     )
 
-    # project data in MNI space to a surface image
+    # project data in MNI space to a surface image in Nilearn
     surface_image = SurfaceImage.from_volume(
         mesh=fsaverage_meshes["pial"],
         volume_img=stat_img,
@@ -76,6 +82,9 @@ show()
 
 
 # %%
+# Understanding discrepancies between Nilearn and other packages
+# -------------------------------------------------------------------
+#
 # The fsaverage4 :term:`mesh` gives unexpected results.
 # This is because the order of the vertices of the fsaverage mesh
 # shipped with Nilearn (and their associated data)
