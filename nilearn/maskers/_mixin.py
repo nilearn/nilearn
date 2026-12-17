@@ -17,6 +17,7 @@ from nilearn._utils.bids import (
     generate_atlas_look_up_table,
     sanitize_look_up_table,
 )
+from nilearn._utils.dataframes import to_pandas
 from nilearn._utils.docs import fill_doc
 from nilearn._utils.logger import find_stack_level
 from nilearn._utils.niimg import find_non_empty_maps, repr_niimgs
@@ -561,6 +562,7 @@ class _LabelMaskerMixin:
                 background_label=add_background_to_lut,
             )
 
+        lut = to_pandas(lut)
         assert isinstance(lut, pd.DataFrame)
 
         # passed labels or lut may not include background label

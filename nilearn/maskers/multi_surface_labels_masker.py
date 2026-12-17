@@ -9,6 +9,7 @@ from nilearn.maskers._mixin import _MultiMixin
 from nilearn.maskers.surface_labels_masker import SurfaceLabelsMasker
 from nilearn.nilearn_typing import (
     ColormapLike,
+    DataFrameLike,
     Detrend,
     DType,
     HighPass,
@@ -145,7 +146,7 @@ class MultiSurfaceLabelsMasker(_MultiMixin, SurfaceLabelsMasker):
         self,
         labels_img: SurfaceImage | None = None,
         labels: list[str] | None = None,
-        lut: TableLike | None = None,
+        lut: TableLike | DataFrameLike | None = None,
         background_label: int | float = 0,
         mask_img: SurfaceImage | None = None,
         smoothing_fwhm: SmoothingFwhm = None,
