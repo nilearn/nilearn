@@ -31,3 +31,7 @@ class ATestRegressorMixin(ATestNilearnBaseEstimator):
         assert tags.estimator_type == "regressor"
         assert hasattr(tags, "regressor_tags")
         assert tags.regressor_tags == RegressorTags()
+
+
+class ATestMultiOutputMixin:
+    """A test class to test sklearn.base.MultiOutputMixin functionality."""
