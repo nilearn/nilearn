@@ -4,13 +4,13 @@ nilearn.connectome.group_sparse_cov.GroupSparseCovariance class.
 
 import pytest
 
-from nilearn.connectome.group_sparse_cov import (
-    GroupSparseCovariance,
-)
-from nilearn.tests.test_base import (
+from nilearn._estimator_checks.tests.test_base import (
     ATestCacheMixin,
     ATestNilearnBaseEstimator,
     sklearn_estimator_checks,
+)
+from nilearn.connectome.group_sparse_cov import (
+    GroupSparseCovariance,
 )
 
 

@@ -4,12 +4,12 @@ nilearn.connectome.connectivity_matrices.ConnectivityMatrix class.
 
 import pytest
 
-from nilearn.connectome.connectivity_matrices import ConnectivityMeasure
-from nilearn.tests.test_base import (
+from nilearn._estimator_checks.tests.test_base import (
     ATestNilearnBaseEstimator,
     ATestTransformerMixin,
     sklearn_estimator_checks,
 )
+from nilearn.connectome.connectivity_matrices import ConnectivityMeasure
 
 
 @sklearn_estimator_checks

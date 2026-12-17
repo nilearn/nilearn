@@ -1,21 +1,23 @@
+"""Test module to test nilearn.decoding.decoder.Decoder class."""
+
 import pytest
 
+from nilearn._estimator_checks.tests.decoding.test_mixin import (
+    ATestClassifierMixin,
+    ATestMultiOutputMixin,
+    ATestRegressorMixin,
+)
+from nilearn._estimator_checks.tests.test_base import (
+    RANDOM_STATE,
+    ATestCacheMixin,
+    ATestNilearnBaseEstimator,
+    sklearn_estimator_checks,
+)
 from nilearn.decoding.decoder import (
     Decoder,
     DecoderRegressor,
     FREMClassifier,
     FREMRegressor,
-)
-from nilearn.decoding.tests.test_mixin_class import (
-    ATestClassifierMixin,
-    ATestMultiOutputMixin,
-    ATestRegressorMixin,
-)
-from nilearn.tests.test_base import (
-    RANDOM_STATE,
-    ATestCacheMixin,
-    ATestNilearnBaseEstimator,
-    sklearn_estimator_checks,
 )
 
 ESTIMATOR_ARGS = {"random_state": RANDOM_STATE}

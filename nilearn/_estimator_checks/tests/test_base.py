@@ -1,4 +1,4 @@
-"""Test module for NilearnBaseEstimator."""
+"""Test module for nilearn._base.NilearnBaseEstimator."""
 
 from abc import ABC, abstractmethod
 

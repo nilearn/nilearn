@@ -1,6 +1,11 @@
+"""Test module that defines test classes for
+nilearn.decoding._mixin._ClassifierMixin and
+nilearn.decoding._mixin._RegressorMixin mixin classes.
+"""
+
 from sklearn.utils import ClassifierTags, RegressorTags
 
-from nilearn.tests.test_base import ATestNilearnBaseEstimator
+from nilearn._estimator_checks.tests.test_base import ATestNilearnBaseEstimator
 
 
 class ATestClassifierMixin(ATestNilearnBaseEstimator):
