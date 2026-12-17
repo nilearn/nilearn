@@ -70,11 +70,8 @@ def _open_in_browser(content):
     server_thread.join()
 
 
-def _sanitize_dimension(value: int | str | None, default_value: int | str):
+def _sanitize_dimension(value: int | str, default_value: int | str):
     """Sanitize specified ``value`` to be a valid dimension value."""
-    if value is None:
-        return default_value
-
     value_to_test = value
 
     if isinstance(value, str) and "%" in value:
@@ -124,7 +121,7 @@ class HTMLDocument:
         return self._width
 
     @width.setter
-    def width(self, value: int | str | None):
+    def width(self, value: int | str):
         self._width = _sanitize_dimension(value, WIDTH_DEFAULT)
 
     @property
@@ -132,7 +129,7 @@ class HTMLDocument:
         return self._height
 
     @height.setter
-    def height(self, value: int | str | None):
+    def height(self, value: int | str):
         self._height = _sanitize_dimension(value, HEIGHT_DEFAULT)
 
     def _check_n_open(self) -> None:
