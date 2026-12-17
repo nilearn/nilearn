@@ -195,7 +195,7 @@ class SurfaceLabelsMasker(_LabelMaskerMixin, _BaseSurfaceMasker):
         self,
         labels_img: SurfaceImage | None = None,
         labels: list[str] | None = None,
-        lut: TableLike | None = None,
+        lut: TableLike | DataFrameLike | None = None,
         background_label: int | float = 0,
         mask_img: SurfaceImage | None = None,
         smoothing_fwhm: SmoothingFwhm = None,

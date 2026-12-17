@@ -7,6 +7,7 @@ from nilearn.maskers._mixin import _MultiMixin
 from nilearn.maskers.nifti_labels_masker import NiftiLabelsMasker
 from nilearn.nilearn_typing import (
     ColormapLike,
+    DataFrameLike,
     Detrend,
     DType,
     HighPass,
@@ -144,7 +145,7 @@ class MultiNiftiLabelsMasker(_MultiMixin, NiftiLabelsMasker):
         self,
         labels_img: NiimgLike | None = None,
         labels: list[str] | None = None,
-        lut: TableLike | None = None,
+        lut: TableLike | DataFrameLike | None = None,
         background_label: int | float = 0,
         mask_img: NiimgLike | None = None,
         smoothing_fwhm: SmoothingFwhm = None,
