@@ -53,8 +53,12 @@ def sklearn_estimator_checks(cls):
     def test_run_sklearn_checks(self, estimator, check):  # noqa: ARG001
         check(clone(estimator))
 
+    # this is a pytest specific decorator to run estimator checks
     decorated_test = parametrize_with_checks(
+        # the list of estimators to generate checks for
         estimators=cls.estimator_list,
+        # expected_failed_checks should be a callable that expects an estimator
+        # and returns the expected failed checks
         expected_failed_checks=lambda est: cls.expected_failed_checks(),
     )(test_run_sklearn_checks)
 
