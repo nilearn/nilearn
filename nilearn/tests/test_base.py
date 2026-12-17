@@ -112,9 +112,9 @@ class ATestNilearnBaseEstimator(ATestBaseEstimator, ABC):
 
     def test_sklearn_tags(self, estimator) -> None:
         """Test if the estimator has expected tags and corresponding values."""
-        tags = estimator.__sklearn_tags__().input_tags
-        assert hasattr(tags, "niimg_like")
-        assert tags.niimg_like is False
+        input_tags = estimator.__sklearn_tags__().input_tags
+        assert hasattr(input_tags, "niimg_like")
+        assert input_tags.niimg_like is False
 
 
 class ATestCacheMixin:
