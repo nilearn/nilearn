@@ -26,7 +26,7 @@ class ATestRegressorMixin(ATestNilearnBaseEstimator):
     def test_sklearn_tags_(self, estimator) -> None:
         """Test if the estimator has expected tags and corresponding values."""
         super().test_sklearn_tags(estimator)
-        tags = estimator.__sklearn_tags__().input_tags
+        tags = estimator.__sklearn_tags__()
         assert hasattr(tags, "estimator_type")
         assert tags.estimator_type == "regressor"
         assert hasattr(tags, "regressor_tags")
