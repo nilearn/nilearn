@@ -15,6 +15,7 @@ from numpy.testing import (
     assert_array_almost_equal,
     assert_array_equal,
 )
+from sklearn.utils._testing import ignore_warnings
 
 from nilearn._utils.data_gen import basic_paradigm
 from nilearn.glm.first_level.design_matrix import (
@@ -94,10 +95,13 @@ def test_design_matrix_no_experimental_paradigm(frame_times):
     assert len(names) == 4
     x = np.linspace(-0.5, 0.5, len(frame_times))
     assert_almost_equal(X[:, 0], x)
+    assert_array_equal(
+        names[:4], ["drift_1", "drift_2", "drift_3", "constant"]
+    )
 
 
 def test_design_matrix_regressors_provided_manually(rng, frame_times):
-    # test design matrix creation when regressors are provided manually
+    """Test design matrix creation when regressors are provided manually."""
     ax = rng.standard_normal(size=(len(frame_times), 4))
     _, X, names = check_design_matrix(
         make_first_level_design_matrix(
@@ -107,16 +111,26 @@ def test_design_matrix_regressors_provided_manually(rng, frame_times):
     assert_almost_equal(X[:, 0], ax[:, 0])
     assert len(names) == 8
     assert X.shape[1] == 8
+    assert_array_equal(names[:4], ["reg0", "reg1", "reg2", "reg3"])
 
-    # with pandas Dataframe
-    axdf = pd.DataFrame(ax)
-    _, X1, names = check_design_matrix(
+
+def test_design_matrix_dataframe_regressors(
+    rng, frame_times, to_dataframe_backend
+):
+    """Test design matrix creation with regressors Dataframe."""
+    ax = rng.standard_normal(size=(len(frame_times), 4))
+    _, X, names = check_design_matrix(
         make_first_level_design_matrix(
-            frame_times, drift_model="polynomial", drift_order=3, add_regs=axdf
+            frame_times,
+            drift_model="polynomial",
+            drift_order=3,
+            add_regs=to_dataframe_backend(ax),
         )
     )
-    assert_almost_equal(X1[:, 0], ax[:, 0])
-    assert_array_equal(names[:4], np.arange(4))
+    assert_almost_equal(X[:, 0], ax[:, 0])
+    assert len(names) == 8
+    assert X.shape[1] == 8
+    assert_array_equal(names[:4], ["col_0", "col_1", "col_2", "col_3"])
 
 
 def test_design_matrix_regressors_provided_manually_errors(rng, frame_times):
@@ -393,17 +407,15 @@ def test_oversampling(n_frames):
     assert_almost_equal(X4.to_numpy(), X5.to_numpy())
 
 
-def test_events_as_path(n_frames, tmp_path):
+@ignore_warnings(category=UserWarning)
+@pytest.mark.parametrize("sep, extension", [(",", "csv"), ("\t", "tsv")])
+def test_events_as_path(n_frames, tmp_path, sep, extension):
     events = basic_paradigm()
     frame_times = np.linspace(0, n_frames - 1, n_frames)
 
-    events_file = tmp_path / "design.csv"
-    events.to_csv(events_file)
-    make_first_level_design_matrix(frame_times, events=events_file)
-    make_first_level_design_matrix(frame_times, events=str(events_file))
+    events_file = tmp_path / f"design.{extension}"
+    events.to_csv(events_file, sep=sep)
 
-    events_file = tmp_path / "design.tsv"
-    events.to_csv(events_file, sep="\t")
     make_first_level_design_matrix(frame_times, events=events_file)
     make_first_level_design_matrix(frame_times, events=str(events_file))
 

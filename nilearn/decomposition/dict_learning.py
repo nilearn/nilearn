@@ -22,7 +22,25 @@ from nilearn._utils.param_validation import (
 from nilearn.decomposition._base import _BaseDecomposition
 from nilearn.decomposition.canica import CanICA
 from nilearn.maskers import MultiNiftiMasker, MultiSurfaceMasker
-from nilearn.nilearn_typing import NiimgLike
+from nilearn.nilearn_typing import (
+    Detrend,
+    DType,
+    HighPass,
+    Integer,
+    LowPass,
+    MaskStrategy,
+    MemoryLevel,
+    MemoryLike,
+    NiimgLike,
+    NJobs,
+    SmoothingFwhm,
+    Standardize,
+    StandardizeConfounds,
+    TargetAffine,
+    TargetShape,
+    Tr,
+    Verbose,
+)
 from nilearn.surface import SurfaceImage
 
 # check_input=False is an optimization available in sklearn.
@@ -166,31 +184,31 @@ class DictLearning(_BaseDecomposition):
 
     def __init__(
         self,
-        n_components=20,
-        n_epochs=1,
+        n_components: Integer = 20,
+        n_epochs: Integer = 1,
         alpha=10,
         reduction_ratio="auto",
         dict_init=None,
         random_state=None,
-        batch_size=20,
+        batch_size: Integer = 20,
         method="cd",
         mask=None,
-        smoothing_fwhm=4,
-        standardize="zscore_sample",
-        standardize_confounds=True,
-        detrend=True,
-        low_pass=None,
-        high_pass=None,
-        t_r=None,
-        dtype=None,
-        target_affine=None,
-        target_shape=None,
-        mask_strategy="epi",
+        smoothing_fwhm: SmoothingFwhm = 4,
+        standardize: Standardize = "zscore_sample",
+        standardize_confounds: StandardizeConfounds = True,
+        detrend: Detrend = True,
+        low_pass: LowPass = None,
+        high_pass: HighPass = None,
+        t_r: Tr = None,
+        dtype: DType = None,
+        target_affine: TargetAffine = None,
+        target_shape: TargetShape = None,
+        mask_strategy: MaskStrategy = "epi",
         mask_args=None,
-        n_jobs=1,
-        verbose=0,
-        memory=None,
-        memory_level=0,
+        n_jobs: NJobs = 1,
+        verbose: Verbose = 0,
+        memory: MemoryLike = None,
+        memory_level: MemoryLevel = 0,
     ):
         super().__init__(
             n_components=n_components,

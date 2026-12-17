@@ -7,6 +7,7 @@ from nilearn.maskers._mixin import _MultiMixin
 from nilearn.maskers.nifti_labels_masker import NiftiLabelsMasker
 from nilearn.nilearn_typing import (
     ColormapLike,
+    DataFrameLike,
     Detrend,
     DType,
     HighPass,
@@ -119,7 +120,12 @@ class MultiNiftiLabelsMasker(_MultiMixin, NiftiLabelsMasker):
     %(clean_args_)s
 
     labels_img_ : :obj:`nibabel.nifti1.Nifti1Image`
-        The labels image.
+        The labels image,
+        resampled to the data (if ``resampling_target="data"``)
+        and with the mask applied (if any).
+        The region in ``labels_img_``
+        that takes the value ``region_ids_[i]``
+        is used to compute the signal in ``region_signal[:, i]``.
 
     lut_ : :obj:`pandas.DataFrame`
         Look-up table derived from the ``labels`` or ``lut``
@@ -128,15 +134,6 @@ class MultiNiftiLabelsMasker(_MultiMixin, NiftiLabelsMasker):
     %(nifti_mask_img_)s
 
     memory_ : joblib memory cache
-
-    region_atlas_ : :obj:`nibabel.nifti1.Nifti1Image`
-        Regions definition as labels after applying the mask (if any).
-        The labels correspond to the indices in ``region_ids_``.
-        The region in ``region_atlas_``
-        that takes the value ``region_ids_[i]``
-        is used to compute the signal in ``region_signal[:, i]``.
-
-        .. nilearn_versionadded:: 0.15.0
 
     See Also
     --------
@@ -148,7 +145,7 @@ class MultiNiftiLabelsMasker(_MultiMixin, NiftiLabelsMasker):
         self,
         labels_img: NiimgLike | None = None,
         labels: list[str] | None = None,
-        lut: TableLike | None = None,
+        lut: TableLike | DataFrameLike | None = None,
         background_label: int | float = 0,
         mask_img: NiimgLike | None = None,
         smoothing_fwhm: SmoothingFwhm = None,

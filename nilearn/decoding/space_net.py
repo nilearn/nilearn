@@ -201,9 +201,10 @@ def _space_net_alpha_grid(
         return np.array([alpha_max])
 
     alpha_min = alpha_max * eps
-    return np.logspace(np.log10(alpha_min), np.log10(alpha_max), num=n_alphas)[
-        ::-1
-    ]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.logspace(
+            np.log10(alpha_min), np.log10(alpha_max), num=n_alphas
+        )[::-1]
 
 
 class _EarlyStoppingCallback:

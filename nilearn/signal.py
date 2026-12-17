@@ -101,7 +101,8 @@ def standardize_signal(
     elif standardize == "psc":
         mean_signals = signals.mean(axis=0)
         invalid_ix = np.absolute(mean_signals) < np.finfo(np.float64).eps
-        signals = (signals - mean_signals) / np.absolute(mean_signals)
+        with np.errstate(divide="ignore"):
+            signals = (signals - mean_signals) / np.absolute(mean_signals)
         signals *= 100
 
         if np.any(invalid_ix):
@@ -315,7 +316,7 @@ def butterworth(
     low_pass=None,
     high_pass=None,
     order=5,
-    padtype="odd",
+    padtype="even",
     padlen=None,
     copy=False,
 ) -> np.ndarray:
@@ -345,14 +346,18 @@ def butterworth(
         Increasing the order sharpens this decay. Be aware that very high
         orders can lead to numerical instability.
 
-    padtype : {"odd", "even", "constant", None}, default="odd"
+    padtype : {"odd", "even", "constant", None}, default="even"
         Type of padding to use for the Butterworth filter.
-        For more information about this, see :func:`scipy.signal.filtfilt`.
+        For more information about this, see :func:`scipy.signal.sosfiltfilt`.
+
+        .. nilearn_versionchanged:: 0.15.0
+
+            The default was changed to "even".
 
     padlen : :obj:`int` or None, default=None
         The size of the padding to add to the beginning and end of ``signals``.
-        If None, the default value from :func:`scipy.signal.filtfilt` will be
-        used.
+        If None, the default value from :func:`scipy.signal.sosfiltfilt` will
+        be used.
 
     copy : :obj:`bool`, default=False
         If False, `signals` is modified inplace, and memory consumption is
