@@ -116,6 +116,8 @@ class ATestNilearnBaseEstimator(ATestBaseEstimator, ABC):
         input_tags = estimator.__sklearn_tags__().input_tags
         assert hasattr(input_tags, "niimg_like")
         assert input_tags.niimg_like is False
+        assert hasattr(input_tags, "surf_img")
+        assert input_tags.surf_img is False
 
 
 class ATestCacheMixin:
