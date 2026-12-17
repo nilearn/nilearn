@@ -534,6 +534,15 @@ def test_overlap(maps_img_fn, allow_overlap, img_fmri):
         check_signal_and_inverse_transform(masker, signal)
 
 
+def test_maps_img_negative_values(
+    matplotlib_pyplot, rng, affine_eye, shape_4d_default
+):
+    """Smoke test for negtive."""
+    data = rng.random(shape_4d_default) * -1
+    img_neg_values = Nifti1Image(data, affine_eye)
+    NiftiMapsMasker(img_neg_values, standardize=None).fit()
+
+
 @pytest.mark.parametrize("with_mask", [False, True])
 def test_maps_emptied_by_resampling_are_dropped(affine_eye, with_mask):
     """Check maps emptied by resampling at fit time are dropped.
