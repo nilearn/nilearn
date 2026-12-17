@@ -31,6 +31,8 @@ HIGHLIGHTS
 Fixes
 -----
 
+- :bdg-dark:`Code` Fix :func:`~nilearn.reporting.get_clusters_table` overestimating cluster volumes for images with a sheared affine (:gh:`6827` by `Şahin Parlak`_).
+
 - :bdg-dark:`Code` Fix :func:`~nilearn.image.index_img` raising a ``ValueError`` for negative-step slices of surface images (:gh:`6753` by `Mayan km`_).
 
 - :bdg-info:`Plotting` Fix :func:`~nilearn.plotting.plot_matrix` not centering the color range on 0 for matrices with both positive and negative values (:gh:`6804` by `Rohan Thomas Jepegnanam`_).

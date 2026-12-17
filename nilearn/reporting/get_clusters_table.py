@@ -10,6 +10,7 @@ from typing import Literal, cast, overload
 import numpy as np
 import pandas as pd
 from nibabel import Nifti1Image, affines
+from scipy.linalg import det
 from scipy.ndimage import (
     center_of_mass,
     generate_binary_structure,
@@ -563,6 +564,23 @@ def _get_clusters_table_surface(
     return result_table
 
 
+def _cluster_volume_mm3(
+    n_voxels: int, voxel_volume: float, header_dtype: np.dtype
+) -> int:
+    """Truncate cluster volume without losing a whole mm³ to roundoff."""
+    # Allow for determinant roundoff. A stored rotation can also introduce
+    # single-precision error, but keep exactly representable voxel volumes.
+    rtol = np.finfo(float).resolution
+    if float(header_dtype.type(voxel_volume)) != voxel_volume:
+        rtol = max(rtol, np.finfo(header_dtype).eps)
+
+    volume = n_voxels * voxel_volume
+    nearest = round(volume)
+    if abs(volume - nearest) <= rtol * nearest:
+        return nearest
+    return int(volume)
+
+
 def _get_clusters_table_volume(
     stat_img: Nifti1Image,
     stat_threshold: NonNullScalar,
@@ -598,7 +616,9 @@ def _get_clusters_table_volume(
     # Define array for 6-connectivity, aka NN1 or "faces"
     bin_struct = generate_binary_structure(rank=3, connectivity=1)
 
-    voxel_size = np.prod(stat_img.header.get_zooms())
+    # The determinant accounts for shear and a change of orientation.
+    voxel_volume = abs(det(affine[:3, :3]))
+    header_dtype = np.asarray(stat_img.header.get_zooms()).dtype
 
     clusters_found = False
     signs = [1, -1] if two_sided else [1]
@@ -659,7 +679,9 @@ def _get_clusters_table_volume(
                 # in this we will want to find the local minima
                 masked_data *= -1
 
-            cluster_size_mm = int(np.sum(cluster_mask) * voxel_size)
+            cluster_size_mm = _cluster_volume_mm3(
+                int(np.sum(cluster_mask)), voxel_volume, header_dtype
+            )
 
             # Get peaks, subpeaks and associated statistics
             subpeak_ijk, subpeak_vals = _local_max(
