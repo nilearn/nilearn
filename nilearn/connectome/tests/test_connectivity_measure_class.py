@@ -12,7 +12,9 @@ from nilearn.tests.test_base import (
 class TestConnectivityMeasure(
     ATestTransformerMixin, ATestNilearnBaseEstimator
 ):
-    """A test class to test ConnectivityMeasure class."""
+    """A test class to test
+    nilearn.connectome.connectivity_matrices.ConnectivityMeasure class.
+    """
 
     estimator_list = (ConnectivityMeasure(),)
 

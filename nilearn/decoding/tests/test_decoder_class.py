@@ -15,7 +15,7 @@ from nilearn.tests.test_base import (
 
 class ATestBaseDecoder(ATestCacheMixin, ATestNilearnBaseEstimator):
     """Abstract base test class to test common functionality of estimators
-    inheriting from _BaseDecoder class.
+    inheriting from nilearn.decoding.decoder._BaseDecoder class.
     """
 
     @classmethod
@@ -95,7 +95,7 @@ class ATestBaseDecoder(ATestCacheMixin, ATestNilearnBaseEstimator):
 
 
 class TestDecoder(ATestClassifierMixin, ATestBaseDecoder):
-    """A test class to test Decoder class."""
+    """A test class to test nilearn.decoding.decoder.Decoder class."""
 
     estimator_list = (
         Decoder(
@@ -113,7 +113,7 @@ class TestDecoder(ATestClassifierMixin, ATestBaseDecoder):
 class TestDecoderRegressor(
     ATestMultiOutputMixin, ATestRegressorMixin, ATestBaseDecoder
 ):
-    """A test class to test Decoder class."""
+    """A test class to test nilearn.decoding.decoder.DecoderRegressor class."""
 
     estimator_list = (DecoderRegressor(screening_percentile=100),)
 

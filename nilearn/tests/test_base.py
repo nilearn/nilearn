@@ -85,7 +85,7 @@ class ATestBaseEstimator:
 
 class ATestNilearnBaseEstimator(ATestBaseEstimator, ABC):
     """Abstract base test class to test common functionality of estimators
-    inheriting from NilearnBaseEstimator.
+    inheriting from nilearn._base.NilearnBaseEstimator.
 
     For each estimator, a test class inheriting from TestNilearnBaseEstimator
     should be implemented. The test class should override ``estimator``
@@ -118,8 +118,12 @@ class ATestNilearnBaseEstimator(ATestBaseEstimator, ABC):
 
 
 class ATestCacheMixin:
-    """Abstract base test class to test CacheMixin functionality."""
+    """Abstract base test class to test nilearn._utils.cache_mixin.CacheMixin
+    functionality.
+    """
 
 
 class ATestTransformerMixin:
-    """Abstract base test class to test TransformerMixin functionality."""
+    """Abstract base test class to test sklearn.base.TransformerMixin
+    functionality.
+    """

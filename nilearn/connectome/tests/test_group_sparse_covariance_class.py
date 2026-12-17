@@ -13,7 +13,9 @@ from nilearn.tests.test_base import (
 
 @sklearn_estimator_checks
 class TestGroupSparseCovariance(ATestCacheMixin, ATestNilearnBaseEstimator):
-    """A test class to test GroupSparseCovariance class."""
+    """A test class to test
+    nilearn.connectome.group_sparse_cov.GroupSparseCovariance class.
+    """
 
     estimator_list = (GroupSparseCovariance(),)
 
@@ -35,7 +37,9 @@ class TestGroupSparseCovariance(ATestCacheMixin, ATestNilearnBaseEstimator):
 
 @sklearn_estimator_checks
 class TestGroupSparseCovarianceCV(ATestNilearnBaseEstimator):
-    """A test class to test GroupSparseCovarianceCV class."""
+    """A test class to test
+    nilearn.connectome.group_sparse_cov.GroupSparseCovarianceCV class.
+    """
 
     estimator_list = (GroupSparseCovarianceCV(),)
 
