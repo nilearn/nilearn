@@ -3,6 +3,7 @@
 from abc import ABC, abstractmethod
 
 import pytest
+from sklearn.base import TransformerTags
 from sklearn.base import clone as sklearn_clone
 from sklearn.utils._testing import set_random_state
 from sklearn.utils.estimator_checks import parametrize_with_checks
@@ -127,3 +128,9 @@ class ATestTransformerMixin:
     """Abstract base test class to test sklearn.base.TransformerMixin
     functionality.
     """
+
+    def test_sklearn_tags(self, estimator) -> None:
+        """Test if the estimator has expected tags and corresponding values."""
+        tags = estimator.__sklearn_tags__()
+        assert hasattr(tags, "transformer_tags")
+        assert tags.transformer_tags == TransformerTags()
