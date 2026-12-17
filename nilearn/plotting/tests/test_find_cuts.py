@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 import pytest
 from nibabel import Nifti1Image
@@ -189,6 +191,20 @@ def test_find_cut_slices(affine_eye, direction):
     n_cuts = 15
     # Only a smoke test
     cuts = find_cut_slices(img, direction=direction, n_cuts=n_cuts, spacing=2)
+
+
+def test_find_cut_slices_non_finite_does_not_warn(affine_eye):
+    """Find cuts without warning when the image has non-finite values."""
+    data = np.zeros((20, 20, 20))
+    data[5:15, 5:15, 5:15] = 1
+    data[0, 0, 0] = np.nan
+    img = Nifti1Image(data, affine_eye)
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message="Non-finite values detected")
+        cuts = find_cut_slices(img, direction="z", n_cuts=2, spacing=2)
+
+    assert len(cuts) == 2
 
 
 def test_find_cut_slices_direction_z():

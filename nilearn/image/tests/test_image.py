@@ -59,6 +59,7 @@ from nilearn.image.image import (
     check_niimg_4d,
     check_same_fov,
     clean_img,
+    compute_mean,
     concat_imgs,
     copy_img,
     crop_img,
@@ -857,6 +858,20 @@ def test_mean_img_resample(rng):
         resampled_mean_image.affine, mean_img_with_resampling.affine
     )
     assert_array_equal(mean_img_with_resampling.affine, target_affine)
+
+
+def test_compute_mean_non_finite_does_not_warn(affine_eye):
+    """Smooth without warning, and keep NaNs where they were."""
+    data = np.ones((10, 10, 10))
+    data[5, 5, 5] = np.nan
+    img = Nifti1Image(data, affine_eye)
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message="Non-finite values detected")
+        mean_data, _ = compute_mean(img, smooth=2)
+
+    assert np.isnan(mean_data[5, 5, 5])
+    assert np.isnan(mean_data).sum() == 1
 
 
 def test_mean_img_copied_header(img_4d_mni_tr2):

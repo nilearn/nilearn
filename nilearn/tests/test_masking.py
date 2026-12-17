@@ -436,6 +436,20 @@ def test_apply_mask_nan(affine_eye):
     assert np.all(np.isfinite(series))
 
 
+def test_apply_mask_non_finite_does_not_warn(affine_eye):
+    """Replace non-finite values without warning when smoothing."""
+    data = np.zeros((10, 10, 10, 2))
+    data[5, 5, 5] = np.nan
+    data_img = Nifti1Image(data, affine_eye)
+    mask_img = Nifti1Image(np.ones((10, 10, 10)), affine_eye)
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message="Non-finite values detected")
+        series = apply_mask(data_img, mask_img, smoothing_fwhm=2)
+
+    assert np.all(np.isfinite(series))
+
+
 def test_apply_mask_3d_accepted(affine_eye):
     """Check that 3D data is accepted."""
     data_3d = Nifti1Image(

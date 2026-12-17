@@ -387,6 +387,8 @@ def smooth_array(
     %(fwhm)s
 
     %(ensure_finite)s
+        Filtering then spreads those values over neighboring voxels.
+        No warning is emitted if ``verbose`` is 0.
 
         .. nilearn_versionchanged:: 0.15.0
 
@@ -415,7 +417,7 @@ def smooth_array(
     if isinstance(fwhm, (int, float)) and (fwhm == 0.0):
         warnings.warn(
             f"The parameter 'fwhm' for smoothing is specified as {fwhm}. "
-            "Setting it to None (no smoothing will be performed)",
+            "Setting it to None (no smoothing will be performed).",
             stacklevel=find_stack_level(),
         )
         fwhm = None

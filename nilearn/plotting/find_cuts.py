@@ -311,7 +311,9 @@ def find_cut_slices(
     if data.dtype.kind in ("i", "u"):
         data = data.astype(np.float64)
 
-    data = smooth_array(data, affine, fwhm="fast", verbose=0)
+    data = smooth_array(
+        data, affine, fwhm="fast", ensure_finite=True, copy=True, verbose=0
+    )
 
     # to control floating point error problems
     # during given input value "n_cuts"
