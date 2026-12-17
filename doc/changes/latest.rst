@@ -91,6 +91,8 @@ Fixes
 Enhancements
 ------------
 
+- :bdg-success:`API` The ``add_regs`` parameter of :func:`~nilearn.glm.first_level.make_first_level_design_matrix` now also accepts polars dataframes (:gh:`6824` by `Rémi Gau`_).
+
 - :bdg-primary:`Doc` An example and associated scripts have been added to explain how to create glass brain visualizations for other brain templates than the human adult MNI one that ships with Nilearn (:gh:`6219` by `Rémi Gau`_).
 
 - :bdg-success:`API` Add :func:`~decoding.cross_val_decoder_score` to evaluate image-based decoders with outer cross-validation using scikit-learn scoring and splitters (issue :gh:`6068`, PR :gh:`6552` by `Mohammad Sadeghi Hardengi`_).
