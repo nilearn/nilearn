@@ -27,8 +27,10 @@ class TestDecoderRegressor(
     @classmethod
     def expected_failed_checks(cls) -> dict[str, str]:
         """Return expected failing sklearn checks for DecoderRegressor."""
-        expected_failed_checks = ATestBaseDecoder.expected_failed_checks()
-        expected_failed_checks |= ATestRegressorMixin.expected_failed_checks()
+        expected_failed_checks = (
+            ATestBaseDecoder.expected_failed_checks()
+            | ATestRegressorMixin.expected_failed_checks()
+        )
         return expected_failed_checks
 
     @pytest.fixture

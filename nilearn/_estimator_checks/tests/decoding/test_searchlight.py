@@ -30,16 +30,19 @@ class TestSearchLight(ATestTransformerMixin, ATestNilearnBaseEstimator):
     @classmethod
     def expected_failed_checks(cls) -> dict[str, str]:
         """Return expected failing sklearn checks for Decoder."""
-        expected_failed_checks = ATestBaseDecoder.expected_failed_checks()
-        expected_failed_checks |= ATestClassifierMixin.expected_failed_checks()
-        expected_failed_checks |= ATestRegressorMixin.expected_failed_checks()
-        expected_failed_checks |= {
-            "check_transformer_data_not_an_array": "TODO",
-            "check_transformer_general": "TODO",
-            "check_transformer_preserve_dtypes": (
-                "replaced by check_img_estimator_dtypes"
-            ),
-        }
+        expected_failed_checks = (
+            ATestBaseDecoder.expected_failed_checks()
+            | ATestClassifierMixin.expected_failed_checks()
+            | ATestRegressorMixin.expected_failed_checks()
+            | ATestTransformerMixin.expected_failed_checks()
+        )
+
+        expected_failed_checks.update(
+            {
+                "check_transformer_data_not_an_array": "TODO",
+                "check_transformer_general": "TODO",
+            }
+        )
         return expected_failed_checks
 
     @pytest.fixture
