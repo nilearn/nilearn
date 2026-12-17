@@ -1,6 +1,9 @@
 import pytest
 
 from nilearn.decoding.decoder import Decoder
+from nilearn.decoding.tests.test_mixin_class import (
+    ATestClassifierMixin,
+)
 from nilearn.tests.test_base import (
     RANDOM_STATE,
     ATestCacheMixin,
@@ -82,14 +85,14 @@ class ATestBaseDecoder(ATestCacheMixin, ATestNilearnBaseEstimator):
 
     def test_sklearn_tags(self, estimator) -> None:
         """Test if the estimator has expected tags and corresponding values."""
-        tags = estimator.__sklearn_tags__().input_tags
-        assert hasattr(tags, "niimg_like")
-        assert tags.niimg_like is True
-        assert hasattr(tags, "surf_img")
-        assert tags.surf_img is True
+        input_tags = estimator.__sklearn_tags__().input_tags
+        assert hasattr(input_tags, "niimg_like")
+        assert input_tags.niimg_like is True
+        assert hasattr(input_tags, "surf_img")
+        assert input_tags.surf_img is True
 
 
-class TestDecoder(ATestBaseDecoder):
+class TestDecoder(ATestClassifierMixin, ATestBaseDecoder):
     """A test class to test Decoder class."""
 
     estimator_list = (
