@@ -416,8 +416,6 @@ class FirstLevelModel(BaseGLM):
         by a NiftiMasker
         or :obj:`~nilearn.maskers.SurfaceMasker` with default parameters.
         If False is given then the data will not be masked.
-        In the case of surface analysis, passing None or False will lead to
-        no masking.
 
     %(target_affine)s
 
@@ -478,6 +476,11 @@ class FirstLevelModel(BaseGLM):
         If set to True, data is saved in order to produce a report.
 
         .. nilearn_versionadded:: 0.14.0
+
+    design_only : :obj:`bool`, default=False
+        If True the model is specified but not estimated.
+
+        .. nilearn_versionadded:: 0.14.0dev
 
     Attributes
     ----------
@@ -565,6 +568,7 @@ class FirstLevelModel(BaseGLM):
         subject_label: str | None = None,
         random_state=None,
         reports: bool = True,
+        design_only: bool = False,
     ):
         # design matrix parameters
         self.t_r = t_r
@@ -594,6 +598,7 @@ class FirstLevelModel(BaseGLM):
         # attributes
         self.subject_label = subject_label
         self.random_state = random_state
+        self.design_only = design_only
 
         self.reports = reports
         self._reset_report()
@@ -610,7 +615,10 @@ class FirstLevelModel(BaseGLM):
         design_matrices,
     ):
         """Run input validation and ensure inputs are compatible."""
-        if not isinstance(
+        if self.design_only:
+            run_imgs = [None] * self._n_runs_
+
+        elif not isinstance(
             run_imgs, (str, Path, Nifti1Image, SurfaceImage, list, tuple)
         ) or (
             isinstance(run_imgs, (list, tuple))
@@ -650,8 +658,10 @@ class FirstLevelModel(BaseGLM):
             parameters_to_ignore = []
             if confounds is not None:
                 parameters_to_ignore.append("confounds")
+                confounds = None
             if events is not None:
                 parameters_to_ignore.append("events")
+                events = None
             if parameters_to_ignore:
                 warn(
                     "If design matrices are supplied, "
@@ -719,13 +729,11 @@ class FirstLevelModel(BaseGLM):
             design_matrices,
         )
 
-    def _log(
-        self, step, run_idx=None, n_runs=None, t0=None, time_in_second=None
-    ) -> None:
+    def _log(self, step, run_idx=None, t0=None, time_in_second=None) -> None:
         """Generate and log messages for different step of the model fit."""
         msg = ""
         if step == "progress":
-            msg = self._report_progress(run_idx, n_runs, t0)
+            msg = self._report_progress(run_idx, t0)
         elif step == "running":
             msg = "Performing GLM computation."
         elif step == "run_done":
@@ -740,7 +748,7 @@ class FirstLevelModel(BaseGLM):
             msg = f"Masking took {int(time_in_second)} seconds."
         elif step == "done":
             msg = (
-                f"Computation of {n_runs} runs done "
+                f"Computation of {self._n_runs_} runs done "
                 f"in {readable_time(time_in_second)}."
             )
 
@@ -749,10 +757,10 @@ class FirstLevelModel(BaseGLM):
             verbose=self.verbose,
         )
 
-    def _report_progress(self, run_idx, n_runs, t0):
+    def _report_progress(self, run_idx, t0):
         remaining = "go take a coffee, a big one"
         if run_idx != 0:
-            percent = float(run_idx) / n_runs
+            percent = float(run_idx) / self._n_runs_
             percent = round(percent * 100, 2)
             dt = time.time() - t0
             # We use a max to avoid a division by zero
@@ -760,7 +768,8 @@ class FirstLevelModel(BaseGLM):
             remaining = f"{readable_time(remaining)} remaining"
 
         return (
-            f"Computing run {run_idx + 1} out of {n_runs} runs ({remaining})."
+            f"Computing run {run_idx + 1} "
+            f"out of {self._n_runs_} runs ({remaining})."
         )
 
     def _fit_single_run(self, sample_masks, bins, run_img, run_idx) -> None:
@@ -909,14 +918,12 @@ class FirstLevelModel(BaseGLM):
             hasattr(self, "labels_")
             and hasattr(self, "results_")
             and hasattr(self, "fir_delays_")
-            and self.labels_ is not None
-            and self.results_ is not None
         )
 
     @fill_doc
     def fit(
         self,
-        run_imgs,
+        run_imgs=None,
         events: pd.DataFrame
         | pd.Series
         | str
@@ -951,9 +958,11 @@ class FirstLevelModel(BaseGLM):
                    :obj:`list` or :obj:`tuple` of Niimg-like objects, \
                    SurfaceImage object, \
                    or :obj:`list` or \
-                   :obj:`tuple` of :obj:`~nilearn.surface.SurfaceImage`
+                   :obj:`tuple` of :obj:`~nilearn.surface.SurfaceImage`, \
+                   default=None
             Data on which the :term:`GLM` will be fitted.
             If this is a list, the affine is considered the same for all.
+            If ``design_only=True``, then ``run_imgs`` can be ``None``.
 
             .. warning::
 
@@ -963,14 +972,14 @@ class FirstLevelModel(BaseGLM):
                 For example, if ``mask_img`` is
                 a :class:`nilearn.maskers.NiftiMasker` instance
                 or a Niimng-like object, then ``run_imgs`` must be a
-                Niimg-like object, \
+                Niimg-like object,
                 a :obj:`list` or a :obj:`tuple` of Niimg-like objects.
                 If ``mask_img`` is
                 a :obj:`~nilearn.maskers.SurfaceMasker`
                 or :obj:`~nilearn.surface.SurfaceImage` instance,
                 then ``run_imgs`` must be a
-                :obj:`~nilearn.surface.SurfaceImage`, \
-                a :obj:`list` or \
+                :obj:`~nilearn.surface.SurfaceImage`,
+                a :obj:`list` or
                 a :obj:`tuple` of :obj:`~nilearn.surface.SurfaceImage`.
 
         events : :obj:`pandas.DataFrame` or :obj:`pandas.Series` \
@@ -989,7 +998,7 @@ class FirstLevelModel(BaseGLM):
 
             .. warning::
 
-                This parameter is ignored if design_matrices are passed.
+                This parameter is ignored if ``design_matrices`` are passed.
 
         %(confounds)s
 
@@ -997,7 +1006,7 @@ class FirstLevelModel(BaseGLM):
 
             .. warning::
 
-                This parameter is ignored if design_matrices are passed.
+                This parameter is ignored if ``design_matrices`` are passed.
 
         sample_masks : array_like, or :obj:`list` of array_like, default=None
             shape of array: (number of scans - number of volumes remove)
@@ -1014,7 +1023,7 @@ class FirstLevelModel(BaseGLM):
                           :obj:`pathlib.Path` to a CSV or TSV file, \
                           or None, default=None
             Design matrices that will be used to fit the GLM.
-            If given it takes precedence over events and confounds.
+            If given it takes precedence over ``events`` and ``confounds``.
 
         bins : :obj:`int`, default=100
             Maximum number of discrete bins for the AR coef histogram.
@@ -1042,6 +1051,19 @@ class FirstLevelModel(BaseGLM):
 
         self.labels_: list[Any] | None = None
         self.results_: list[Any] | None = None
+
+        self._n_runs_ = (
+            len(run_imgs) if isinstance(run_imgs, (list, tuple)) else 1
+        )
+        if self.design_only:
+            if design_matrices is not None:
+                self._n_runs_ = (
+                    len(design_matrices)
+                    if isinstance(design_matrices, list)
+                    else 1
+                )
+            elif events is not None:
+                self._n_runs_ = len(events) if isinstance(events, list) else 1
 
         run_imgs, events, confounds, sample_masks, design_matrices = (
             self._check_fit_inputs(
@@ -1094,25 +1116,25 @@ class FirstLevelModel(BaseGLM):
         )
 
         # For each run fit the model and keep only the regression results.
-        self.labels_ = []
-        self.results_ = []
-        self._reporting_data["run_imgs"] = {}
-        n_runs = len(run_imgs)
-        t0 = time.time()
-        for run_idx, run_img in enumerate(run_imgs):
-            self._log("progress", run_idx=run_idx, n_runs=n_runs, t0=t0)
+        if not self.design_only:
+            self.labels_ = []
+            self.results_ = []
+            self._reporting_data["run_imgs"] = {}
+            t0 = time.time()
+            for run_idx, run_img in enumerate(run_imgs):
+                self._log("progress", run_idx=run_idx, t0=t0)
 
-            # collect name of input files
-            # for eventual saving to disk later
-            self._reporting_data["run_imgs"][run_idx] = {}
-            if isinstance(run_img, (str, Path)):
-                self._reporting_data["run_imgs"][run_idx] = (
-                    parse_bids_filename(run_img)
-                )
+                # collect name of input files
+                # for eventual saving to disk later
+                self._reporting_data["run_imgs"][run_idx] = {}
+                if isinstance(run_img, (str, Path)):
+                    self._reporting_data["run_imgs"][run_idx] = (
+                        parse_bids_filename(run_img)
+                    )
 
-            self._fit_single_run(sample_masks, bins, run_img, run_idx)
+                self._fit_single_run(sample_masks, bins, run_img, run_idx)
 
-        self._log("done", n_runs=n_runs, time_in_second=time.time() - t0)
+            self._log("done", time_in_second=time.time() - t0)
 
         return self
 
@@ -1153,12 +1175,18 @@ class FirstLevelModel(BaseGLM):
 
         Returns
         -------
-        output : Nifti1Image, :obj:`~nilearn.surface.SurfaceImage`, \
-                 or :obj:`dict`
+        output_image : :class:`~nibabel.nifti1.Nifti1Image`, \
+                       :class:`~nilearn.surface.SurfaceImage`, None, or\
+                       a :obj:`dict` of  \
+                       :class:`~nibabel.nifti1.Nifti1Image`, \
+                       :class:`~nilearn.surface.SurfaceImage` or None
             The desired output image(s).
             If ``output_type == 'all'``,
             then the output is a dictionary of images,
             keyed by the type of image.
+
+            If the model has ``design_only=True``,
+            this will return None or a :obj:`dict` whose values are None.
         """
         check_is_fitted(self)
 
@@ -1172,12 +1200,12 @@ class FirstLevelModel(BaseGLM):
                 " (array or str)."
             )
 
-        n_runs = len(self.labels_)
         n_contrasts = len(con_vals)
-        if n_contrasts == 1 and n_runs > 1:
+        if n_contrasts == 1 and self._n_runs_ > 1:
             warn(
                 (
-                    f"The same contrast will be used for all {n_runs} runs. "
+                    "The same contrast will be used "
+                    f"for all {self._n_runs_} runs. "
                     "If the design matrices are not the same for all runs, "
                     "(for example with different column names "
                     "or column order across runs) "
@@ -1188,11 +1216,11 @@ class FirstLevelModel(BaseGLM):
                 category=RuntimeWarning,
                 stacklevel=find_stack_level(),
             )
-            con_vals = con_vals * n_runs
-        elif n_contrasts != n_runs:
+            con_vals = con_vals * self._n_runs_
+        elif n_contrasts != self._n_runs_:
             raise ValueError(
                 f"{n_contrasts} contrasts given, "
-                f"while there are {n_runs} runs."
+                f"while there are {self._n_runs_} runs."
             )
 
         # Translate formulas to vectors
@@ -1214,14 +1242,27 @@ class FirstLevelModel(BaseGLM):
             "all",  # must be the final entry!
         ]
         check_parameter_in_allowed(output_type, valid_types, "output_type")
-        contrast = compute_fixed_effect_contrast(
-            self.labels_, self.results_, con_vals, stat_type
-        )
         output_types = (
             valid_types[:-1] if output_type == "all" else [output_type]
         )
+
         outputs = {}
         assert self.masker_ is not None
+        for output_type_ in output_types:
+            outputs[output_type_] = None
+
+        if self.design_only:
+            warn(
+                "Cannot compute contrasts on 'design_only' models.",
+                category=UserWarning,
+                stacklevel=find_stack_level(),
+            )
+            return outputs if output_type == "all" else None
+
+        contrast = compute_fixed_effect_contrast(
+            self.labels_, self.results_, con_vals, stat_type
+        )
+
         for output_type_ in output_types:
             estimate_ = getattr(contrast, output_type_)()
             # Prepare the returned images
@@ -1312,6 +1353,12 @@ class FirstLevelModel(BaseGLM):
         # check if valid attribute is being accessed.
         check_is_fitted(self)
 
+        if self.design_only:
+            raise RuntimeError(
+                "Cannot get_element_wise_model_attribute "
+                "on 'design_only' models."
+            )
+
         all_attributes = dict(vars(RegressionResults)).keys()
         possible_attributes = [
             prop for prop in all_attributes if "__" not in prop
@@ -1372,6 +1419,10 @@ class FirstLevelModel(BaseGLM):
         """
         first_image = run_imgs[0]
 
+        # With design_only=True, the model may be "fitted" without data:
+        # in this case the masker is set up but not fitted.
+        no_data = self.design_only and first_image is None
+
         # Computing an implicit mask based on all runs
         # requires we use a multi masker
         # to get a common mask for all runs.
@@ -1379,7 +1430,10 @@ class FirstLevelModel(BaseGLM):
         if not self._is_volume_glm() or isinstance(first_image, SurfaceImage):
             masker_type = "multi_surface"
 
-        if self.mask_img is False:
+        if self.mask_img is False and not no_data:
+            # TODO SecondLevelModel does not have a mask_img=False option
+            # that leads to no implicit mask (all voxels / vertices
+            # are included): do we want to add it?
             if masker_type == "multi_surface":
                 surf_data = {
                     part: np.ones(
@@ -1397,9 +1451,11 @@ class FirstLevelModel(BaseGLM):
             self._set_fitted_masker(masker_type, mask_img)
 
         else:
-            check_compatibility_mask_and_images(self.mask_img, first_image)
+            if not no_data:
+                check_compatibility_mask_and_images(self.mask_img, first_image)
 
-            if (  # deal with self.mask_img as image, str, path, none
+            needs_new_masker = (
+                # deal with self.mask_img as image, str, path, none
                 (not isinstance(self.mask_img, (NiftiMasker, SurfaceMasker)))
                 or
                 # edge case:
@@ -1410,7 +1466,16 @@ class FirstLevelModel(BaseGLM):
                     getattr(self.mask_img, "mask_img_", "not_none") is None
                     and self.masker_ is None
                 )
-            ):
+            )
+            if needs_new_masker and no_data:
+                self.masker_ = check_embedded_masker(
+                    self,
+                    ignore=["high_pass"],
+                    masker_type=masker_type.replace("multi_", ""),
+                )
+                self.masker_.memory_level = self.memory_level
+
+            elif needs_new_masker:
                 masker = check_embedded_masker(
                     self, ignore=["high_pass"], masker_type=masker_type
                 )
@@ -1443,7 +1508,7 @@ class FirstLevelModel(BaseGLM):
         # whether to do signal_scaling or not
         self.masker_.standardize = self.standardize_
 
-        self.n_elements_ = self.masker_.n_elements_
+        self.n_elements_ = getattr(self.masker_, "n_elements_", 0)
 
     def _set_fitted_masker(self, masker_type, mask_img):
         """Define a masker for the model with an implicit mask."""
