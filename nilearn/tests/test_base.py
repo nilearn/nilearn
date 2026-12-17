@@ -96,7 +96,7 @@ class ATestNilearnBaseEstimator(ATestBaseEstimator, ABC):
             return EstimatorExample()
 
     TestEstimatorExample class will execute all tests defined in
-    TestNilearnBaseEstimator on the instance of EstimatorExample returned by
+    ATestNilearnBaseEstimator on the instance of EstimatorExample returned by -
     the ``estimator`` fixture.
     """
 
