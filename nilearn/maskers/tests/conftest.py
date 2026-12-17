@@ -48,8 +48,12 @@ def check_signal_and_inverse_transform(
         img = masker.inverse_transform(s)
 
         # TODO adapt for other maskers
+        ref_img = None
         if isinstance(masker, NiftiMapsMasker):
             ref_img = masker.maps_img_
+        elif isinstance(masker, NiftiLabelsMasker):
+            ref_img = masker.labels_img_
+        if ref_img is not None:
             assert_almost_equal(img.affine, ref_img.affine)
             assert img.shape == ((*ref_img.shape[:3], s.shape[0]))
 
