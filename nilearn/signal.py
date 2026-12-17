@@ -101,7 +101,8 @@ def standardize_signal(
     elif standardize == "psc":
         mean_signals = signals.mean(axis=0)
         invalid_ix = np.absolute(mean_signals) < np.finfo(np.float64).eps
-        signals = (signals - mean_signals) / np.absolute(mean_signals)
+        with np.errstate(divide="ignore"):
+            signals = (signals - mean_signals) / np.absolute(mean_signals)
         signals *= 100
 
         if np.any(invalid_ix):

@@ -1605,7 +1605,7 @@ def check_img_estimator_fit_score_takes_y(estimator) -> None:
 
         if "y" not in tmp:
             raise ValueError(mesg.format(estimator.__class__.__name__, attr))
-        assert ~operation(tmp["y"], None)
+        assert not operation(tmp["y"], None)
 
 
 def check_img_estimator_n_elements(estimator) -> None:
