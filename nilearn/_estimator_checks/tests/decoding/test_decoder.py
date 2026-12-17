@@ -2,24 +2,20 @@
 
 import pytest
 
-from nilearn._estimator_checks.tests.decoding.test_base import ATestBaseDecoder
-from nilearn._estimator_checks.tests.decoding.test_mixin import (
+from nilearn._estimator_checks.tests.decoding.test_base import (
+    ESTIMATOR_ARGS,
+    ATestBaseDecoder,
     ATestClassifierMixin,
     ATestMultiOutputMixin,
     ATestRegressorMixin,
 )
-from nilearn._estimator_checks.tests.test_base import (
-    RANDOM_STATE,
-    sklearn_estimator_checks,
-)
+from nilearn._estimator_checks.tests.test_base import sklearn_estimator_checks
 from nilearn.decoding.decoder import (
     Decoder,
     DecoderRegressor,
     FREMClassifier,
     FREMRegressor,
 )
-
-ESTIMATOR_ARGS = {"random_state": RANDOM_STATE}
 
 
 @sklearn_estimator_checks
