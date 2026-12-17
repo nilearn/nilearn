@@ -193,7 +193,8 @@ def _squared_loss_derivative_lipschitz_constant(
             adjoint_mask,
             actual_grad_weight,
         )
-        a /= sqrt(np.dot(a, a))
+        with np.errstate(invalid="ignore"):
+            a /= sqrt(np.dot(a, a))
 
     lipschitz_constant = np.dot(
         _graph_net_adjoint_data_function(

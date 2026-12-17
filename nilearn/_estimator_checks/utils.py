@@ -1,6 +1,6 @@
 import re
 import warnings
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from functools import wraps
 
 import numpy as np
@@ -23,9 +23,11 @@ from nilearn.conftest import (
     _rng,
     _shape_3d_large,
 )
-from nilearn.decoding.decoder import (
+from nilearn.decoding import (
     FREMClassifier,
     FREMRegressor,
+    SpaceNetClassifier,
+    SpaceNetRegressor,
 )
 from nilearn.decoding.searchlight import SearchLight
 from nilearn.decoding.tests.test_same_api import to_niimgs
@@ -35,6 +37,7 @@ from nilearn.decomposition.tests.conftest import (
     _canica_components_volume,
     _make_volume_data_from_components,
 )
+from nilearn.exceptions import MaskWarning
 from nilearn.image.image import new_img_like
 from nilearn.maskers.nifti_spheres_masker import NiftiSpheresMasker
 from nilearn.reporting.html_report import MISSING_ENGINE_MSG
@@ -240,7 +243,17 @@ def fit_estimator(
         or is_classifier(estimator)
         or is_regressor(estimator)
     ):
-        return estimator.fit(X, y)
+        context = nullcontext()
+        if (
+            isinstance(estimator, (SpaceNetRegressor, SpaceNetClassifier))
+            and estimator.mask is None
+        ):
+            context = pytest.warns(
+                MaskWarning,
+                match="Brain mask is smaller than",
+            )
+        with context:
+            return estimator.fit(X, y)
 
     else:
         if not isinstance(estimator, _BaseDecomposition):

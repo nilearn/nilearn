@@ -76,30 +76,10 @@ if not is_gil_enabled():
     )
 
 
-def pytest_configure(config):
-    """Use Agg so that no figures pop up.
-
-    Also ignore pyparsing deprecation warnings we have no control over:
-    they come from older versions of our dependencies (e.g. matplotlib)
-    using newer pyparsing.
-    The filter is only added if pyparsing defines that warning class,
-    as pytest errors on categories it cannot import.
-    """
+def pytest_configure():
+    """Use Agg so that no figures pop up."""
     if matplotlib is not None:
         matplotlib.use("Agg", force=True)
-
-    # TODO: warnings are only thrown when testing oldest supported versions
-    # of our dependencies (matplotlib),
-    # so this ignore could be removed in the future
-    try:
-        from pyparsing import PyparsingDeprecationWarning  # noqa: F401
-    except ImportError:
-        pass
-    else:
-        config.addinivalue_line(
-            "filterwarnings",
-            "ignore::pyparsing.PyparsingDeprecationWarning",
-        )
 
 
 def pytest_collection_modifyitems(items):
@@ -123,6 +103,10 @@ def pytest_collection_modifyitems(items):
         "check_verbosity_embedded_masker",
     }
 
+    single_process = {"check_verbosity_embedded_masker"}
+
+    slow_estimators = {"CanICA", "DictLearning", "Parcellations"}
+
     for item in items:
         if not isinstance(item, pytest.Function):
             continue
@@ -141,6 +125,10 @@ def pytest_collection_modifyitems(items):
                 item.add_marker(
                     pytest.mark.thread_unsafe(reason="captures stdout")
                 )
+            if getattr(check, "func", check).__name__ in single_process:
+                item.add_marker(pytest.mark.single_process)
+            if item.callspec.params.get("name") in slow_estimators:
+                item.add_marker(pytest.mark.slow)
 
 
 @pytest.fixture(autouse=True, scope="session")
