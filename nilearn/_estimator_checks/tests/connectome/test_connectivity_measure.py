@@ -1,3 +1,7 @@
+"""Test module to test
+nilearn.connectome.connectivity_matrices.ConnectivityMatrix class.
+"""
+
 import pytest
 
 from nilearn.connectome.connectivity_matrices import ConnectivityMeasure

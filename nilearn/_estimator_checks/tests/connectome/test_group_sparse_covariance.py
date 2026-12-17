@@ -1,3 +1,7 @@
+"""Test module to test
+nilearn.connectome.group_sparse_cov.GroupSparseCovariance class.
+"""
+
 import pytest
 
 from nilearn.connectome.group_sparse_cov import (
