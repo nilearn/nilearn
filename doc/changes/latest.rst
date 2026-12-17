@@ -91,6 +91,8 @@ Fixes
 Enhancements
 ------------
 
+- :bdg-success:`API` Allow :func:`~nilearn.datasets.fetch_openneuro_dataset` to download files from the current OpenNeuro layout, for raw datasets and derivatives, by passing a ``dataset_version`` without version (for example ``ds000114-fmriprep``) (:gh:`6834` by `Rémi Gau`_).
+
 - :bdg-primary:`Doc` An example and associated scripts have been added to explain how to create glass brain visualizations for other brain templates than the human adult MNI one that ships with Nilearn (:gh:`6219` by `Rémi Gau`_).
 
 - :bdg-success:`API` Add :func:`~decoding.cross_val_decoder_score` to evaluate image-based decoders with outer cross-validation using scikit-learn scoring and splitters (issue :gh:`6068`, PR :gh:`6552` by `Mohammad Sadeghi Hardengi`_).

@@ -1074,6 +1074,40 @@ def test_fetch_openneuro_dataset(tmp_path):
         )
 
 
+@pytest.mark.parametrize(
+    "dataset_version, url_root",
+    [
+        ("ds000114", "https://s3.amazonaws.com/openneuro.org"),
+        (
+            "ds000114-fmriprep",
+            "https://openneuro-derivatives.s3.amazonaws.com/fmriprep",
+        ),
+    ],
+)
+def test_fetch_openneuro_dataset_no_version(
+    tmp_path, dataset_version, url_root
+):
+    """Check URLs with the current OpenNeuro layout, without version."""
+    file_path = "sub-01/ses-test/func/sub-01_ses-test_events.tsv"
+
+    data_dir, files = func.fetch_openneuro_dataset(
+        [f"{url_root}/{dataset_version}/{file_path}"],
+        tmp_path,
+        dataset_version,
+    )
+
+    assert data_dir == str(tmp_path / dataset_version)
+    assert files == [str(tmp_path / dataset_version / file_path)]
+    assert Path(files[0]).is_file()
+
+
+def test_fetch_openneuro_dataset_no_version_errors(tmp_path):
+    """Check that a raw dataset name does not match its derivatives."""
+    urls = ["https://example.com/fmriprep/ds000114-fmriprep/sub-01/file.tsv"]
+    with pytest.raises(ValueError, match="This indicates that the URLs"):
+        func.fetch_openneuro_dataset(urls, tmp_path, "ds000114")
+
+
 def test_fetch_openneuro_dataset_errors(tmp_path):
     dataset_version = "ds000030_R1.0.4"
     # URLs do not contain the data_prefix, which should raise a ValueError
