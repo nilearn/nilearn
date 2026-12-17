@@ -71,15 +71,25 @@ def _open_in_browser(content):
 
 
 def _sanitize_dimension(value: int | str, default_value: int | str):
-    """Sanitize specified ``value`` to be a valid dimension value."""
+    """Sanitize specified ``value`` to be a valid dimension value.
+
+    Valid dimension can be a positive integer or a string containing positive
+    integer value possibly followed by %.
+    """
+    raise_warning = False
     value_to_test = value
 
     if isinstance(value, str) and "%" in value:
         value_to_test = value.replace("%", "")
 
     try:
-        int(value_to_test)
+        value_to_test = int(value_to_test)
+        if value_to_test <= 0:
+            raise_warning = True
     except ValueError:
+        raise_warning = True
+
+    if raise_warning:
         warnings.warn(
             f"Invalid dimension value {value=}. "
             f"Using default instead {default_value}",
