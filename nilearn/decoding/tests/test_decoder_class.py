@@ -1,8 +1,9 @@
 import pytest
 
-from nilearn.decoding.decoder import Decoder
+from nilearn.decoding.decoder import Decoder, DecoderRegressor
 from nilearn.decoding.tests.test_mixin_class import (
     ATestClassifierMixin,
+    ATestRegressorMixin,
 )
 from nilearn.tests.test_base import (
     RANDOM_STATE,
@@ -106,3 +107,14 @@ class TestDecoder(ATestClassifierMixin, ATestBaseDecoder):
     def estimator(self) -> Decoder:
         """Return Decoder instance."""
         return Decoder()
+
+
+class TestDecoderRegressor(ATestRegressorMixin, ATestBaseDecoder):
+    """A test class to test Decoder class."""
+
+    estimator_list = (DecoderRegressor(screening_percentile=100),)
+
+    @pytest.fixture
+    def estimator(self) -> Decoder:
+        """Return DecoderRegressor instance."""
+        return DecoderRegressor()
