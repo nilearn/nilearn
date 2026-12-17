@@ -58,6 +58,7 @@ from nilearn.image.image import (
     check_niimg_4d,
     check_same_fov,
     clean_img,
+    compute_mean,
     concat_imgs,
     copy_img,
     crop_img,
@@ -355,6 +356,44 @@ def test_smooth_array_nan_do_not_propagate():
     )
 
     assert np.all(np.isfinite(filtered))
+
+
+def test_smooth_array_warns_on_non_finite():
+    """Warn when non-finite values are replaced."""
+    data = _new_data_for_smooth_array()
+    data[10, 10, 10] = np.nan
+
+    with pytest.warns(RuntimeWarning, match="Non-finite values detected"):
+        smooth_array(data, AFFINE_TO_TEST[2], fwhm=9)
+
+
+@pytest.mark.parametrize("verbose", [0, False])
+def test_smooth_array_verbose_0_does_not_warn(verbose):
+    """Replace non-finite values without warning when verbose is off."""
+    data = _new_data_for_smooth_array()
+    data[10, 10, 10] = np.nan
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        filtered = smooth_array(
+            data, AFFINE_TO_TEST[2], fwhm=9, verbose=verbose
+        )
+
+    assert np.all(np.isfinite(filtered))
+
+
+def test_smooth_array_ensure_finite_false_does_not_warn():
+    """Leave non-finite values in place, without warning."""
+    data = _new_data_for_smooth_array()
+    data[10, 10, 10] = np.nan
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        filtered = smooth_array(
+            data, AFFINE_TO_TEST[2], fwhm=9, ensure_finite=False
+        )
+
+    assert np.isnan(filtered[10, 10, 10])
 
 
 def test_smooth_array_same_result_with_fwhm_none_or_zero(
@@ -826,6 +865,20 @@ def test_mean_img_resample(rng):
         resampled_mean_image.affine, mean_img_with_resampling.affine
     )
     assert_array_equal(mean_img_with_resampling.affine, target_affine)
+
+
+def test_compute_mean_non_finite_does_not_warn(affine_eye):
+    """Smooth without warning, and keep NaNs where they were."""
+    data = np.ones((10, 10, 10))
+    data[5, 5, 5] = np.nan
+    img = Nifti1Image(data, affine_eye)
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message="Non-finite values detected")
+        mean_data, _ = compute_mean(img, smooth=2)
+
+    assert np.isnan(mean_data[5, 5, 5])
+    assert np.isnan(mean_data).sum() == 1
 
 
 def test_mean_img_copied_header(img_4d_mni_tr2):

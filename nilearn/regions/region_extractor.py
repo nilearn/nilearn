@@ -234,7 +234,12 @@ def connected_regions(
         # Mark the seeds using random walker
         if extract_type == "local_regions":
             smooth_map = smooth_array(
-                map_3d, affine=affine, fwhm=smoothing_fwhm
+                map_3d,
+                affine=affine,
+                fwhm=smoothing_fwhm,
+                ensure_finite=True,
+                copy=True,
+                verbose=0,
             )
             seeds = peak_local_max(smooth_map)
             seeds_label, _ = label(seeds)

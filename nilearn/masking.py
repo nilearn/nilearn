@@ -1070,6 +1070,7 @@ def apply_mask_fmri(
         fwhm=smoothing_fwhm,
         ensure_finite=ensure_finite,
         copy=False,
+        verbose=0,
     )
     return series[mask_data].T
 

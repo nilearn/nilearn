@@ -1,5 +1,6 @@
 """Test Region Extractor and its functions."""
 
+import warnings
 from copy import deepcopy
 
 import numpy as np
@@ -117,6 +118,22 @@ def test_threshold_maps_ratio_3d(map_img_3d):
     """Check size is the same for 3D image before and after thresholding."""
     thr_maps_3d = _threshold_maps_ratio(map_img_3d, threshold=0.5)
     assert map_img_3d.shape == thr_maps_3d.shape
+
+
+def test_connected_regions_non_finite_does_not_warn(maps, affine_eye):
+    """Extract local regions without warning about non-finite values."""
+    # modified in place, and the fixture is shared across threads
+    data = get_data(maps).copy()
+    data[0, 0, 0] = np.nan
+    maps_img = Nifti1Image(data, affine_eye)
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message="Non-finite values detected")
+        regions_img, _ = connected_regions(
+            maps_img, extract_type="local_regions"
+        )
+
+    assert regions_img.shape[-1] > 0
 
 
 @pytest.mark.parametrize("invalid_extract_type", ["spam", 1])
