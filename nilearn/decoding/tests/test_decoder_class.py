@@ -1,6 +1,11 @@
 import pytest
 
-from nilearn.decoding.decoder import Decoder, DecoderRegressor
+from nilearn.decoding.decoder import (
+    Decoder,
+    DecoderRegressor,
+    FREMClassifier,
+    FREMRegressor,
+)
 from nilearn.decoding.tests.test_mixin_class import (
     ATestClassifierMixin,
     ATestMultiOutputMixin,
@@ -10,7 +15,10 @@ from nilearn.tests.test_base import (
     RANDOM_STATE,
     ATestCacheMixin,
     ATestNilearnBaseEstimator,
+    sklearn_estimator_checks,
 )
+
+ESTIMATOR_ARGS = {"random_state": RANDOM_STATE}
 
 
 class ATestBaseDecoder(ATestCacheMixin, ATestNilearnBaseEstimator):
@@ -83,6 +91,20 @@ class ATestBaseDecoder(ATestCacheMixin, ATestNilearnBaseEstimator):
             "check_positive_only_tag_during_fit": "TODO",
             "check_readonly_memmap_input": "TODO",
             "check_supervised_y_2d": "TODO",
+            # checks not applicable to image input
+            "check_complex_data": "not applicable for image input",
+            "check_dtype_object": "not applicable for image input",
+            "check_estimator_sparse_array": "not applicable for image input",
+            "check_estimator_sparse_data": "not applicable for image input",
+            "check_estimator_sparse_matrix": "not applicable for image input",
+            "check_estimator_sparse_tag": "not applicable for image input",
+            "check_f_contiguous_array_estimator": (
+                "not applicable for image input"
+            ),
+            "check_fit1d": "not applicable for image input",
+            "check_fit2d_1feature": "not applicable for image input",
+            "check_fit2d_1sample": "not applicable for image input",
+            "check_fit2d_predict1d": "not applicable for image input",
         }
 
     def test_sklearn_tags(self, estimator) -> None:
@@ -94,30 +116,93 @@ class ATestBaseDecoder(ATestCacheMixin, ATestNilearnBaseEstimator):
         assert input_tags.surf_img is True
 
 
+@sklearn_estimator_checks
 class TestDecoder(ATestClassifierMixin, ATestBaseDecoder):
     """A test class to test nilearn.decoding.decoder.Decoder class."""
 
     estimator_list = (
-        Decoder(
-            screening_percentile=100,
-            estimator_args={"random_state": RANDOM_STATE},
-        ),
+        Decoder(screening_percentile=100, estimator_args=ESTIMATOR_ARGS),
     )
+
+    @classmethod
+    def expected_failed_checks(cls) -> dict[str, str]:
+        """Return expected failing sklearn checks for Decoder."""
+        expected_failed_checks = ATestBaseDecoder.expected_failed_checks()
+        expected_failed_checks |= ATestClassifierMixin.expected_failed_checks()
+        return expected_failed_checks
 
     @pytest.fixture
     def estimator(self) -> Decoder:
         """Return Decoder instance."""
-        return Decoder()
+        return Decoder(estimator_args=ESTIMATOR_ARGS)
 
 
+@sklearn_estimator_checks
 class TestDecoderRegressor(
     ATestMultiOutputMixin, ATestRegressorMixin, ATestBaseDecoder
 ):
     """A test class to test nilearn.decoding.decoder.DecoderRegressor class."""
 
-    estimator_list = (DecoderRegressor(screening_percentile=100),)
+    estimator_list = (
+        DecoderRegressor(
+            screening_percentile=100, estimator_args=ESTIMATOR_ARGS
+        ),
+    )
+
+    @classmethod
+    def expected_failed_checks(cls) -> dict[str, str]:
+        """Return expected failing sklearn checks for DecoderRegressor."""
+        expected_failed_checks = ATestBaseDecoder.expected_failed_checks()
+        expected_failed_checks |= ATestRegressorMixin.expected_failed_checks()
+        return expected_failed_checks
 
     @pytest.fixture
-    def estimator(self) -> Decoder:
+    def estimator(self) -> DecoderRegressor:
         """Return DecoderRegressor instance."""
-        return DecoderRegressor()
+        return DecoderRegressor(estimator_args=ESTIMATOR_ARGS)
+
+
+@sklearn_estimator_checks
+class TestFREMRegressor(
+    ATestMultiOutputMixin, ATestRegressorMixin, ATestBaseDecoder
+):
+    """A test class to test nilearn.decoding.decoder.FREMRegressor class."""
+
+    estimator_list = (
+        FREMRegressor(screening_percentile=100, estimator_args=ESTIMATOR_ARGS),
+    )
+
+    @classmethod
+    def expected_failed_checks(cls) -> dict[str, str]:
+        """Return expected failing sklearn checks for FREMRegressor."""
+        expected_failed_checks = ATestBaseDecoder.expected_failed_checks()
+        expected_failed_checks |= ATestRegressorMixin.expected_failed_checks()
+        return expected_failed_checks
+
+    @pytest.fixture
+    def estimator(self) -> FREMRegressor:
+        """Return FREMRegressor instance."""
+        return FREMRegressor(estimator_args=ESTIMATOR_ARGS)
+
+
+@sklearn_estimator_checks
+class TestFREMClassifier(ATestClassifierMixin, ATestBaseDecoder):
+    """A test class to test nilearn.decoding.decoder.FREMClassifier class."""
+
+    estimator_list = (
+        FREMClassifier(
+            screening_percentile=100, estimator_args=ESTIMATOR_ARGS
+        ),
+    )
+
+    @classmethod
+    def expected_failed_checks(cls) -> dict[str, str]:
+        """Return expected failing sklearn checks for FREMClassifier."""
+        expected_failed_checks = ATestBaseDecoder.expected_failed_checks()
+        expected_failed_checks |= ATestClassifierMixin.expected_failed_checks()
+        return expected_failed_checks
+
+    @pytest.fixture
+    def estimator(self) -> FREMClassifier:
+        """Return FREMClassifier instance."""
+        return FREMClassifier()
