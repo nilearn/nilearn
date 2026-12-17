@@ -21,7 +21,13 @@ from nilearn._utils.param_validation import (
 )
 from nilearn.glm.first_level import check_design_matrix
 from nilearn.glm.first_level.experimental_paradigm import check_events
-from nilearn.nilearn_typing import ColorBar, OutputFile, TableLike, Title
+from nilearn.nilearn_typing import (
+    ColorBar,
+    DataFrameLike,
+    OutputFile,
+    TableLike,
+    Title,
+)
 from nilearn.plotting._engine_utils import save_figure_if_needed
 from nilearn.plotting._utils import get_colorbar_and_data_ranges
 from nilearn.plotting.matrix._utils import (
@@ -494,10 +500,10 @@ def plot_design_matrix(
 
 @fill_doc
 def plot_event(
-    model_event: pd.DataFrame
+    model_event: DataFrameLike
     | str
     | Path
-    | Sequence[str | Path | pd.DataFrame],
+    | Sequence[str | Path | DataFrameLike],
     cmap=None,
     output_file: OutputFile = None,
     **fig_kwargs,
@@ -511,19 +517,19 @@ def plot_event(
 
     Parameters
     ----------
-    model_event : :class:`pandas.DataFrame`, \
+    model_event : DataFrame (pandas or polars), \
                   :obj:`str` or :obj:`pathlib.Path` to a TSV event file, \
                   or a :obj:`list` or  :obj:`tuple` \
-                  of :class:`pandas.DataFrame`, \
+                  of DataFrame (pandas or polars), \
                   :obj:`str` or :obj:`pathlib.Path` to a TSV event file.
-        The :class:`pandas.DataFrame` must have three columns:
+        The dataFrame must have three columns:
         ``trial_type`` with event name, ``onset`` and ``duration``.
         See :func:`~nilearn.glm.first_level.make_first_level_design_matrix`
         for details on the required content of events dataframes.
 
         .. note::
 
-            The :class:`pandas.DataFrame` can also be obtained
+            The dataFrame can also be obtained
             from :func:`nilearn.glm.first_level.first_level_from_bids`.
 
     %(cmap)s
