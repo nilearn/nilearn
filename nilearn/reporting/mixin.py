@@ -379,8 +379,7 @@ class ReportMixin:
         report_dims : Sequence[:obj:`int`, :obj:`int`], \
                       Sequence[:obj:`str`, :obj:`str`], default=None
             Specifies width, height (in pixels) of report window as a positive
-            integer or a string containing positive integer value possibly
-            followed by ``"%%"``.
+            integer or a percentage string ending with ``"%%"``.
 
             Can also be set after report generation by calling
             ``report.resize(width, height)``.
@@ -467,8 +466,7 @@ class ReportMixin:
         report_dims : Sequence[:obj:`int`, :obj:`int`], \
                       Sequence[:obj:`str`, :obj:`str`], default=None
             Specifies width, height (in pixels) of report window as a positive
-            integer or a string containing positive integer value possibly
-            followed by ``"%%"``.
+            integer or a percentage string followed by ``"%%"``.
 
             Can also be set after report generation by calling
             ``report.resize(width, height)``.

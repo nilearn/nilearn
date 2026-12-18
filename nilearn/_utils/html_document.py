@@ -73,8 +73,8 @@ def _open_in_browser(content):
 def _sanitize_dimension(value: int | str, default_value: int | str):
     """Sanitize specified ``value`` to be a valid dimension value.
 
-    Valid dimension can be a positive integer or a string containing positive
-    integer value possibly followed by %.
+    Valid dimension can be a positive integer or a percentage string
+    ending with "%".
     """
     raise_warning = False
     value_to_test = value
@@ -167,10 +167,12 @@ class HTMLDocument:
         Parameters
         ----------
         width : :obj:`int`, :obj:`str`
-            New width of the document as integer or a percentage string.
+            New width of the document as integer or a percentage string
+            ending with "%".
 
         height : :obj:`int`, :obj:`str`
-            New height of the document as integer or a percentage string.
+            New height of the document as integer or a percentage string
+            ending with "%".
         """
         self.width = width
         self.height = height
