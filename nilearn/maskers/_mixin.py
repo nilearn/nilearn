@@ -698,6 +698,7 @@ class MaskerReportMixin(ReportMixin):
         self,
         engine: ReportEngine = DEFAULT_ENGINE,
         title: str | None = None,
+        report_dims: tuple[int | str, int | str] | None = None,
         **kwargs,
     ) -> HTMLReport:
         """Generate an HTML report for this masker.
@@ -733,6 +734,18 @@ class MaskerReportMixin(ReportMixin):
         title : :obj:`str` or None, default=None
             title for the report. If None, title will be the class name.
 
+        report_dims : Sequence[:obj:`int`, :obj:`int`], \
+                      Sequence[:obj:`str`, :obj:`str`], default=None
+            Specifies width, height (in pixels) of report window as a positive
+            integer or a percentage string ending with ``"%%"``.
+
+            Can also be set after report generation by calling
+            ``report.resize(width, height)``.
+
+            When not specified, report takes all available width and height of
+            the screen. In notebooks, height will be the default cell output
+            region height.
+
         kwargs : :obj:`dict` [ :obj:`str` , Any]
             Dictionary of key-word arguments necessary for report generation.
 
@@ -755,7 +768,7 @@ class MaskerReportMixin(ReportMixin):
         self._run_report_checks(**kwargs)
         self._generate_report_htmls()
         self._display_report_warnings()
-        html_report = self._assemble_report()
+        html_report = self._assemble_report(report_dims)
 
         return html_report
 

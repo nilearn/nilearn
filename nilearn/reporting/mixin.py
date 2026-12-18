@@ -12,7 +12,7 @@ from typing import Any, ClassVar, TypedDict
 import pandas as pd
 
 from nilearn._assets import get_template
-from nilearn._utils.helpers import is_matplotlib_installed
+from nilearn._utils.helpers import is_matplotlib_installed, is_notebook
 from nilearn._utils.logger import find_stack_level
 from nilearn._utils.versions import SKLEARN_GTE_1_7, __short_version__
 from nilearn.nilearn_typing import ReportEngine
@@ -23,7 +23,6 @@ from nilearn.reporting.html_report import (
     MISSING_ENGINE_MSG,
     UNFITTED_MSG,
     HTMLReport,
-    assemble_report,
 )
 from nilearn.reporting.utils import figure_to_svg_base64
 
@@ -369,9 +368,25 @@ class ReportMixin:
         body_tpl_path = f"html{estimator_type}/{self._template_name}"
         return get_template(body_tpl_path)
 
-    def _assemble_report(self) -> HTMLReport:
+    def _assemble_report(
+        self, report_dims: tuple[int | str, int | str] | None = None
+    ) -> HTMLReport:
         """Assemble report head and body acquiring body template corresponding
         to estimator type and populating it with report data.
+
+        Parameters
+        ----------
+        report_dims : Sequence[:obj:`int`, :obj:`int`], \
+                      Sequence[:obj:`str`, :obj:`str`], default=None
+            Specifies width, height (in pixels) of report window as a positive
+            integer or a percentage string ending with ``"%%"``.
+
+            Can also be set after report generation by calling
+            ``report.resize(width, height)``.
+
+            When not specified, report takes all available width and height of
+            the screen. In notebooks, height will be the default cell output
+            region height.
         """
         if self._report_content["engine"] == "brainsprite":
             self._set_brainsprite_data()
@@ -381,7 +396,23 @@ class ReportMixin:
 
         body = body_tpl.render(**self._report_content)
 
-        html_report = assemble_report(body, self._report_content["page_title"])
+        head_tpl = get_template("html/report_html_template.jinja")
+
+        html_report = HTMLReport(
+            body=body,
+            head_tpl=head_tpl,
+            head_values={
+                "head_css": True,
+                "version": __short_version__,
+                "page_title": self._report_content["page_title"],
+                "display_footer": "style='display: none'"
+                if is_notebook()
+                else "",
+            },
+        )
+
+        if report_dims is not None:
+            html_report.resize(*report_dims)
 
         return html_report
 
@@ -410,6 +441,7 @@ class ReportMixin:
         self,
         engine: ReportEngine = DEFAULT_ENGINE,
         title: str | None = None,
+        report_dims: tuple[int | str, int | str] | None = None,
         **kwargs,
     ) -> HTMLReport:
         """Generate an HTML report for this object.
@@ -430,6 +462,18 @@ class ReportMixin:
 
         title : :obj:`str` or None, default=None
             title for the report. If None, title will be the class name.
+
+        report_dims : Sequence[:obj:`int`, :obj:`int`], \
+                      Sequence[:obj:`str`, :obj:`str`], default=None
+            Specifies width, height (in pixels) of report window as a positive
+            integer or a percentage string followed by ``"%%"``.
+
+            Can also be set after report generation by calling
+            ``report.resize(width, height)``.
+
+            When not specified, report takes all available width and height of
+            the screen. In notebooks, height will be the default cell output
+            region height.
 
         kwargs : :obj:`dict` [ :obj:`str` , Any]
             Dictionary of key-word arguments necessary for report generation.
