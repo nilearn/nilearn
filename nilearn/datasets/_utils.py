@@ -926,7 +926,9 @@ def movetree(src, dst) -> None:
 
 
 @fill_doc
-def fetch_files(data_dir, files, resume=True, verbose=1, session=None):
+def fetch_files(
+    data_dir, files, resume=True, verbose=1, session=None
+) -> list[str]:
     """Load requested dataset, downloading it if needed or requested.
 
     This function retrieves files from the hard drive or download them from
@@ -999,6 +1001,8 @@ def fetch_files(data_dir, files, resume=True, verbose=1, session=None):
         # - the file does not exists: we download it in temp_dir
         # - the file exists in temp_dir: this can happen if an archive has been
         #   downloaded. There is nothing to do
+
+        dl_file = None
 
         # Target file in the data_dir
         target_file = data_dir / file_

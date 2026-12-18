@@ -17,7 +17,7 @@ This shows:
 
 .. seealso::
 
-    See the :ref:`dataset description <nki_dataset>`
+    See the :ref:`dataset description <nki>`
     for more information on the data used in this example.
 
 .. admonition:: dataset
@@ -26,20 +26,16 @@ This shows:
 
    - the :ref:`Destrieux atlas <destrieux_2009_atlas>`
    - the :ref:`fsaverage template <fsaverage>`
-   - the :ref:`NKI enhanced surface dataset <nki_dataset>`
+   - the :ref:`NKI enhanced surface dataset <nki>`
 """
-
-from nilearn._utils.helpers import check_matplotlib
-
-check_matplotlib()
 
 # %%
 # Masking and plotting surface images
 # -----------------------------------
-# Here we load the NKI dataset
+# Here we load a subject from the NKI dataset
 # as a list of :class:`~nilearn.surface.SurfaceImage`.
 # Then we extract data with a masker and
-# compute the mean image across time points for the first subject.
+# compute the mean image across time points.
 # We then plot the mean image.
 import matplotlib.pyplot as plt
 import numpy as np
@@ -52,7 +48,7 @@ from nilearn.image import threshold_img
 from nilearn.maskers import SurfaceMasker
 from nilearn.plotting import plot_matrix, plot_surf, show
 
-surf_img_nki = load_nki()[0]
+surf_img_nki = load_nki()
 print(f"NKI image: {surf_img_nki}")
 
 masker = SurfaceMasker(verbose=1, smoothing_fwhm=3)

@@ -14,7 +14,7 @@ and we will compare these strategies against a naive usage of
 
 To make this more concrete, we will create a large fMRI image with over
 800 time points by concatenating individual subjects in the
-:func:`~nilearn.datasets.fetch_adhd` dataset.
+:func:`~nilearn.datasets.fetch_development_fmri` dataset.
 Our goal is to extract data from several regions of interest (ROIs)
 defined by a number of binary masks, all in parallel.
 
@@ -48,20 +48,20 @@ file paths.
 
    This example uses:
 
-   - the :ref:`ADHD dataset <adhd_dataset>`
+   - the :ref:`development fMRI dataset <development_dataset>`
    - the :ref:`BASC multiscale atlas <basc_multiscale_2015_atlas>`
 """
 # %%
 # Create a large fMRI image
 # -------------------------
-# Here we will create a "large" fMRI image by fetching 6 subjects'
-# fMRI images via the :func:`~nilearn.datasets.fetch_adhd` function,
+# Here we will create a "large" fMRI image by fetching 6 subjects' fMRI images
+# via the :func:`~nilearn.datasets.fetch_development_fmri` function,
 # concatenating them and then saving to a file.
 #
 
 from pathlib import Path
 
-from nilearn.datasets import fetch_adhd
+from nilearn.datasets import fetch_development_fmri
 from nilearn.image import concat_imgs
 
 N_SUBJECTS = 6
@@ -69,7 +69,7 @@ N_REGIONS = 2
 
 
 def create_large_fmri(n_subjects):
-    fmri_data = fetch_adhd(n_subjects=n_subjects)
+    fmri_data = fetch_development_fmri(n_subjects=n_subjects)
     fmri_img = concat_imgs(fmri_data.func)
     n_timepoints = fmri_img.shape[-1]
 

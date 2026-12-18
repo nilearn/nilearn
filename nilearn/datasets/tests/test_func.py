@@ -27,7 +27,6 @@ from nilearn.datasets._utils import (
 from nilearn.datasets.tests._testing import (
     check_fetcher_verbosity,
     check_type_fetcher,
-    dict_to_archive,
     list_to_archive,
 )
 from nilearn.datasets.tests.conftest import Response
@@ -205,118 +204,32 @@ def test_fetch_haxby_error(tmp_path):
         func.fetch_haxby(data_dir=tmp_path, n_subjects=[8])
 
 
-def _adhd_example_subject(match, request):  # noqa: ARG001
-    contents = [
-        Path("data", match.group(1), match.expand(r"\1_regressors.csv")),
-        Path(
-            "data",
-            match.group(1),
-            match.expand(r"\1_rest_tshift_RPI_voreg_mni.nii.gz"),
-        ),
-    ]
-    return list_to_archive(contents)
+@pytest.mark.ai_generated
+def test_fetch_adhd(tmp_path, request_mocker, capsys):
+    """Check that func and confounds are downloaded and properly named."""
+    expected_files = {
+        "func": "0010042_rest_tshift_RPI_voreg_mni.nii.gz",
+        "confounds": "0010042_regressors.csv",
+    }
+    # give each file its own content to make sure they are not swapped
+    for key, file in expected_files.items():
+        request_mocker.url_mapping[f"*{file}/*"] = key
 
-
-def _adhd_metadata():
-    sub1 = [3902469, 7774305, 3699991]
-    sub2 = [
-        2014113,
-        4275075,
-        1019436,
-        3154996,
-        3884955,
-        27034,
-        4134561,
-        27018,
-        6115230,
-        27037,
-        8409791,
-        27011,
-    ]
-    sub3 = [
-        3007585,
-        8697774,
-        9750701,
-        10064,
-        21019,
-        10042,
-        10128,
-        2497695,
-        4164316,
-        1552181,
-        4046678,
-        23012,
-    ]
-    sub4 = [
-        1679142,
-        1206380,
-        23008,
-        4016887,
-        1418396,
-        2950754,
-        3994098,
-        3520880,
-        1517058,
-        9744150,
-        1562298,
-        3205761,
-        3624598,
-    ]
-    subs = pd.DataFrame({"Subject": sub1 + sub2 + sub3 + sub4})
-    tmp = "ADHD200_40subs_motion_parameters_and_phenotypics.csv"
-    return dict_to_archive({tmp: subs.to_csv(index=False)})
-
-
-@pytest.mark.parametrize(
-    "subjects, context",
-    [
-        (None, nullcontext()),
-        (9999, pytest.warns(UserWarning, match="there are only 40 subjects")),
-    ],
-)
-def test_fetch_adhd_edge_cases(tmp_path, request_mocker, subjects, context):
-    request_mocker.url_mapping["*metadata.tgz"] = _adhd_metadata()
-    request_mocker.url_mapping[re.compile(r".*adhd40_([0-9]+)\.tgz")] = (
-        _adhd_example_subject
-    )
-    with context:
-        func.fetch_adhd(
-            data_dir=tmp_path, n_subjects=subjects, verbose=0, url=None
-        )
-
-
-@pytest.mark.parametrize("n_subjects", [12, 40])
-def test_fetch_adhd(tmp_path, request_mocker, capsys, n_subjects):
-    request_mocker.url_mapping["*metadata.tgz"] = _adhd_metadata()
-    request_mocker.url_mapping[re.compile(r".*adhd40_([0-9]+)\.tgz")] = (
-        _adhd_example_subject
-    )
-    adhd = func.fetch_adhd(data_dir=tmp_path, n_subjects=n_subjects, verbose=0)
+    adhd = func.fetch_adhd(data_dir=tmp_path)
 
     assert isinstance(adhd, Bunch)
     check_type_fetcher(adhd)
-    assert len(adhd.func) == n_subjects
-    assert len(adhd.confounds) == n_subjects
-    assert len(adhd.phenotypic) == n_subjects
-    assert request_mocker.url_count == n_subjects + 1  # Subjects + phenotypic
+    assert adhd.t_r == 2.0
+    assert request_mocker.url_count == 2
 
-    check_fetcher_verbosity(
-        func.fetch_adhd, capsys, n_subjects=1, data_dir=tmp_path
-    )
+    for key, file in expected_files.items():
+        assert Path(adhd[key]) == tmp_path / "adhd" / file
+        assert Path(adhd[key]).read_text() == key
 
+    check_fetcher_verbosity(func.fetch_adhd, capsys, data_dir=tmp_path)
 
-@pytest.mark.parametrize("n_subjects", [[1, 3], (1, 3)])
-def test_fetch_adhd_subject_selection(tmp_path, request_mocker, n_subjects):
-    request_mocker.url_mapping["*metadata.tgz"] = _adhd_metadata()
-    request_mocker.url_mapping[re.compile(r".*adhd40_([0-9]+)\.tgz")] = (
-        _adhd_example_subject
-    )
-
-    adhd = func.fetch_adhd(data_dir=tmp_path, n_subjects=n_subjects, verbose=0)
-
-    expected_ids = [func.adhd_ids()[index] for index in (0, 2)]
-    assert [Path(path).parent.name for path in adhd.func] == expected_ids
-    assert len(adhd.phenotypic) == 2
+    # files already on disk are not downloaded again
+    assert request_mocker.url_count == 2
 
 
 def test_miyawaki2008(tmp_path, request_mocker, capsys):
@@ -710,51 +623,30 @@ def test_fetch_megatrawls_netmats(tmp_path, capsys):
 
 
 def test_fetch_surf_nki_enhanced(tmp_path, request_mocker, capsys):
-    ids = np.asarray(
-        [
-            "A00028185",
-            "A00035827",
-            "A00037511",
-            "A00039431",
-            "A00033747",
-            "A00035840",
-            "A00038998",
-            "A00035072",
-            "A00037112",
-            "A00039391",
-        ],
-        dtype="U9",
-    )
-    age = np.ones(len(ids), dtype="<f8")
-    hand = np.asarray(len(ids) * ["x"], dtype="U1")
-    sex = np.asarray(len(ids) * ["x"], dtype="U1")
-    pheno_data = pd.DataFrame(
-        OrderedDict([("id", ids), ("age", age), ("hand", hand), ("sex", sex)])
-    )
-    request_mocker.url_mapping["*pheno_nki_nilearn.csv"] = pheno_data.to_csv(
-        index=False
-    )
+    """Check that one file per hemisphere is downloaded and properly named."""
+    # give each hemisphere its own content to make sure they are not swapped
+    for hemi in ("left", "right"):
+        request_mocker.url_mapping[f"*{hemi}_preprocessed_fwhm6.gii/*"] = hemi
+
     nki_data = func.fetch_surf_nki_enhanced(data_dir=tmp_path)
 
     assert isinstance(nki_data, Bunch)
     check_type_fetcher(nki_data)
-    assert len(nki_data.func_left) == 10
-    assert len(nki_data.func_right) == 10
-    assert isinstance(nki_data.phenotypic, pd.DataFrame)
-    assert nki_data.phenotypic.shape == (9, 4)
+    assert request_mocker.url_count == 2
 
-    selected_data = func.fetch_surf_nki_enhanced(
-        n_subjects=(2, 3), data_dir=tmp_path
-    )
-    assert [Path(path).parent.name for path in selected_data.func_left] == [
-        func.nki_ids()[1],
-        func.nki_ids()[2],
-    ]
-    assert selected_data.phenotypic.shape == (2, 4)
+    for hemi in ("left", "right"):
+        file = Path(nki_data[f"func_{hemi}"])
+        assert file == (
+            tmp_path / "nki" / f"A00028185_{hemi}_preprocessed_fwhm6.gii"
+        )
+        assert file.read_text() == hemi
 
     check_fetcher_verbosity(
         func.fetch_surf_nki_enhanced, capsys, data_dir=tmp_path
     )
+
+    # files already on disk are not downloaded again
+    assert request_mocker.url_count == 2
 
 
 def test_load_nki_error():

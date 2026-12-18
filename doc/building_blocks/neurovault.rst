@@ -1,4 +1,4 @@
-.. _neurovault:
+.. _Neurovault guide:
 
 ===========================================================
 Downloading statistical maps from the Neurovault repository

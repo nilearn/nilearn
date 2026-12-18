@@ -2021,6 +2021,9 @@ DATASET_DESCRIPTIONS: dict[str, TypedBunch] = {
             lut=Bunch(type=pd.DataFrame, desc=lut),
         )
     ),
+    "adhd": Bunch(
+        license="Usage is unrestricted for non-commercial research purposes."
+    ),
     "allen_2011_atlas": Bunch(license="unknown"),
     "basc_multiscale_2015_atlas": Bunch(
         content=Bunch(lut=Bunch(type=pd.DataFrame, desc=lut)),
@@ -2053,17 +2056,38 @@ DATASET_DESCRIPTIONS: dict[str, TypedBunch] = {
     "localizer_first_level": Bunch(
         content=Bunch(template=Bunch(type=str, desc=template))
     ),
+    "miyawaki2008": Bunch(),
     "msdl_atlas": Bunch(
         license="usage is unrestricted for non-commercial research purposes."
     ),
+    "neurovault": Bunch(
+        license="All data are distributed under the CC0 license."
+    ),
+    "neurovault_ids": Bunch(
+        license="All data are distributed under the CC0 license."
+    ),
+    "nki": Bunch(
+        license="Provided under data usage agreement: see https://fcon_1000.projects.nitrc.org/indi/enhanced/access.html."
+    ),
     "oasis_vbm": Bunch(
-        license="Provided under an open access data use agreement (DUA)."
+        license="Provided under an open access data usage agreement (DUA)."
     ),
     "pauli_2017_atlas": Bunch(
         content=Bunch(lut=Bunch(type=pd.DataFrame, desc=lut)),
         license="UCC-By Attribution 4.0 International",
     ),
     "power_2011_atlas": Bunch(),
+    "spm_auditory": Bunch(
+        license="""
+The purpose was to explore new equipment and techniques.
+As such it has not been formally written up,
+and is freely available for personal education and evaluation purposes.
+Those wishing to use these data for other purposes,
+including published evaluation of methods,
+should contact the methods group
+at the Wellcome Department of Cognitive Neurology.
+"""
+    ),
     "spm_multimodal": Bunch(),
     "seitzman_2018_atlas": Bunch(),
     "schaefer_2018_atlas": Bunch(

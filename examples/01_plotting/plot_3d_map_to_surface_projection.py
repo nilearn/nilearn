@@ -24,11 +24,9 @@ In this example, we will:
 
     This example uses:
 
-    - the :ref:`Destrieux atlas <destrieux_2009_atlas>`
-    - the :ref:`fsaverage template <fsaverage>`
-    - a sample motor activation statistical map (`image 10426
-      <https://neurovault.org/images/10426/>`_ from :ref:`Neurovault
-      <neurovault_dataset>`)
+    - the :ref:`Destrieux atlas <destrieux_2009_atlas>`,
+    - the :ref:`fsaverage template <fsaverage>`,
+    - a :ref:`sample motor activation statistical map`.
 """
 # %%
 #

@@ -75,7 +75,7 @@ def report_flm_adhd_dmn(build_type):
         _generate_dummy_html(filenames=["flm_adhd_dmn.html"])
         return None
 
-    adhd_dataset = fetch_adhd(n_subjects=1)
+    adhd_dataset = fetch_adhd()
 
     pcc_coords = (0, -53, 26)
 
@@ -91,7 +91,7 @@ def report_flm_adhd_dmn(build_type):
         memory_level=1,
     )
 
-    seed_time_series = seed_masker.fit_transform(adhd_dataset.func[0])
+    seed_time_series = seed_masker.fit_transform(adhd_dataset.func)
     n_scans = seed_time_series.shape[0]
 
     frametimes = np.linspace(0, (n_scans - 1) * adhd_dataset.t_r, n_scans)
@@ -107,7 +107,7 @@ def report_flm_adhd_dmn(build_type):
 
     first_level_model = FirstLevelModel(slice_time_ref=0)
     first_level_model = first_level_model.fit(
-        run_imgs=adhd_dataset.func[0], design_matrices=design_matrix
+        run_imgs=adhd_dataset.func, design_matrices=design_matrix
     )
 
     report = first_level_model.generate_report(

@@ -13,15 +13,15 @@ depending on the software used.
 
 .. admonition:: dataset
 
-   This example uses the :ref:`ADHD dataset <adhd_dataset>`.
+   This example uses the :ref:`development fMRI dataset <development_dataset>`.
 """
 
 # %%
 # Let's fetch two subjects from the dataset.
 #
-from nilearn.datasets import fetch_adhd
+from nilearn.datasets import fetch_development_fmri
 
-dataset = fetch_adhd(n_subjects=2)
+dataset = fetch_development_fmri(n_subjects=2)
 
 # %%
 # Preserving header information from an input image

@@ -1,0 +1,14 @@
+{
+    "func": {
+        "type": "str",
+        "desc": "Full paths to 4D nifti image for the functional image."
+    },
+    "confounds": {
+        "type": "str",
+        "desc": "Full path to a CSV file with confounds regressors."
+    },
+    "t_r": {
+        "type": "float",
+        "desc": "Repetition time in seconds."
+    }
+}

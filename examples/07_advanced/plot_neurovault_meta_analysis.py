@@ -6,7 +6,7 @@ This example shows how to download statistical maps from :term:`Neurovault`.
 
 .. admonition:: dataset
 
-   This example data from :ref:`Neurovault <neurovault_dataset>`.
+   This example data from :ref:`Neurovault <neurovault>`.
    See :func:`~nilearn.datasets.fetch_neurovault_ids`
    documentation for more details.
 """
