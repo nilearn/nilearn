@@ -296,7 +296,7 @@ class GLMReportMixin(ReportMixin):
                       Sequence[:obj:`str`, :obj:`str`], default=None
             Specifies width, height (in pixels) of report window as a positive
             integer or a string containing positive integer value possibly
-            followed by ``%``.
+            followed by ``"%%"``.
 
             Can also be set after report generation by calling
             ``report.resize(width, height)``.
