@@ -6,14 +6,14 @@ In this example,
 we compare two different methods for projecting a volumetric image
 in :term:`MNI` space to the surface in fsaverage space.
 
-We compare :meth:`SurfaceImage.from_volume` with
-the `transforms.mni_to_fsaverage <https://neuromaps.readthedocs.io/en/latest/generated/neuromaps.transforms.mni152_to_fsaverage.html>`_ method
-in `neuromaps <https://netneurolab.github.io/neuromaps>`_,
+We compare :meth:`nilearn.surface.SurfaceImage.from_volume` with
+the `transforms.mni_to_fsaverage
+<https://neuromaps.readthedocs.io/en/latest/generated/neuromaps.transforms.mni152_to_fsaverage.html>`_
+method in `neuromaps <https://netneurolab.github.io/neuromaps>`_,
 a Python library specialized for transformations between standardized spaces.
 
-
-This example also shows how fsaverage :term:`meshes <mesh>` of different densities
-compare in nilearn and neuromaps.
+This example also shows how fsaverage :term:`meshes <mesh>`
+of different densities compare in nilearn and neuromaps.
 
 .. admonition:: dataset
 
