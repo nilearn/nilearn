@@ -13,7 +13,10 @@ def test_img_table_checks():
         check_and_load_tables([".csv", ".csv"], "")
     with pytest.raises(
         TypeError,
-        match="can only be a pandas DataFrame, a Path object or a string",
+        match=(
+            r"can only be a dataFrame \(polars or pandas\), "
+            "a Path object or a string"
+        ),
     ):
         check_and_load_tables([[], pd.DataFrame()], "")
     with pytest.raises(

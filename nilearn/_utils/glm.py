@@ -5,15 +5,17 @@ from typing import overload
 import numpy as np
 import pandas as pd
 
+from nilearn._utils.dataframes import is_dataframe, to_pandas
 from nilearn._utils.helpers import stringify_path
+from nilearn.nilearn_typing import DataFrameLike
 
 
 @overload
 def check_and_load_tables(
-    tables_to_check: pd.DataFrame
+    tables_to_check: DataFrameLike
     | str
     | Path
-    | Sequence[str | Path | pd.DataFrame],
+    | Sequence[str | Path | DataFrameLike],
     var_name: str,
 ) -> list[pd.DataFrame]: ...
 
@@ -21,17 +23,17 @@ def check_and_load_tables(
 @overload
 def check_and_load_tables(
     tables_to_check: np.ndarray
-    | Sequence[str | Path | pd.DataFrame | np.ndarray],
+    | Sequence[str | Path | DataFrameLike | np.ndarray],
     var_name: str,
 ) -> list[pd.DataFrame | np.ndarray]: ...
 
 
 def check_and_load_tables(
-    tables_to_check: pd.DataFrame
+    tables_to_check: DataFrameLike
     | str
     | Path
     | np.ndarray
-    | Sequence[str | Path | pd.DataFrame | np.ndarray],
+    | Sequence[str | Path | DataFrameLike | np.ndarray],
     var_name: str,
 ) -> list[pd.DataFrame] | list[pd.DataFrame | np.ndarray]:
     """Load tables.
@@ -43,9 +45,9 @@ def check_and_load_tables(
        Numpy arrays will also be appended as is.
 
     tables_to_check : :obj:`str` or pathlib.Path to a TSV or CSV \
-              or pandas.DataFrame or numpy.ndarray or, \
+              or dataframe or numpy.ndarray or, \
               a list or tuple of str or pathlib.Path to a TSV or CSV \
-              or pandas.DataFrame or numpy.ndarray
+              or dDataframe or numpy.ndarray
               In the case of CSV file,
               the first column is considered to be index column.
               numpy.ndarray will not be appended to the output.
@@ -66,7 +68,7 @@ def check_and_load_tables(
     If a specified path in `tables_to_check`
     cannot be loaded to a pandas.DataFrame.
     """
-    to_check: Sequence[str | Path | pd.DataFrame | np.ndarray]
+    to_check: Sequence[str | Path | DataFrameLike | np.ndarray]
     if isinstance(tables_to_check, Sequence) and not isinstance(
         tables_to_check, str
     ):
@@ -78,9 +80,11 @@ def check_and_load_tables(
     for table_idx, table in enumerate(to_check):
         table = stringify_path(table)
 
-        if not isinstance(table, (str, pd.DataFrame, np.ndarray)):
+        if not is_dataframe(table) and not isinstance(
+            table, (str, np.ndarray)
+        ):
             raise TypeError(
-                f"{var_name} can only be a pandas DataFrame, "
+                f"{var_name} can only be a dataFrame (polars or pandas), "
                 "a Path object or a string, or a numpy array. "
                 f"A {type(table)} was provided at idx {table_idx}"
             )
@@ -88,8 +92,10 @@ def check_and_load_tables(
         if isinstance(table, str):
             loaded = _read_events_table(table)
             tables.append(loaded)
-        elif isinstance(table, (pd.DataFrame, np.ndarray)):
+        elif isinstance(table, np.ndarray):
             tables.append(table)
+        elif is_dataframe(table):
+            tables.append(to_pandas(table))
 
     return tables
 
