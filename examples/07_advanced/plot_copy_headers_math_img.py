@@ -13,7 +13,7 @@ depending on the software used.
 
 .. admonition:: dataset
 
-   This example uses the TODO.
+   This example uses the :ref:`development fMRI dataset <development_dataset>`.
 """
 
 # %%

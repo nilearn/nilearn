@@ -15,17 +15,13 @@ This figure was originally developed in :footcite:t:`Power2017`.
 
     This example uses:
 
-    - the :ref:`ADHD dataset <adhd_dataset>`
+    - the :ref:`ADHD dataset <adhd>`
     - the :ref:`ICBM 152 template <icbm152_2009>`
 """
 
 # %%
 # Fetching data from ADHD dataset
 # -------------------------------
-#
-# For more information
-# see the :ref:`dataset description <adhd_dataset>`.
-#
 from nilearn.datasets import fetch_adhd
 
 adhd_dataset = fetch_adhd()

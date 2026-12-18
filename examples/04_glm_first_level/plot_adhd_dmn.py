@@ -19,7 +19,7 @@ More specifically:
 
 .. admonition:: dataset
 
-    This example uses the :ref:`ADHD dataset <adhd_dataset>`.
+    This example uses the :ref:`ADHD dataset <adhd>`.
 """
 
 import numpy as np

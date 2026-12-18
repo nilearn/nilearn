@@ -2021,6 +2021,9 @@ DATASET_DESCRIPTIONS: dict[str, TypedBunch] = {
             lut=Bunch(type=pd.DataFrame, desc=lut),
         )
     ),
+    "adhd": Bunch(
+        license="Usage is unrestricted for non-commercial research purposes."
+    ),
     "allen_2011_atlas": Bunch(license="unknown"),
     "basc_multiscale_2015_atlas": Bunch(
         content=Bunch(lut=Bunch(type=pd.DataFrame, desc=lut)),

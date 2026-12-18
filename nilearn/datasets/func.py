@@ -201,7 +201,7 @@ def fetch_haxby(  # numpydoc ignore=RT05
 
 
 @fill_doc
-def fetch_adhd(
+def fetch_adhd(  # numpydoc ignore=RT05
     data_dir: DataDir = None,
     resume: Resume = True,
     verbose: Verbose = 1,
@@ -209,7 +209,7 @@ def fetch_adhd(
     """Download one subject from the ADHD :term:`resting-state` dataset.
 
     For more information
-    see the :ref:`dataset description <adhd_dataset>`.
+    see the :ref:`dataset description <adhd>`.
 
     .. nilearn_versionchanged:: 0.15.0
 
@@ -231,14 +231,7 @@ def fetch_adhd(
     data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
-        - 'func': :obj:`str`
-            Path to the functional :term:`resting-state` image.
-
-        - 'confounds': :obj:`str`
-            Path to the CSV file containing the nuisance variables.
-
-        - 't_r': :obj:`float`
-            Repetition time of the functional data.
+        %(adhd_content)s
 
     Notes
     -----
