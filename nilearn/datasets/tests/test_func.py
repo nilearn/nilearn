@@ -6,6 +6,7 @@ import shutil
 import tempfile
 import uuid
 from collections import OrderedDict
+from contextlib import nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -14,6 +15,7 @@ import pytest
 import requests
 from nibabel import Nifti1Image
 from sklearn.utils import Bunch
+from sklearn.utils._testing import ignore_warnings
 
 from nilearn._utils.data_gen import create_fake_bids_dataset
 from nilearn.datasets import fetch_development_fmri, func
@@ -265,15 +267,22 @@ def _adhd_metadata():
     return dict_to_archive({tmp: subs.to_csv(index=False)})
 
 
-@pytest.mark.parametrize("subjects", [None, 9999])
-def test_fetch_adhd_edge_cases(tmp_path, request_mocker, subjects):
+@pytest.mark.parametrize(
+    "subjects, context",
+    [
+        (None, nullcontext()),
+        (9999, pytest.warns(UserWarning, match="there are only 40 subjects")),
+    ],
+)
+def test_fetch_adhd_edge_cases(tmp_path, request_mocker, subjects, context):
     request_mocker.url_mapping["*metadata.tgz"] = _adhd_metadata()
     request_mocker.url_mapping[re.compile(r".*adhd40_([0-9]+)\.tgz")] = (
         _adhd_example_subject
     )
-    func.fetch_adhd(
-        data_dir=tmp_path, n_subjects=subjects, verbose=0, url=None
-    )
+    with context:
+        func.fetch_adhd(
+            data_dir=tmp_path, n_subjects=subjects, verbose=0, url=None
+        )
 
 
 @pytest.mark.parametrize("n_subjects", [12, 40])
@@ -343,15 +352,26 @@ def test_fetch_localizer_contrasts_errors(
         )
 
 
-@pytest.mark.parametrize("subjects", [None, 9999])
+@pytest.mark.parametrize(
+    "subjects, context",
+    [
+        (None, nullcontext()),
+        (
+            9999,
+            pytest.warns(UserWarning, match="Wrong value for 'n_subjects'"),
+        ),
+    ],
+)
 def test_fetch_localizer_contrasts_edge_cases(
     tmp_path,
     localizer_mocker,  # noqa: ARG001
+    context,
     subjects,
 ):
-    func.fetch_localizer_contrasts(
-        ["checkerboard"], n_subjects=subjects, data_dir=tmp_path
-    )
+    with context:
+        func.fetch_localizer_contrasts(
+            ["checkerboard"], n_subjects=subjects, data_dir=tmp_path
+        )
 
 
 def test_fetch_localizer_contrasts(tmp_path, localizer_mocker, capsys):  # noqa: ARG001
@@ -1210,6 +1230,7 @@ def _generate_spm_multimodal(subject_dir=None, n_sessions=2, n_vol=390):
 
 
 @pytest.mark.single_process
+@ignore_warnings(category=UserWarning)
 def test_fetch_spm_multimodal(tmp_path, capsys):
     subject_dir = tmp_path / "spm_multimodal_fmri" / "sub001"
     _generate_spm_multimodal(subject_dir=subject_dir)
@@ -1233,6 +1254,7 @@ def test_fetch_spm_multimodal(tmp_path, capsys):
 
 
 @pytest.mark.single_process
+@ignore_warnings(category=UserWarning)
 def test_fetch_spm_multimodal_missing_data(tmp_path, request_mocker):
     request_mocker.url_mapping[re.compile(r".*multimodal_.*mri.zip")] = (
         _generate_spm_multimodal()

@@ -2,6 +2,7 @@ import string
 
 import numpy as np
 import pandas as pd
+import polars as pl
 import pytest
 from numpy.testing import assert_array_equal
 
@@ -48,6 +49,7 @@ def test_no_label_error(surf_mesh):
         masker.fit()
 
 
+@pytest.mark.ai_generated
 def test_all_labels_masked_error(surf_mesh):
     """Raise an error at fit time all labels are masked by mask_img."""
     label_img = SurfaceImage(
@@ -66,7 +68,8 @@ def test_all_labels_masked_error(surf_mesh):
     )
     masker = SurfaceLabelsMasker(label_img, mask_img=mask_img)
     with pytest.raises(
-        ValueError, match="Image has no label left after masking"
+        ValueError,
+        match="No label left after applying mask to the labels image",
     ):
         masker.fit()
 
@@ -153,7 +156,7 @@ def test_fit_with_lut(surf_label_img, tmp_path):
     Check that lut can be read from:
     - a TSV file (str or path)
     - a CSV file (doc strings only mention TSV but testing for robustness)
-    - a dataframe
+    - a dataframe (polars or pandas)
     """
     lut_df = pd.DataFrame({"index": [0, 1], "name": ["Background", "bar"]})
 
@@ -163,7 +166,13 @@ def test_fit_with_lut(surf_label_img, tmp_path):
     lut_csv = tmp_path / "lut.csv"
     lut_df.to_csv(lut_csv, sep="\t", index=False)
 
-    for lut in [lut_tsv, lut_csv, lut_df, str(lut_tsv)]:
+    for lut in [
+        lut_tsv,
+        lut_csv,
+        lut_df,
+        pl.from_pandas(lut_df),
+        str(lut_tsv),
+    ]:
         masker = SurfaceLabelsMasker(labels_img=surf_label_img, lut=lut).fit()
 
         if isinstance(lut, pd.DataFrame):

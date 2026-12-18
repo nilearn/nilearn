@@ -793,7 +793,9 @@ def test_regions_id_names_with_too_few_labels(affine_eye):
     check_lut(masker, expected_lut)
 
 
-def test_regions_id_names_lut(affine_eye, shape_3d_default):
+def test_regions_id_names_lut(
+    affine_eye, shape_3d_default, to_dataframe_backend
+):
     """Check match between id and names.
 
     Regression test for https://github.com/nilearn/nilearn/issues/5542
@@ -810,7 +812,7 @@ def test_regions_id_names_lut(affine_eye, shape_3d_default):
         data=[[2.0, "B"], [1.0, "A"]],
     )
 
-    masker = NiftiLabelsMasker(atlas, lut=lut)
+    masker = NiftiLabelsMasker(atlas, lut=to_dataframe_backend(lut))
 
     fmri_img, _ = generate_random_img(shape_3d_default, affine=affine_eye)
     signals = masker.fit_transform(fmri_img)

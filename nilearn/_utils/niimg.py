@@ -335,8 +335,13 @@ def img_data_dtype(img):
 
 
 def find_non_empty_maps(maps_data: np.ndarray) -> set[int]:
-    """Return the indices of the maps that contain at least one non-zero."""
-    return {int(i) for i in np.flatnonzero(np.any(maps_data, axis=(0, 1, 2)))}
+    """Return the indices of the maps that contain at least one non-zero.
+
+    Maps are assumed to be along the last dimension of ``maps_data``:
+    this works for 4D volumes and for 2D surface data.
+    """
+    axis = tuple(range(maps_data.ndim - 1))
+    return {int(i) for i in np.flatnonzero(np.any(maps_data, axis=axis))}
 
 
 def apply_mask_to_maps_img(
