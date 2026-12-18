@@ -3,6 +3,7 @@ nilearn.connectome.connectivity_matrices.ConnectivityMatrix class.
 """
 
 import pytest
+from sklearn.covariance import EmpiricalCovariance
 
 from nilearn._estimator_checks.tests.test_base import (
     ATestNilearnBaseEstimator,
@@ -20,7 +21,10 @@ class TestConnectivityMeasure(
     nilearn.connectome.connectivity_matrices.ConnectivityMeasure class.
     """
 
-    estimator_list = (ConnectivityMeasure(),)
+    estimator_list = (
+        ConnectivityMeasure(),
+        ConnectivityMeasure(cov_estimator=EmpiricalCovariance()),
+    )
 
     @classmethod
     def expected_failed_checks(cls) -> dict[str, str]:
@@ -43,3 +47,8 @@ class TestConnectivityMeasure(
     def estimator(self) -> ConnectivityMeasure:
         """Return ConnectivityMeasure instance."""
         return ConnectivityMeasure()
+
+    def test_sklearn_tags(self, estimator) -> None:
+        """Test if the estimator has expected tags and corresponding values."""
+        ATestNilearnBaseEstimator.test_sklearn_tags(self, estimator)
+        ATestTransformerMixin.test_sklearn_tags(self, estimator)
