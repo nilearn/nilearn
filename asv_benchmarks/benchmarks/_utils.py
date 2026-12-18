@@ -86,6 +86,31 @@ def generate_fake_fmri(
     return (Nifti1Image(fmri, affine), Nifti1Image(mask, affine))
 
 
+def generate_timeseries(
+    n_timepoints: int,
+    n_features: int,
+) -> np.ndarray:
+    """Generate some random timeseries.
+
+    adapted from nilearn._utils.data_gen.generate_timeseries
+
+    Parameters
+    ----------
+    n_timepoints : :obj:`int`
+        Number of timepoints
+
+    n_features : :obj:`int`
+        Number of features
+
+    Returns
+    -------
+    :obj:`numpy.ndarray` of shape (n_timepoints, n_features)
+        Generated time series.
+    """
+    rng = _rng()
+    return rng.standard_normal((n_timepoints, n_features))
+
+
 def generate_regions_ts(n_features: int, n_regions: int):
     """Generate some regions as timeseries.
 
