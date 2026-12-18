@@ -45,7 +45,11 @@ from nilearn.maskers import (
     SurfaceMasker,
 )
 from nilearn.maskers.masker_validation import check_embedded_masker
-from nilearn.nilearn_typing import NiimgLike, SingleConfound, TableLike
+from nilearn.nilearn_typing import (
+    DataFrameLike,
+    NiimgLike,
+    SingleConfound,
+)
 from nilearn.signal import row_sum_of_squares
 from nilearn.surface import SurfaceImage
 from nilearn.utils.tags import InputTags
@@ -154,7 +158,7 @@ def _fast_svd(X, n_components, random_state=None):
 def _mask_and_reduce(
     masker,
     imgs,
-    confounds: Sequence[SingleConfound | None],
+    confounds: Sequence[SingleConfound | DataFrameLike | None],
     reduction_ratio="auto",
     n_components=None,
     random_state=None,
@@ -269,8 +273,9 @@ def _mask_and_reduce_single(
     masker,
     img,
     confound: SingleConfound
-    | list[SingleConfound]
-    | tuple[SingleConfound]
+    | DataFrameLike
+    | list[SingleConfound | DataFrameLike]
+    | tuple[SingleConfound | DataFrameLike]
     | None,
     reduction_ratio=None,
     n_samples=None,
@@ -464,12 +469,12 @@ class _BaseDecomposition(CacheMixin, TransformerMixin, NilearnBaseEstimator):
     def _sanitize_confounds(
         self,
         confounds: SingleConfound
-        | TableLike
-        | Sequence[SingleConfound | TableLike | None]
+        | DataFrameLike
+        | Sequence[SingleConfound | DataFrameLike | None]
         | None,
         imgs,
-    ) -> Sequence[SingleConfound | TableLike | None]:
-        confounds_sequence: Sequence[SingleConfound | None]
+    ) -> Sequence[SingleConfound | DataFrameLike | None]:
+        confounds_sequence: Sequence[SingleConfound | DataFrameLike | None]
         if confounds is None:
             confounds_sequence = [None] * len(imgs)
         elif isinstance(confounds, Sequence) and not isinstance(
@@ -487,8 +492,8 @@ class _BaseDecomposition(CacheMixin, TransformerMixin, NilearnBaseEstimator):
         imgs,
         y: None = None,
         confounds: SingleConfound
-        | TableLike
-        | Sequence[SingleConfound | TableLike | None]
+        | DataFrameLike
+        | Sequence[SingleConfound | DataFrameLike | None]
         | None = None,
     ) -> Self:
         """Compute the mask and the components across subjects.
@@ -642,8 +647,8 @@ class _BaseDecomposition(CacheMixin, TransformerMixin, NilearnBaseEstimator):
         self,
         imgs,
         confounds: SingleConfound
-        | TableLike
-        | Sequence[SingleConfound | TableLike | None]
+        | DataFrameLike
+        | Sequence[SingleConfound | DataFrameLike | None]
         | None = None,
     ):
         """Project the data into a reduced representation.
@@ -731,8 +736,8 @@ class _BaseDecomposition(CacheMixin, TransformerMixin, NilearnBaseEstimator):
         imgs,
         y: None = None,
         confounds: SingleConfound
-        | TableLike
-        | Sequence[SingleConfound | TableLike | None]
+        | DataFrameLike
+        | Sequence[SingleConfound | DataFrameLike | None]
         | None = None,
         per_component: bool = False,
     ):

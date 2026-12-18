@@ -8,6 +8,10 @@
 #    This workflow can be controlled if your commit message contains:
 #
 #    - ``[skip test]`` skip this workflow.
+#    - ``[full test]`` run the whole test suite.
+#      By default, on pull requests, only the tests of the subpackages
+#      affected by the changes are run
+#      (see ``build_tools/github/restrict_tests_to_run.py``).
 #
 # Uploads as artifacts:
 #
