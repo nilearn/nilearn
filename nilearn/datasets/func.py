@@ -1640,123 +1640,14 @@ def fetch_megatrawls_netmats(
     )
 
 
-def nki_ids():
-    """Return the subject ids of the NKI dataset."""
-    return [
-        "A00028185",
-        "A00033747",
-        "A00035072",
-        "A00035827",
-        "A00035840",
-        "A00037112",
-        "A00037511",
-        "A00038998",
-        "A00039391",
-        "A00039431",
-        "A00039488",
-        "A00040524",
-        "A00040623",
-        "A00040944",
-        "A00043299",
-        "A00043520",
-        "A00043677",
-        "A00043722",
-        "A00045589",
-        "A00050998",
-        "A00051063",
-        "A00051064",
-        "A00051456",
-        "A00051457",
-        "A00051477",
-        "A00051513",
-        "A00051514",
-        "A00051517",
-        "A00051528",
-        "A00051529",
-        "A00051539",
-        "A00051604",
-        "A00051638",
-        "A00051658",
-        "A00051676",
-        "A00051678",
-        "A00051679",
-        "A00051726",
-        "A00051774",
-        "A00051796",
-        "A00051835",
-        "A00051882",
-        "A00051925",
-        "A00051927",
-        "A00052070",
-        "A00052117",
-        "A00052118",
-        "A00052126",
-        "A00052180",
-        "A00052197",
-        "A00052214",
-        "A00052234",
-        "A00052307",
-        "A00052319",
-        "A00052499",
-        "A00052502",
-        "A00052577",
-        "A00052612",
-        "A00052639",
-        "A00053202",
-        "A00053369",
-        "A00053456",
-        "A00053474",
-        "A00053546",
-        "A00053576",
-        "A00053577",
-        "A00053578",
-        "A00053625",
-        "A00053626",
-        "A00053627",
-        "A00053874",
-        "A00053901",
-        "A00053927",
-        "A00053949",
-        "A00054038",
-        "A00054153",
-        "A00054173",
-        "A00054358",
-        "A00054482",
-        "A00054532",
-        "A00054533",
-        "A00054534",
-        "A00054621",
-        "A00054895",
-        "A00054897",
-        "A00054913",
-        "A00054929",
-        "A00055061",
-        "A00055215",
-        "A00055352",
-        "A00055353",
-        "A00055542",
-        "A00055738",
-        "A00055763",
-        "A00055806",
-        "A00056097",
-        "A00056098",
-        "A00056164",
-        "A00056372",
-        "A00056452",
-        "A00056489",
-        "A00056949",
-    ]
-
-
 @fill_doc
 def fetch_surf_nki_enhanced(  # numpydoc ignore=RT05
-    n_subjects: NSubject = 10,
     data_dir: DataDir = None,
-    url: Url = None,
     resume: Resume = True,
     verbose: Verbose = 1,
 ) -> TypedBunch[str, Any]:
-    """Download and load the NKI enhanced :term:`resting-state` dataset, \
+    """Download one subject \
+    from the NKI enhanced :term:`resting-state` dataset, \
     preprocessed and projected to the fsaverage5 space surface.
 
     For more information
@@ -1764,15 +1655,16 @@ def fetch_surf_nki_enhanced(  # numpydoc ignore=RT05
 
     .. nilearn_versionadded:: 0.3
 
+    .. nilearn_versionchanged:: 0.15.0
+
+        The fetcher now fetches a single subject from Zenodo.
+        In consequence,
+        the parameters ``url`` and ``n_subjects`` were removed.
+        The fetcher does not return phenotypic data anymore.
+
     Parameters
     ----------
-    %(n_subjects)s
-        A maximum of 102 subjects are available.
-        By default, 10 subjects will be loaded.
-
     %(data_dir)s
-
-    %(url)s
 
     %(resume)s
 
@@ -1798,87 +1690,28 @@ def fetch_surf_nki_enhanced(  # numpydoc ignore=RT05
     """
     check_params(locals())
 
-    if url is None:
-        url = "https://www.nitrc.org/frs/download.php/"
-
-    # Preliminary checks and declarations
     dataset_name = "nki"
     data_dir = get_dataset_dir(
         dataset_name, data_dir=data_dir, verbose=verbose
     )
 
-    nitrc_ids = range(8260, 8464)
-    all_ids = nki_ids()
-    max_subjects = len(all_ids)
-    n_subjects = _validate_subjects(
-        n_subjects,
-        max_subjects,
-        warning_message=f"Warning: there are only {max_subjects} subjects.",
-    )
-    subject_indices = n_subjects
-    ids = [all_ids[index] for index in subject_indices]
-
-    # First, get the metadata
-    phenotypic_file = "NKI_enhanced_surface_phenotypics.csv"
-    phenotypic = (
-        phenotypic_file,
-        url + "8470/pheno_nki_nilearn.csv",
-        {"move": phenotypic_file},
-    )
-
-    phenotypic = fetch_files(
-        data_dir, [phenotypic], resume=resume, verbose=verbose
-    )[0]
-
-    # Load the CSV file
-    phenotypic_df = pd.read_csv(
-        phenotypic,
-        header=1,
-        names=["Subject", "Age", "Dominant Hand", "Sex"],
-    )
-
-    # Keep phenotypic information for selected subjects
-    mask = phenotypic_df["Subject"].apply(lambda x: str(x) in ids)
-    phenotypic_df = phenotypic_df[mask]
-
-    # Download subjects' datasets
-    func_right = []
-    func_left = []
-    for subject_index, ids_i in zip(subject_indices, ids, strict=True):
-        archive = f"{url}%i{os.sep}%s_%s_preprocessed_fsaverage5_fwhm6.gii"
-        func = f"%s{os.sep}%s_%s_preprocessed_fwhm6.gii"
-        rh = fetch_files(
-            data_dir,
-            [
-                (
-                    func % (ids_i, ids_i, "right"),
-                    archive % (nitrc_ids[2 * subject_index + 1], ids_i, "rh"),
-                    {"move": func % (ids_i, ids_i, "right")},
-                )
-            ],
-            resume=resume,
-            verbose=verbose,
+    files = [
+        (
+            f"A00028185_{hemi}_preprocessed_fwhm6.gii",
+            zenodo_url(
+                record=25386681,
+                file=f"A00028185_{hemi}_preprocessed_fwhm6.gii",
+            ),
+            {"move": f"A00028185_{hemi}_preprocessed_fwhm6.gii"},
         )
-        lh = fetch_files(
-            data_dir,
-            [
-                (
-                    func % (ids_i, ids_i, "left"),
-                    archive % (nitrc_ids[2 * subject_index], ids_i, "lh"),
-                    {"move": func % (ids_i, ids_i, "left")},
-                )
-            ],
-            resume=resume,
-            verbose=verbose,
-        )
+        for hemi in ["left", "right"]
+    ]
 
-        func_right.append(rh[0])
-        func_left.append(lh[0])
+    files = fetch_files(data_dir, files, resume=resume, verbose=verbose)
 
     return Bunch(
-        func_left=func_left,
-        func_right=func_right,
-        phenotypic=phenotypic_df,
+        func_left=files[0],
+        func_right=files[1],
         description=Description.from_registry(dataset_name),
     )
 
@@ -1889,18 +1722,22 @@ def load_nki(
     mesh_type: Literal[
         "pial", "white_matter", "inflated", "sphere", "flat"
     ] = "pial",
-    n_subjects: NSubject = 1,
     data_dir: DataDir = None,
-    url: Url = None,
     resume: Resume = True,
     verbose: Verbose = 1,
-) -> list[SurfaceImage]:
-    """Load NKI enhanced surface data into a surface object.
+) -> SurfaceImage:
+    """Load one subject of the NKI enhanced surface data into a surface object.
 
     For more information
     see the :ref:`dataset description <nki>`.
 
     .. nilearn_versionadded:: 0.11.0
+
+    .. nilearn_versionchanged:: 0.15.0
+
+        The fetcher now fetches a single subject from Zenodo.
+        In consequence,
+        the parameters ``url`` and ``n_subjects`` were removed.
 
     Parameters
     ----------
@@ -1917,13 +1754,7 @@ def load_nki(
          - ``"sphere"``
          - ``"flat"``
 
-    %(n_subjects)s
-        A maximum of 102 subjects are available.
-        By default, 1 subjects will be loaded.
-
     %(data_dir)s
-
-    %(url)s
 
     %(resume)s
 
@@ -1931,8 +1762,7 @@ def load_nki(
 
     Returns
     -------
-    list of SurfaceImage objects
-        One image per subject.
+    A SurfaceImage object.
     """
     check_params(locals())
     check_parameter_in_allowed(mesh_type, ALLOWED_MESH_TYPES, "mesh_type")
@@ -1940,33 +1770,18 @@ def load_nki(
     fsaverage = load_fsaverage(mesh=mesh, data_dir=data_dir)
 
     nki_dataset = fetch_surf_nki_enhanced(
-        n_subjects=n_subjects,
         data_dir=data_dir,
-        url=url,
         resume=resume,
         verbose=verbose,
     )
 
-    images = []
-    total_subjects = len(nki_dataset["func_left"])
-    for i, (left, right) in enumerate(
-        zip(nki_dataset["func_left"], nki_dataset["func_right"], strict=False),
-        start=1,
-    ):
-        logger.log(
-            f"Loading subject {i} of {total_subjects}.", verbose=verbose
-        )
-
-        img = SurfaceImage(
-            mesh=fsaverage[mesh_type],
-            data={
-                "left": left,
-                "right": right,
-            },
-        )
-        images.append(img)
-
-    return images
+    return SurfaceImage(
+        mesh=fsaverage[mesh_type],
+        data={
+            "left": nki_dataset["func_left"],
+            "right": nki_dataset["func_right"],
+        },
+    )
 
 
 @fill_doc

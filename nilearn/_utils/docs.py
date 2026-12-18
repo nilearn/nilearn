@@ -2063,9 +2063,11 @@ DATASET_DESCRIPTIONS: dict[str, TypedBunch] = {
     "neurovault_ids": Bunch(
         license="All data are distributed under the CC0 license."
     ),
-    "nki": Bunch(),
+    "nki": Bunch(
+        license="Provided under data usage agreement: see https://fcon_1000.projects.nitrc.org/indi/enhanced/access.html."
+    ),
     "oasis_vbm": Bunch(
-        license="Provided under an open access data use agreement (DUA)."
+        license="Provided under an open access data usage agreement (DUA)."
     ),
     "pauli_2017_atlas": Bunch(
         content=Bunch(lut=Bunch(type=pd.DataFrame, desc=lut)),

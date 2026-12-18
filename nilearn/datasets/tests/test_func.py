@@ -690,51 +690,30 @@ def test_fetch_megatrawls_netmats(tmp_path, capsys):
 
 
 def test_fetch_surf_nki_enhanced(tmp_path, request_mocker, capsys):
-    ids = np.asarray(
-        [
-            "A00028185",
-            "A00035827",
-            "A00037511",
-            "A00039431",
-            "A00033747",
-            "A00035840",
-            "A00038998",
-            "A00035072",
-            "A00037112",
-            "A00039391",
-        ],
-        dtype="U9",
-    )
-    age = np.ones(len(ids), dtype="<f8")
-    hand = np.asarray(len(ids) * ["x"], dtype="U1")
-    sex = np.asarray(len(ids) * ["x"], dtype="U1")
-    pheno_data = pd.DataFrame(
-        OrderedDict([("id", ids), ("age", age), ("hand", hand), ("sex", sex)])
-    )
-    request_mocker.url_mapping["*pheno_nki_nilearn.csv"] = pheno_data.to_csv(
-        index=False
-    )
+    """Check that one file per hemisphere is downloaded and properly named."""
+    # give each hemisphere its own content to make sure they are not swapped
+    for hemi in ("left", "right"):
+        request_mocker.url_mapping[f"*{hemi}_preprocessed_fwhm6.gii/*"] = hemi
+
     nki_data = func.fetch_surf_nki_enhanced(data_dir=tmp_path)
 
     assert isinstance(nki_data, Bunch)
     check_type_fetcher(nki_data)
-    assert len(nki_data.func_left) == 10
-    assert len(nki_data.func_right) == 10
-    assert isinstance(nki_data.phenotypic, pd.DataFrame)
-    assert nki_data.phenotypic.shape == (9, 4)
+    assert request_mocker.url_count == 2
 
-    selected_data = func.fetch_surf_nki_enhanced(
-        n_subjects=(2, 3), data_dir=tmp_path
-    )
-    assert [Path(path).parent.name for path in selected_data.func_left] == [
-        func.nki_ids()[1],
-        func.nki_ids()[2],
-    ]
-    assert selected_data.phenotypic.shape == (2, 4)
+    for hemi in ("left", "right"):
+        file = Path(nki_data[f"func_{hemi}"])
+        assert file == (
+            tmp_path / "nki" / f"A00028185_{hemi}_preprocessed_fwhm6.gii"
+        )
+        assert file.read_text() == hemi
 
     check_fetcher_verbosity(
         func.fetch_surf_nki_enhanced, capsys, data_dir=tmp_path
     )
+
+    # files already on disk are not downloaded again
+    assert request_mocker.url_count == 2
 
 
 def test_load_nki_error():

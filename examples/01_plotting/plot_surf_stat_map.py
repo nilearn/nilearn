@@ -45,16 +45,13 @@ from nilearn.datasets import (
 )
 from nilearn.surface import SurfaceImage
 
-# The nki list contains a SurfaceImage instance
-# with fsaverage_meshes pial meshes
-# for each subject.
+# The nki contains a SurfaceImage instance
+# with fsaverage_meshes pial meshes.
 fsaverage_mesh = "fsaverage5"
 surf_img_nki = load_nki(
     mesh=fsaverage_mesh,
     mesh_type="pial",
-    n_subjects=1,
-)[0]
-
+)
 
 # Get fsaverage meshes and Destrieux parcellation
 fsaverage_meshes = load_fsaverage(mesh=fsaverage_mesh)

@@ -10,12 +10,13 @@ and :func:`nilearn.datasets.load_nki`.
 
 Notes
 -----
-Enhanced Nathan Kline Institute-Rockland Sample resting state fMRI data
-(TR=645ms) of 102 subjects, preprocessed and projected to the fsaverage5 surface
+Nathan Kline Institute-Rockland Sample resting state fMRI data
+(TR=645ms) of single subject, preprocessed and projected to the fsaverage5 surface
 according to https://github.com/fliem/nki_nilearn.
-Contains phenotypical metadata.
 
-Direct download link: http://fcon_1000.projects.nitrc.org/indi/enhanced/.
+Original download link: http://fcon_1000.projects.nitrc.org/indi/enhanced/.
+
+A single subject was moved to Zenodo
 
 See :footcite:t:`Nooner2012`.
 

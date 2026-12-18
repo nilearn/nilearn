@@ -32,10 +32,10 @@ This shows:
 # %%
 # Masking and plotting surface images
 # -----------------------------------
-# Here we load the NKI dataset
+# Here we load a subject from the NKI dataset
 # as a list of :class:`~nilearn.surface.SurfaceImage`.
 # Then we extract data with a masker and
-# compute the mean image across time points for the first subject.
+# compute the mean image across time points.
 # We then plot the mean image.
 import matplotlib.pyplot as plt
 import numpy as np
@@ -48,7 +48,7 @@ from nilearn.image import threshold_img
 from nilearn.maskers import SurfaceMasker
 from nilearn.plotting import plot_matrix, plot_surf, show
 
-surf_img_nki = load_nki()[0]
+surf_img_nki = load_nki()
 print(f"NKI image: {surf_img_nki}")
 
 masker = SurfaceMasker(verbose=1, smoothing_fwhm=3)
