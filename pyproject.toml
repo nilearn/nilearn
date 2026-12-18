@@ -376,9 +376,21 @@ filterwarnings = [
     'ignore:.*you are using the.*:UserWarning',
     # ignoring warnings from pytest-reporter-html1 when rendering docstrings
     # with docutils>=0.22 in the HTML test report
-    'ignore:Argument "writer_name" will be removed:PendingDeprecationWarning'
-    # PyparsingDeprecationWarning is ignored in nilearn/conftest.py
-    # only when pyparsing is installed and defines it
+    'ignore:Argument "writer_name" will be removed:PendingDeprecationWarning',
+    # The 2 filters below must be set here and not in nilearn/conftest.py:
+    # the warnings are thrown when matplotlib is imported by conftest.py
+    # or during test collection.
+    #
+    # TODO (matplotlib) remove when bumping the minimum version
+    # ignoring PyparsingDeprecationWarning thrown by old matplotlib
+    # using recent pyparsing.
+    # Filtering by message as pytest errors on categories it cannot import
+    # (pyparsing not installed or too old to define that warning).
+    "ignore:'\\w+' (argument is )?deprecated.* use '\\w+':DeprecationWarning",
+    # TODO (sklearn) remove when bumping the minimum version
+    # ignoring PytestRemovedIn10Warning: old versions of sklearn
+    # pass a generator to pytest in parametrize_with_checks
+    'ignore:Passing a non-Collection iterable to parametrize[\s\S]*test_check_estimator_sklearn:DeprecationWarning'
 ]
 junit_family = "xunit2"
 log_cli_level = "INFO"
@@ -500,7 +512,6 @@ max-complexity = 23
 "nilearn/glm/tests/test_contrasts.py" = ["D103"]  # 17 errors to fix
 "nilearn/glm/tests/test_design_matrix.py" = ["D103"]  # 22 errors to fix
 "nilearn/glm/tests/test_second_level.py" = ["D103"]  # 17 errors to fix
-"nilearn/image/tests/test_image.py" = ["D103"]  # 37 errors to fix
 "nilearn/image/tests/test_resampling.py" = ["D103"]  # 29 errors to fix
 "nilearn/surface/tests/test_surface.py" = ["D103"]  # 44 errors to fix
 

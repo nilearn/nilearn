@@ -235,7 +235,7 @@ class NiftiLabelsMasker(_LabelMaskerMixin, BaseMasker):
         self,
         labels_img: NiimgLike | None = None,
         labels: list[str] | None = None,
-        lut: TableLike | None = None,
+        lut: TableLike | DataFrameLike | None = None,
         background_label: int | float = 0,
         mask_img: NiimgLike | None = None,
         smoothing_fwhm: SmoothingFwhm = None,
