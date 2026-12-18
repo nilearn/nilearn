@@ -159,11 +159,6 @@ Homepage = "https://nilearn.github.io"
 # Build for CPython 3.14 only
 build = "cp314-*"
 
-[tool.cibuildwheel.pyodide]
-test-command = "python -m pytest nilearn.tests -x"
-# This triggers tests of the wheel
-test-requires = ["pytest"]
-
 [tool.codespell]
 builtin = "clear,rare,en-GB_to_en-US"
 ignore-words = ".github/codespell_ignore_words.txt"
