@@ -14,7 +14,10 @@ def test_modes_in_random_walker_spacing(rng):
     """Smoke test for spacing in random_walker."""
     img = rng.standard_normal(size=(30, 30, 30))
     labels = np.zeros_like(img)
-    random_walker(img, labels, beta=90, spacing=(3, 3, 3))
+    with pytest.warns(
+        UserWarning, match="Random walker received no seed label"
+    ):
+        random_walker(img, labels, beta=90, spacing=(3, 3, 3))
 
 
 def test_modes_in_random_walker(rng):
@@ -53,7 +56,11 @@ def test_isolated_pixel(rng):
     expected = np.array(
         [[0.0, -1.0, -1.0], [-1.0, -1.0, -1.0], [-1.0, -1.0, 1.0]]
     )
-    np.testing.assert_array_equal(expected, random_walker(data, labels))
+    with pytest.warns(
+        UserWarning, match="Random walker only segments unlabeled areas"
+    ):
+        found_labels = random_walker(data, labels)
+    np.testing.assert_array_equal(found_labels, expected)
 
 
 def test_isolated_seed(rng):
@@ -87,19 +94,30 @@ def test_trivial_cases():
     labels = np.ones((10, 10, 10))
 
     # It returns same labels which are provided
-    pass_through = random_walker(img, labels)
+    with pytest.warns(
+        UserWarning, match="Random walker only segments unlabeled areas"
+    ):
+        pass_through = random_walker(img, labels)
     np.testing.assert_array_equal(pass_through, labels)
 
     # When there is no seed
     # Case 1: only masked pixels
     labels = -np.ones((10, 10, 10))
     # It returns the labels
-    np.testing.assert_array_equal(random_walker(img, labels), labels)
+    with pytest.warns(
+        UserWarning, match="Random walker only segments unlabeled areas"
+    ):
+        found_labels = random_walker(img, labels)
+    np.testing.assert_array_equal(found_labels, labels)
 
     # Case 2: only unlabeled pixels
     labels = np.zeros((10, 10, 10))
     # It return the labels
-    np.testing.assert_array_equal(random_walker(img, labels), labels)
+    with pytest.warns(
+        UserWarning, match="Random walker received no seed label"
+    ):
+        found_labels = random_walker(img, labels)
+    np.testing.assert_array_equal(found_labels, labels)
 
 
 def test_bad_inputs(rng):

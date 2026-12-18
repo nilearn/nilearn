@@ -770,7 +770,7 @@ mask : Niimg-like object,  :obj:`~nilearn.maskers.MultiNiftiMasker` or \
 """
 
 # masker_lut
-docdict["masker_lut"] = """lut : :obj:`pandas.DataFrame` or :obj:`str` \
+docdict["masker_lut"] = """lut : DataFrame (pandas or polars) or :obj:`str` \
             or :obj:`pathlib.Path` to a TSV file or None, default=None
         Mutually exclusive with ``labels``.
         Act as a look up table (lut)

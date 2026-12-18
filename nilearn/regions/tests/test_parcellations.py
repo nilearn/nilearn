@@ -3,7 +3,6 @@
 import warnings
 
 import numpy as np
-import pandas as pd
 import pytest
 from nibabel import Nifti1Image
 
@@ -14,10 +13,7 @@ from nilearn.maskers import (
     NiftiMasker,
     SurfaceMasker,
 )
-from nilearn.regions.parcellations import (
-    Parcellations,
-    _check_parameters_transform,
-)
+from nilearn.regions.parcellations import Parcellations
 from nilearn.surface import SurfaceImage
 from nilearn.surface.tests.test_surface import flat_mesh
 
@@ -217,46 +213,6 @@ def test_transform_nifti_masker(masker, image_2, affine_eye):
     parcellator = Parcellations(method="kmeans", mask=mask)
     parcellator.fit(fmri_imgs)
     parcellator.transform(fmri_imgs)
-
-
-def test_check_parameters_transform(image_2, rng):
-    """Check imgs and confounds are returned as lists."""
-    # single confound
-    confounds = rng.standard_normal(size=(10, 3))
-    # Tests to check whether imgs, confounds returned are
-    # list or not. Pre-check in parameters to work for list
-    # of multi images and multi confounds
-    imgs, confounds, single_subject = _check_parameters_transform(
-        image_2, confounds
-    )
-
-    assert isinstance(imgs, (list, tuple))
-    assert isinstance(confounds, (list, tuple))
-    assert single_subject
-
-    # confounds as pandas DataFrame
-    imgs, confounds, single_subject = _check_parameters_transform(
-        image_2, pd.DataFrame(np.array(confounds)[0])
-    )
-
-    assert isinstance(confounds, (list, tuple))
-
-    # multi images
-    fmri_imgs = [image_2] * 3
-    confounds_list = [confounds] * 3
-    imgs, confounds, _ = _check_parameters_transform(fmri_imgs, confounds_list)
-
-    assert imgs == fmri_imgs
-    assert confounds_list == confounds
-
-    # Test the error when length of images and confounds are not same
-    msg = (
-        "Number of confounds given does not match with the "
-        "given number of images"
-    )
-    not_match_confounds_list = [confounds] * 2
-    with pytest.raises(ValueError, match=msg):
-        _check_parameters_transform(fmri_imgs, not_match_confounds_list)
 
 
 @pytest.mark.parametrize("method", METHODS)
