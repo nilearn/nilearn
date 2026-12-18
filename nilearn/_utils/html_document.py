@@ -166,11 +166,11 @@ class HTMLDocument:
 
         Parameters
         ----------
-        width : :obj:`int`
-            New width of the document.
+        width : :obj:`int`, :obj:`str`
+            New width of the document as integer or a percentage string.
 
-        height : :obj:`int`
-            New height of the document.
+        height : :obj:`int`, :obj:`str`
+            New height of the document as integer or a percentage string.
         """
         self.width = width
         self.height = height
