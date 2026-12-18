@@ -158,7 +158,7 @@ class GLMReportMixin(ReportMixin):
         plot_type: Literal["slice", "glass"] = "slice",
         cut_coords=None,
         display_mode=None,
-        report_dims: tuple[int, int] | None = None,
+        report_dims: tuple[int | str, int | str] | None = None,
     ) -> HTMLReport:
         """Generate an HTML report which shows all important aspects of a
         fitted :term:`GLM`.
@@ -292,8 +292,11 @@ class GLMReportMixin(ReportMixin):
             'ortho', 'x', 'y', 'z', 'xz', 'yx', 'yz',
             'l', 'r', 'lr', 'lzr', 'lyr', 'lzry', 'lyrz'.
 
-        report_dims : Sequence[:obj:`int`, :obj:`int`] or None, default=None
-            Specifies width, height (in pixels) of report window.
+        report_dims : Sequence[:obj:`int`, :obj:`int`], \
+                      Sequence[:obj:`str`, :obj:`str`], default=None
+            Specifies width, height (in pixels) of report window as a positive
+            integer or a string containing positive integer value possibly
+            followed by ``%``.
 
             Can also be set after report generation by calling
             ``report.resize(width, height)``.
