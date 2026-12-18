@@ -96,7 +96,7 @@ def main(args=sys.argv) -> None:
     )
     _fetch(datasets.fetch_openneuro_dataset, urls=urls)
 
-    _fetch(datasets.fetch_adhd, n_subjects=1)
+    _fetch(datasets.fetch_adhd)
     _fetch(datasets.fetch_development_fmri, n_subjects=60)
     _fetch(datasets.fetch_fiac_first_level)
     _fetch(datasets.fetch_oasis_vbm, n_subjects=100)

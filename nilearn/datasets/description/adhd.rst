@@ -11,13 +11,7 @@ Notes
 -----
 Part of the 1000 Functional Connectome Project.
 
-Phenotypic information includes: diagnostic status, dimensional ADHD symptom measures,
-age, sex, intelligence quotient (IQ) and lifetime medication status.
-
-Preliminary quality control assessments (usable vs. questionable) based upon
-visual timeseries inspection are included for all :term:`resting-state` :term:`fMRI` scans.
-
-Includes preprocessed data from 40 participants.
+Includes preprocessed data from a single participant (``0010042``), hosted on Zenodo.
 
 Project was coordinated by Michael P. Milham.
 
@@ -28,9 +22,9 @@ See :footcite:t:`ADHDdataset`.
 
 Content
 -------
-    :'func': Nifti images of the :term:`resting-state` data
-    :'phenotypic': Explanations of preprocessing steps
-    :'confounds': CSV files containing the nuisance variables
+    :'func': Path to the Nifti image of the :term:`resting-state` data
+    :'confounds': Path to the CSV file containing the nuisance variables
+    :'t_r': Repetition time of the functional data
 
 References
 ----------

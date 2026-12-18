@@ -28,12 +28,7 @@ This figure was originally developed in :footcite:t:`Power2017`.
 #
 from nilearn.datasets import fetch_adhd
 
-adhd_dataset = fetch_adhd(n_subjects=1)
-
-# Print basic information on the dataset
-print(
-    f"First subject functional nifti image (4D) is at: {adhd_dataset.func[0]}"
-)
+adhd_dataset = fetch_adhd()
 
 # %%
 # Deriving a mask
@@ -42,7 +37,7 @@ print(
 # Build an EPI-based mask because we have no anatomical data
 from nilearn import masking
 
-mask_img = masking.compute_epi_mask(adhd_dataset.func[0])
+mask_img = masking.compute_epi_mask(adhd_dataset.func)
 
 # %%
 # Visualizing global patterns over time
@@ -52,7 +47,7 @@ import matplotlib.pyplot as plt
 from nilearn.plotting import plot_carpet, show
 
 plot_carpet(
-    adhd_dataset.func[0],
+    adhd_dataset.func,
     mask_img,
     t_r=adhd_dataset.t_r,
     title="global patterns over time",
@@ -125,7 +120,7 @@ show()
 fig, ax = plt.subplots(figsize=(12, 10))
 
 display = plot_carpet(
-    adhd_dataset.func[0],
+    adhd_dataset.func,
     discrete_atlas_img,
     t_r=adhd_dataset.t_r,
     mask_labels=map_labels,

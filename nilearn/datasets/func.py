@@ -200,74 +200,27 @@ def fetch_haxby(  # numpydoc ignore=RT05
     )
 
 
-def adhd_ids():
-    """Return subject ids for the ADHD dataset."""
-    return [
-        "0010042",
-        "0010064",
-        "0010128",
-        "0021019",
-        "0023008",
-        "0023012",
-        "0027011",
-        "0027018",
-        "0027034",
-        "0027037",
-        "1019436",
-        "1206380",
-        "1418396",
-        "1517058",
-        "1552181",
-        "1562298",
-        "1679142",
-        "2014113",
-        "2497695",
-        "2950754",
-        "3007585",
-        "3154996",
-        "3205761",
-        "3520880",
-        "3624598",
-        "3699991",
-        "3884955",
-        "3902469",
-        "3994098",
-        "4016887",
-        "4046678",
-        "4134561",
-        "4164316",
-        "4275075",
-        "6115230",
-        "7774305",
-        "8409791",
-        "8697774",
-        "9744150",
-        "9750701",
-    ]
-
-
 @fill_doc
 def fetch_adhd(
-    n_subjects: NSubject = 30,
     data_dir: DataDir = None,
-    url: Url = None,
     resume: Resume = True,
     verbose: Verbose = 1,
 ) -> TypedBunch[str, Any]:
-    """Download and load the ADHD :term:`resting-state` dataset.
+    """Download one subject from the ADHD :term:`resting-state` dataset.
 
     For more information
     see the :ref:`dataset description <adhd_dataset>`.
 
+    .. nilearn_versionchanged:: 0.15.0
+
+        The fetcher now fetches a single subject from Zenodo.
+        In consequence,
+        the parameters ``url`` and ``n_subjects`` were removed.
+        The fetcher does not return phenotypic data anymore.
+
     Parameters
     ----------
-    %(n_subjects)s
-        A maximum of 40 subjects are available.
-        By default, 30 subjects will be loaded.
-
     %(data_dir)s
-
-    %(url)s
 
     %(resume)s
 
@@ -278,14 +231,11 @@ def fetch_adhd(
     data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
-        - 'func':
-            Paths to functional :term:`resting-state` images
+        - 'func': :obj:`str`
+            Path to the functional :term:`resting-state` image.
 
-        - 'phenotypic': pd.dataframe
-            explanations of preprocessing steps
-
-        - 'confounds':
-            CSV files containing the nuisance variables
+        - 'confounds': :obj:`str`
+            Path to the CSV file containing the nuisance variables.
 
         - 't_r': :obj:`float`
             Repetition time of the functional data.
@@ -296,83 +246,25 @@ def fetch_adhd(
     """
     check_params(locals())
 
-    if url is None:
-        url = "https://www.nitrc.org/frs/download.php/"
-
-    # Preliminary checks and declarations
     dataset_name = "adhd"
     data_dir = get_dataset_dir(
         dataset_name, data_dir=data_dir, verbose=verbose
     )
-    all_ids = adhd_ids()
-    all_nitrc_ids = range(7782, 7822)
-    max_subjects = len(all_ids)
-    n_subjects = _validate_subjects(
-        n_subjects,
-        max_subjects,
-        warning_message=f"Warning: there are only {max_subjects} subjects.",
-    )
-    subject_indices = n_subjects
-    ids = [all_ids[index] for index in subject_indices]
-    nitrc_ids = [all_nitrc_ids[index] for index in subject_indices]
-    selected_subjects = len(ids)
 
-    opts = {"uncompress": True}
-
-    # Dataset description
-    fdescr = get_dataset_descr(dataset_name)
-
-    # First, get the metadata
-    phenotypic = (
-        "ADHD200_40subs_motion_parameters_and_phenotypics.csv",
-        url + "7781/adhd40_metadata.tgz",
-        opts,
-    )
-
-    phenotypic = fetch_files(
-        data_dir, [phenotypic], resume=resume, verbose=verbose
-    )[0]
-
-    # Load the CSV file
-    phenotypic_df = pd.read_table(phenotypic, delimiter=",")
-    phenotypic_df["Subject"] = phenotypic_df["Subject"].apply(
-        lambda x: f"{x:07d}"
-    )
-
-    # Keep phenotypic information for selected subjects
-    mask = phenotypic_df["Subject"].apply(lambda x: str(x) in ids)
-    phenotypic_df = phenotypic_df[mask]
-
-    # Download dataset files
-
-    archives = [
-        url + f"{int(ni)}/adhd40_{ii}.tgz"
-        for ni, ii in zip(nitrc_ids, ids, strict=False)
+    files = [
+        (file, zenodo_url(25390306, file), {"move": file})
+        for file in (
+            "0010042_rest_tshift_RPI_voreg_mni.nii.gz",
+            "0010042_regressors.csv",
+        )
     ]
-    functionals = [
-        f"data/{i}/{i}_rest_tshift_RPI_voreg_mni.nii.gz" for i in ids
-    ]
-    confounds = [f"data/{i}/{i}_regressors.csv" for i in ids]
 
-    functionals = fetch_files(
-        data_dir,
-        zip(functionals, archives, (opts,) * selected_subjects, strict=False),
-        resume=resume,
-        verbose=verbose,
-    )
-
-    confounds = fetch_files(
-        data_dir,
-        zip(confounds, archives, (opts,) * selected_subjects, strict=False),
-        resume=resume,
-        verbose=verbose,
-    )
+    files = fetch_files(data_dir, files, resume=resume, verbose=verbose)
 
     return Bunch(
-        func=functionals,
-        confounds=confounds,
-        phenotypic=phenotypic_df,
-        description=fdescr,
+        func=files[0],
+        confounds=files[1],
+        description=get_dataset_descr(dataset_name),
         t_r=2.0,
     )
 

@@ -37,7 +37,7 @@ from nilearn.maskers import NiftiSpheresMasker
 # ------------------------------------
 # Prepare the data.
 #
-adhd_dataset = fetch_adhd(n_subjects=1)
+adhd_dataset = fetch_adhd()
 
 # Prepare seed
 pcc_coords = (0, -53, 26)
@@ -58,7 +58,7 @@ seed_masker = NiftiSpheresMasker(
     memory_level=1,
     verbose=1,
 )
-seed_time_series = seed_masker.fit_transform(adhd_dataset.func[0])
+seed_time_series = seed_masker.fit_transform(adhd_dataset.func)
 
 n_scans = seed_time_series.shape[0]
 frametimes = np.linspace(0, (n_scans - 1) * adhd_dataset.t_r, n_scans)
@@ -93,7 +93,7 @@ contrasts = {"seed_based_glm": dmn_contrast}
 # Setup and fit GLM.
 first_level_model = FirstLevelModel(verbose=1)
 first_level_model = first_level_model.fit(
-    run_imgs=adhd_dataset.func[0], design_matrices=design_matrix
+    run_imgs=adhd_dataset.func, design_matrices=design_matrix
 )
 
 # %%

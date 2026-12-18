@@ -48,7 +48,7 @@ file paths.
 
    This example uses:
 
-   - the :ref:`ADHD dataset <adhd_dataset>`
+   - the :ref:`development fMRI dataset <development_dataset>`
    - the :ref:`BASC multiscale atlas <basc_multiscale_2015_atlas>`
 """
 # %%
