@@ -10,15 +10,15 @@ from nilearn._estimator_checks.tests.decoding.test_base import (
     ATestRegressorMixin,
 )
 from nilearn._estimator_checks.tests.test_base import (
+    ATestImageTransformerMixin,
     ATestNilearnBaseEstimator,
-    ATestTransformerMixin,
     sklearn_estimator_checks,
 )
 from nilearn.decoding.searchlight import SearchLight
 
 
 @sklearn_estimator_checks
-class TestSearchLight(ATestTransformerMixin, ATestNilearnBaseEstimator):
+class TestSearchLight(ATestImageTransformerMixin, ATestNilearnBaseEstimator):
     """A test class to test nilearn.decoding.searchlight.SearchLight class."""
 
     estimator_list = (
@@ -34,7 +34,7 @@ class TestSearchLight(ATestTransformerMixin, ATestNilearnBaseEstimator):
             ATestBaseDecoder.expected_failed_checks()
             | ATestClassifierMixin.expected_failed_checks()
             | ATestRegressorMixin.expected_failed_checks()
-            | ATestTransformerMixin.expected_failed_checks()
+            | ATestImageTransformerMixin.expected_failed_checks()
         )
 
         expected_failed_checks.update(
@@ -52,7 +52,7 @@ class TestSearchLight(ATestTransformerMixin, ATestNilearnBaseEstimator):
 
     def test_sklearn_tags(self, estimator) -> None:
         """Test if the estimator has expected tags and corresponding values."""
-        ATestTransformerMixin.test_sklearn_tags(self, estimator)
+        ATestImageTransformerMixin.test_sklearn_tags(self, estimator)
 
         input_tags = estimator.__sklearn_tags__().input_tags
         assert hasattr(input_tags, "niimg_like")

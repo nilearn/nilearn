@@ -131,10 +131,22 @@ class ATestTransformerMixin:
     functionality.
     """
 
+    def test_sklearn_tags(self, estimator) -> None:
+        """Test if the estimator has expected tags and corresponding values."""
+        tags = estimator.__sklearn_tags__()
+        assert hasattr(tags, "transformer_tags")
+        assert tags.transformer_tags == TransformerTags()
+
+
+class ATestImageTransformerMixin(ATestTransformerMixin):
+    """Abstract base test class that inherits ATestTransformerMixin class to
+    adapt to estimators that transform images.
+    """
+
     @classmethod
     def expected_failed_checks(cls) -> dict[str, str]:
         """Return expected failing sklearn checks for classes inheriting
-        TransformerMixin mixin.
+        TransformerMixin mixin and accepts image as input..
         """
         return {
             "check_transformer_data_not_an_array": (
@@ -147,9 +159,3 @@ class ATestTransformerMixin:
                 "replaced by check_img_estimator_dtypes"
             ),
         }
-
-    def test_sklearn_tags(self, estimator) -> None:
-        """Test if the estimator has expected tags and corresponding values."""
-        tags = estimator.__sklearn_tags__()
-        assert hasattr(tags, "transformer_tags")
-        assert tags.transformer_tags == TransformerTags()
