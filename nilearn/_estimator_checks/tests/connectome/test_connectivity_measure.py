@@ -1,5 +1,5 @@
 """Test module to test
-nilearn.connectome.connectivity_matrices.ConnectivityMatrix class.
+nilearn.connectome.connectivity_matrices.ConnectivityMeasure class.
 """
 
 import pytest
