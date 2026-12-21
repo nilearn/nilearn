@@ -25,12 +25,18 @@ class TestGroupSparseCovariance(ATestCacheMixin, ATestNilearnBaseEstimator):
     @classmethod
     def expected_failed_checks(cls) -> dict[str, str]:
         """Return expected failing sklearn checks for GroupSparseCovariance."""
-        return {
-            "check_estimator_sparse_data": "removed when dropping sklearn 1.4",
-            "check_estimator_sparse_array": "TODO",
-            "check_estimator_sparse_matrix": "TODO",
-            "check_estimator_sparse_tag": "TODO",
-        }
+        expected_failed_checks = super().expected_failed_checks()
+        expected_failed_checks.update(
+            {
+                "check_estimator_sparse_data": (
+                    "removed when dropping sklearn 1.4"
+                ),
+                "check_estimator_sparse_array": "TODO",
+                "check_estimator_sparse_matrix": "TODO",
+                "check_estimator_sparse_tag": "TODO",
+            }
+        )
+        return expected_failed_checks
 
     @pytest.fixture
     def estimator(self) -> GroupSparseCovariance:
