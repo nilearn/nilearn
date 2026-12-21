@@ -1,9 +1,11 @@
-"""Test module for nilearn._base.NilearnBaseEstimator."""
+"""Test module for nilearn._base.NilearnBaseEstimator.
 
-from abc import ABC, abstractmethod
+This module also defines a decorator to generate tests for sklearn estimator
+checks on each estimator test class.
+"""
 
 import pytest
-from sklearn.base import TransformerTags
+from sklearn.base import TransformerMixin, TransformerTags
 from sklearn.base import clone as sklearn_clone
 from sklearn.utils._testing import set_random_state
 from sklearn.utils.estimator_checks import parametrize_with_checks
@@ -13,7 +15,7 @@ from nilearn._base import NilearnBaseEstimator
 RANDOM_STATE = 0
 
 
-def clone(estimator):
+def clone(estimator: NilearnBaseEstimator) -> NilearnBaseEstimator:
     """Clone estimator, set random_state and return."""
     estimator = sklearn_clone(estimator)
     # sets random_state to 0 if parameter exists for the estimator
@@ -60,7 +62,7 @@ def sklearn_estimator_checks(cls):
         estimators=cls.estimator_list,
         # expected_failed_checks should be a callable that expects an estimator
         # and returns the expected failed checks
-        expected_failed_checks=lambda est: cls.expected_failed_checks(),
+        expected_failed_checks=lambda est: cls.expected_failed_checks(est),
     )(test_run_sklearn_checks)
 
     cls.test_sklearn_compatibility = decorated_test
@@ -76,47 +78,60 @@ class ATestBaseEstimator:
     estimator_list: tuple[NilearnBaseEstimator, ...] = ()
 
     @classmethod
-    def expected_failed_checks(cls) -> dict[str, str]:
+    def expected_failed_checks(
+        cls, estimator: NilearnBaseEstimator
+    ) -> dict[str, str]:
         """Define the expected failed checks from sklearn estimator checks
         (https://scikit-learn.org/stable/modules/generated/sklearn.utils.estimator_checks.check_estimator.html)
         for the estimators that are being tested by this test class.
         """
         return {}
 
-    def test_sklearn_tags(self, estimator) -> None:
+    def test_sklearn_tags(self, estimator: NilearnBaseEstimator) -> None:
         """Test if the estimator has expected tags from sklearn and
         corresponding values.
         """
+        input_tags = estimator.__sklearn_tags__().input_tags
+        assert input_tags.one_d_array is False
+        assert input_tags.two_d_array is True
+        assert input_tags.three_d_array is False
+        assert input_tags.sparse is False
+        assert input_tags.categorical is False
+        assert input_tags.string is False
+        assert input_tags.dict is False
+        assert input_tags.positive_only is False
+        assert input_tags.allow_nan is False
+        assert input_tags.pairwise is False
 
 
-class ATestNilearnBaseEstimator(ATestBaseEstimator, ABC):
+class ATestNilearnBaseEstimator(ATestBaseEstimator):
     """Abstract base test class to test common functionality of estimators
     inheriting from nilearn._base.NilearnBaseEstimator.
 
     For each estimator, a test class inheriting from TestNilearnBaseEstimator
-    should be implemented. The test class should override ``estimator``
-    fixture.
+    should be implemented.
 
     Notes
     -----
     class TestEstimatorExample(TestNilearnBaseEstimator):
 
-        @pytest.fixture
-        def estimator(self) -> EstimatorExample:
-            return EstimatorExample()
+        estimator_list : tuple[EstimatorExample, ...] = (EstimatorExample(), )
+
 
     TestEstimatorExample class will execute all tests defined in
     ATestNilearnBaseEstimator on the instance of EstimatorExample returned by -
     the ``estimator`` fixture.
+
+    ``estimator`` fixture will always return a clone of the first estimator in
+    the ``estimator_list``.
     """
 
-    @abstractmethod
     @pytest.fixture
     def estimator(self) -> NilearnBaseEstimator:
         """Return estimator instance."""
-        raise NotImplementedError()
+        return clone(self.estimator_list[0])
 
-    def test_nilearn_sklearn_tags(self, estimator) -> None:
+    def test_nilearn_tags(self, estimator: NilearnBaseEstimator) -> None:
         """Test if the estimator has expected tags and corresponding values
         from nilearn.
         """
@@ -133,12 +148,12 @@ class ATestCacheMixin:
     """
 
 
-class ATestTransformerMixin(ATestNilearnBaseEstimator):
+class ATestTransformerMixin(ATestBaseEstimator):
     """Abstract base test class to test sklearn.base.TransformerMixin
     functionality.
     """
 
-    def test_sklearn_tags(self, estimator) -> None:
+    def test_sklearn_tags(self, estimator: TransformerMixin) -> None:
         """Test if the estimator has expected tags and corresponding values."""
         super().test_sklearn_tags(estimator)
         tags = estimator.__sklearn_tags__()
@@ -152,11 +167,13 @@ class ATestImageTransformerMixin(ATestTransformerMixin):
     """
 
     @classmethod
-    def expected_failed_checks(cls) -> dict[str, str]:
+    def expected_failed_checks(
+        cls, estimator: TransformerMixin
+    ) -> dict[str, str]:
         """Return expected failing sklearn checks for classes inheriting
         TransformerMixin mixin and accepts image as input..
         """
-        expected_failed_checks = super().expected_failed_checks()
+        expected_failed_checks = super().expected_failed_checks(estimator)
         expected_failed_checks.update(
             {
                 "check_transformer_data_not_an_array": (

@@ -2,8 +2,6 @@
 nilearn.decoding.decoder.FREMRegressor classes.
 """
 
-import pytest
-
 from nilearn._estimator_checks.tests.decoding.test_base import (
     ESTIMATOR_ARGS,
     ATestBaseDecoder,
@@ -19,25 +17,13 @@ from nilearn.decoding.decoder import FREMClassifier, FREMRegressor
 class TestFREMClassifier(ATestClassifierMixin, ATestBaseDecoder):
     """A test class to test nilearn.decoding.decoder.FREMClassifier class."""
 
+    # the list of estimators to run scikit learn estimator checks
     estimator_list = (
+        FREMClassifier(),
         FREMClassifier(
             screening_percentile=100, estimator_args=ESTIMATOR_ARGS
         ),
     )
-
-    @classmethod
-    def expected_failed_checks(cls) -> dict[str, str]:
-        """Return expected failing sklearn checks for FREMClassifier."""
-        expected_failed_checks = (
-            ATestBaseDecoder.expected_failed_checks()
-            | ATestClassifierMixin.expected_failed_checks()
-        )
-        return expected_failed_checks
-
-    @pytest.fixture
-    def estimator(self) -> FREMClassifier:
-        """Return FREMClassifier instance."""
-        return FREMClassifier()
 
 
 @sklearn_estimator_checks
@@ -46,20 +32,8 @@ class TestFREMRegressor(
 ):
     """A test class to test nilearn.decoding.decoder.FREMRegressor class."""
 
+    # the list of estimators to run scikit learn estimator checks
     estimator_list = (
+        FREMRegressor(estimator_args=ESTIMATOR_ARGS),
         FREMRegressor(screening_percentile=100, estimator_args=ESTIMATOR_ARGS),
     )
-
-    @classmethod
-    def expected_failed_checks(cls) -> dict[str, str]:
-        """Return expected failing sklearn checks for FREMRegressor."""
-        expected_failed_checks = (
-            ATestBaseDecoder.expected_failed_checks()
-            | ATestRegressorMixin.expected_failed_checks()
-        )
-        return expected_failed_checks
-
-    @pytest.fixture
-    def estimator(self) -> FREMRegressor:
-        """Return FREMRegressor instance."""
-        return FREMRegressor(estimator_args=ESTIMATOR_ARGS)

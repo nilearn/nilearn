@@ -2,10 +2,10 @@
 nilearn.connectome.connectivity_matrices.ConnectivityMeasure class.
 """
 
-import pytest
 from sklearn.covariance import EmpiricalCovariance
 
 from nilearn._estimator_checks.tests.test_base import (
+    ATestNilearnBaseEstimator,
     ATestTransformerMixin,
     sklearn_estimator_checks,
 )
@@ -13,7 +13,9 @@ from nilearn.connectome.connectivity_matrices import ConnectivityMeasure
 
 
 @sklearn_estimator_checks
-class TestConnectivityMeasure(ATestTransformerMixin):
+class TestConnectivityMeasure(
+    ATestTransformerMixin, ATestNilearnBaseEstimator
+):
     """A test class to test
     nilearn.connectome.connectivity_matrices.ConnectivityMeasure class.
     """
@@ -25,11 +27,13 @@ class TestConnectivityMeasure(ATestTransformerMixin):
     )
 
     @classmethod
-    def expected_failed_checks(cls) -> dict[str, str]:
+    def expected_failed_checks(
+        cls, estimator: ConnectivityMeasure
+    ) -> dict[str, str]:
         """Return expected failing sklearn checks for ConnectivityMeasure
         class.
         """
-        expected_failed_checks = super().expected_failed_checks()
+        expected_failed_checks = super().expected_failed_checks(estimator)
         expected_failed_checks.update(
             {
                 "check_fit2d_predict1d": "not applicable",
@@ -44,8 +48,3 @@ class TestConnectivityMeasure(ATestTransformerMixin):
             }
         )
         return expected_failed_checks
-
-    @pytest.fixture
-    def estimator(self) -> ConnectivityMeasure:
-        """Return ConnectivityMeasure instance."""
-        return ConnectivityMeasure()
