@@ -35,6 +35,7 @@ doc = [
     "sphinx-gallery>=0.18.0",
     "sphinxcontrib-bibtex>=2.6.3",
     "sphinxext-opengraph>=0.9.1",
+    "build>=1.0.0",
     "templateflow>=25.0.0",
     "pyarrow>=13.0.0"  # mostly to avoid some warnings in pandas
 ]
@@ -153,11 +154,6 @@ Changelog = "https://nilearn.github.io/stable/changes/whats_new.html"
 Development = "https://github.com/nilearn/nilearn"
 Discussions = "https://neurostars.org/tag/nilearn/19"
 Homepage = "https://nilearn.github.io"
-
-[tool.codespell]
-builtin = "clear,rare,en-GB_to_en-US"
-ignore-words = ".github/codespell_ignore_words.txt"
-skip = "./.git,*.cff,*.bib,*/tmp,*.min.js,*.umd.js,localizer_behavioural.tsv,env,venv,./doc/auto_examples,./doc/modules/generated/*,./doc/_build,./maint_tools/*.html,./examples/*/results,AUTHORS.rst"
 
 [tool.djlint]
 blank_line_after_tag = "load,extends,include,endblock,set"
