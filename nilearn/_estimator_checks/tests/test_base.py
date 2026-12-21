@@ -126,13 +126,14 @@ class ATestCacheMixin:
     """
 
 
-class ATestTransformerMixin:
+class ATestTransformerMixin(ATestNilearnBaseEstimator):
     """Abstract base test class to test sklearn.base.TransformerMixin
     functionality.
     """
 
     def test_sklearn_tags(self, estimator) -> None:
         """Test if the estimator has expected tags and corresponding values."""
+        super().test_sklearn_tags(estimator)
         tags = estimator.__sklearn_tags__()
         assert hasattr(tags, "transformer_tags")
         assert tags.transformer_tags == TransformerTags()
@@ -148,14 +149,18 @@ class ATestImageTransformerMixin(ATestTransformerMixin):
         """Return expected failing sklearn checks for classes inheriting
         TransformerMixin mixin and accepts image as input..
         """
-        return {
-            "check_transformer_data_not_an_array": (
-                "replaced by check_masker_transformer"
-            ),
-            "check_transformer_general": (
-                "replaced by check_masker_transformer"
-            ),
-            "check_transformer_preserve_dtypes": (
-                "replaced by check_img_estimator_dtypes"
-            ),
-        }
+        expected_failed_checks = super().expected_failed_checks()
+        expected_failed_checks.update(
+            {
+                "check_transformer_data_not_an_array": (
+                    "replaced by check_masker_transformer"
+                ),
+                "check_transformer_general": (
+                    "replaced by check_masker_transformer"
+                ),
+                "check_transformer_preserve_dtypes": (
+                    "replaced by check_img_estimator_dtypes"
+                ),
+            }
+        )
+        return expected_failed_checks
