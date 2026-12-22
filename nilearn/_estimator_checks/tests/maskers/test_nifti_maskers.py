@@ -1,4 +1,13 @@
-"""Test module to test nilearn.maskers.NiftiMasker class."""
+"""Test module to test
+- nilearn.maskers.nifti_masker.NiftiMasker
+- nilearn.maskers.multi_nifti_masker.MultiNiftiMasker
+- nilearn.maskers.nifti_spheres_masker.NiftiSpheresMasker
+- nilearn.maskers.nifti_labels_masker.NiftiLabelsMasker
+- nilearn.maskers.multi_nifti_labels_masker.MultiNiftiLabelsMasker
+- nilearn.maskers.nifti_maps_masker.NiftiMapsMasker
+- nilearn.maskers.multi_nifti_maps_masker.MultiNiftiMapsMasker
+classes.
+"""
 
 from nilearn._estimator_checks.tests.maskers.test_base import (
     ATestBaseNiftiMasker,
@@ -17,49 +26,62 @@ from nilearn.maskers import (
 
 @sklearn_estimator_checks
 class TestNiftiMasker(ATestBaseNiftiMasker):
-    """A test class to test nilearn.maskers.NiftiMasker class."""
+    """A test class to test nilearn.maskers.nifti_masker.NiftiMasker class."""
 
-    # the list of estimators to run scikit learn estimator checks
+    # The list of estimators to run scikit-learn estimator checks.
     estimator_list: tuple[NiftiMasker, ...] = (NiftiMasker(),)
 
 
 @sklearn_estimator_checks
 class TestMultiNiftiMasker(ATestBaseNiftiMasker):
-    """A test class to test nilearn.maskers.MultiNiftiMasker class."""
+    """A test class to test
+    nilearn.maskers.multi_nifti_masker.MultiNiftiMasker class.
+    """
 
     estimator_list = (MultiNiftiMasker(),)
 
 
 @sklearn_estimator_checks
 class TestNiftiSpheresMasker(ATestBaseNiftiMasker):
-    """A test class to test nilearn.maskers.NiftiSpheresMasker class."""
+    """A test class to test
+    nilearn.maskers.nifti_spheres_masker.NiftiSpheresMasker class.
+    """
 
     estimator_list = (NiftiSpheresMasker(),)
 
 
 @sklearn_estimator_checks
 class TestNiftiLabelsMasker(ATestBaseNiftiMasker):
-    """A test class to test nilearn.maskers.NiftiLabelsMasker class."""
+    """A test class to test
+    nilearn.maskers.nifti_labels_masker.NiftiLabelsMasker class.
+    """
 
     estimator_list = (NiftiLabelsMasker(),)
 
 
 @sklearn_estimator_checks
 class TestMultiNiftiLabelsMasker(ATestBaseNiftiMasker):
-    """A test class to test nilearn.maskers.MultiNiftiLabelsMasker class."""
+    """A test class to test
+    nilearn.maskers.multi_nifti_labels_masker.MultiNiftiLabelsMasker
+    class.
+    """
 
     estimator_list = (MultiNiftiLabelsMasker(),)
 
 
 @sklearn_estimator_checks
 class TestNiftiMapsMasker(ATestBaseNiftiMasker):
-    """A test class to test nilearn.maskers.NiftiMapsMasker class."""
+    """A test class to test
+    nilearn.maskers.nifti_maps_masker.NiftiMapsMasker class.
+    """
 
     estimator_list = (NiftiMapsMasker(),)
 
 
 @sklearn_estimator_checks
 class TestMultiNiftiMapsMasker(ATestBaseNiftiMasker):
-    """A test class to test nilearn.maskers.MultiNiftiMapsMasker class."""
+    """A test class to test
+    nilearn.maskers.multi_nifti_maps_masker.MultiNiftiMapsMasker class.
+    """
 
     estimator_list = (MultiNiftiMapsMasker(),)
