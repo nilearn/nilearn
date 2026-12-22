@@ -219,3 +219,7 @@ class ATestTransformerMixin(ATestBaseEstimator):
         tags = estimator.__sklearn_tags__()
         assert hasattr(tags, "transformer_tags")
         assert tags.transformer_tags == TransformerTags()
+
+
+class ATestReportMixin:
+    """Abstract base test class to test nilearn.reporting.mixin.ReportMixin."""
