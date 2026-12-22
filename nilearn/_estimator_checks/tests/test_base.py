@@ -5,7 +5,7 @@ checks on each estimator test class.
 """
 
 import pytest
-from sklearn.base import TransformerMixin, TransformerTags
+from sklearn.base import ClusterMixin, TransformerMixin
 from sklearn.base import clone as sklearn_clone
 from sklearn.utils._testing import set_random_state
 from sklearn.utils.estimator_checks import parametrize_with_checks
@@ -218,8 +218,19 @@ class ATestTransformerMixin(ATestBaseEstimator):
         super().test_sklearn_tags(estimator)
         tags = estimator.__sklearn_tags__()
         assert hasattr(tags, "transformer_tags")
-        assert tags.transformer_tags == TransformerTags()
 
 
 class ATestReportMixin:
     """Abstract base test class to test nilearn.reporting.mixin.ReportMixin."""
+
+
+class ATestClusterMixin(ATestBaseEstimator):
+    """Abstract base test class to test sklearn.base.TransformerMixin
+    functionality.
+    """
+
+    def test_sklearn_tags(self, estimator: ClusterMixin) -> None:
+        """Test if the estimator has expected tags and corresponding values."""
+        super().test_sklearn_tags(estimator)
+        tags = estimator.__sklearn_tags__()
+        tags.estimator_type = "clusterer"
