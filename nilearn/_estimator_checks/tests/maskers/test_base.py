@@ -4,7 +4,6 @@ and nilearn.maskers.base.BaseMasker.
 
 from nilearn._estimator_checks.tests.test_base import (
     IMAGE_ESTIMATOR_EXPECTED_COMMON_FAILED_CHECKS,
-    IMAGE_ESTIMATOR_INAPPLICABLE_CHECKS,
     ATestCacheMixin,
     ATestNilearnBaseEstimator,
     ATestTransformerMixin,
@@ -28,27 +27,23 @@ class ATestBaseMasker(
     @classmethod
     def sklearn_failed_checks(cls) -> dict[str, str]:
         """Return expected failing sklearn checks for masker classes."""
-        expected = (
-            IMAGE_ESTIMATOR_EXPECTED_COMMON_FAILED_CHECKS
-            | IMAGE_ESTIMATOR_INAPPLICABLE_CHECKS
-            | {
-                "check_transformer_data_not_an_array": (
-                    "replaced by check_masker_transformer"
-                ),
-                "check_transformer_general": (
-                    "replaced by check_masker_transformer"
-                ),
-                "check_transformer_preserve_dtypes": (
-                    "replaced by check_img_estimator_dtypes"
-                ),
-                "check_n_features_in": (
-                    "replaced by check_img_estimator_n_elements"
-                ),
-                "check_n_features_in_after_fitting": (
-                    "replaced by check_img_estimator_n_elements"
-                ),
-            }
-        )
+        expected = IMAGE_ESTIMATOR_EXPECTED_COMMON_FAILED_CHECKS | {
+            "check_transformer_data_not_an_array": (
+                "replaced by check_masker_transformer"
+            ),
+            "check_transformer_general": (
+                "replaced by check_masker_transformer"
+            ),
+            "check_transformer_preserve_dtypes": (
+                "replaced by check_img_estimator_dtypes"
+            ),
+            "check_n_features_in": (
+                "replaced by check_img_estimator_n_elements"
+            ),
+            "check_n_features_in_after_fitting": (
+                "replaced by check_img_estimator_n_elements"
+            ),
+        }
         return expected
 
 
@@ -78,6 +73,7 @@ class ATestBaseSurfaceMasker(ATestBaseMasker):
         """Test if the estimator has expected tags and corresponding values
         from nilearn.
         """
+        super().test_nilearn_tags(estimator)
         input_tags = estimator.__sklearn_tags__().input_tags
         assert hasattr(input_tags, "niimg_like")
         assert input_tags.niimg_like is False

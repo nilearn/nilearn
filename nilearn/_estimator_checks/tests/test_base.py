@@ -97,7 +97,7 @@ def sklearn_estimator_checks(cls):
     class method.
 
     Each test class that requires to run scikit-learn estimator check should
-    define ``estimator_list`` and ``expected_failed_checks`` if there are any
+    define ``estimator_list`` and ``sklearn_failed_checks`` if there are any
     known checks that would fail.
 
     Notes
@@ -108,7 +108,7 @@ def sklearn_estimator_checks(cls):
         estimator_list = [EstimatorX()]
 
         @classmethod
-        def expected_failed_checks(cls) -> dict[str, str]:
+        def sklearn_failed_checks(cls) -> dict[str, str]:
             return {
                 "check_dict_unchanged": (
                     "replaced by check_img_estimator_dict_unchanged"
