@@ -1247,6 +1247,49 @@ def test_first_level_residuals(shape_4d_default):
     assert_array_almost_equal(mean_residuals, 0)
 
 
+@pytest.mark.ai_generated
+def test_first_level_ar1_predicted_and_residuals():
+    """Check predictions and residuals of an AR(1) model on simulated data.
+
+    The residuals should recover the simulated noise,
+    and the predictions should be in the space of the data.
+    Regression test for https://github.com/nilearn/nilearn/issues/2964
+    """
+    rng = np.random.default_rng(3)
+    n_scans, shape = 200, (2, 2, 2)
+    n_voxels = int(np.prod(shape))
+    design_matrix = pd.DataFrame(
+        {
+            "task": np.tile(np.r_[np.zeros(10), np.ones(10)], n_scans // 20),
+            "constant": np.ones(n_scans),
+        }
+    )
+    signal = design_matrix.to_numpy() @ np.array([3.0, 100.0])
+    innovations = rng.normal(size=(n_voxels, n_scans))
+    noise = np.zeros((n_voxels, n_scans))
+    noise[:, 0] = innovations[:, 0]
+    for t in range(1, n_scans):
+        noise[:, t] = 0.6 * noise[:, t - 1] + innovations[:, t]
+    data = signal + noise
+    affine = np.eye(4)
+    fmri_img = Nifti1Image(data.reshape(*shape, n_scans), affine)
+    mask_img = Nifti1Image(np.ones(shape, dtype="uint8"), affine)
+
+    model = FirstLevelModel(
+        mask_img=mask_img,
+        noise_model="ar1",
+        minimize_memory=False,
+        signal_scaling=False,
+    ).fit(fmri_img, design_matrices=design_matrix)
+
+    predicted = model.masker_.transform(model.predicted_[0]).T
+    residuals = model.masker_.transform(model.residuals_[0]).T
+
+    assert_almost_equal(predicted.mean(), data.mean(), decimal=1)
+    assert_almost_equal(residuals.mean(), 0, decimal=1)
+    assert np.corrcoef(residuals.ravel(), noise.ravel())[0, 1] > 0.95
+
+
 def test_first_level_residuals_errors(shape_4d_default):
     """Access residuals needs fit and minimize_memory set to True."""
     mask, fmri_data, design_matrices = generate_fake_fmri_data_and_design(

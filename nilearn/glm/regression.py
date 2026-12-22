@@ -315,11 +315,13 @@ class RegressionResults(LikelihoodModelResults):
 
     @auto_attr
     def predicted(self):
-        """Return linear predictor values from a design matrix."""
-        beta = self.theta
+        """Return linear predictor values from a design matrix.
+
+        The values are in the space of the data: the design matrix,
+        not the whitened one, times the estimated parameters.
+        """
         # the LikelihoodModelResults has parameters named 'theta'
-        X = self.whitened_design
-        return np.dot(X, beta)
+        return np.dot(self.model.design, self.theta)
 
     @auto_attr
     def SSE(self):  # noqa: N802
@@ -335,7 +337,8 @@ class RegressionResults(LikelihoodModelResults):
 
         If not from an OLS model this is "pseudo"-R2.
         """
-        return np.var(self.predicted, 0) / np.var(self.whitened_Y, 0)
+        whitened_predicted = np.dot(self.whitened_design, self.theta)
+        return np.var(whitened_predicted, 0) / np.var(self.whitened_Y, 0)
 
     @auto_attr
     def MSE(self):  # noqa: N802
