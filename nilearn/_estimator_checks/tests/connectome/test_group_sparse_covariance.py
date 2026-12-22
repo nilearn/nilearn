@@ -28,12 +28,8 @@ class TestGroupSparseCovariance(ATestCacheMixin, ATestNilearnBaseEstimator):
         cls, estimator: GroupSparseCovariance
     ) -> dict[str, str]:
         """Return expected failing sklearn checks for GroupSparseCovariance."""
-        expected_failed_checks = super().expected_failed_checks(estimator)
-        expected_failed_checks.update(
-            {
-                "check_estimator_sparse_array": "TODO",
-                "check_estimator_sparse_matrix": "TODO",
-                "check_estimator_sparse_tag": "TODO",
-            }
-        )
-        return expected_failed_checks
+        return {
+            "check_estimator_sparse_array": "TODO",
+            "check_estimator_sparse_matrix": "TODO",
+            "check_estimator_sparse_tag": "TODO",
+        }

@@ -29,13 +29,9 @@ class TestGroupSparseCovarianceCV(ATestNilearnBaseEstimator):
         """Return expected failing sklearn checks for GroupSparseCovarianceCV
         class.
         """
-        expected_failed_checks = super().expected_failed_checks(estimator)
-        expected_failed_checks.update(
-            {
-                "check_estimator_sparse_array": "TODO",
-                "check_estimator_sparse_matrix": "TODO",
-                "check_estimator_sparse_tag": "TODO",
-                "check_dtype_object": "TODO",
-            }
-        )
-        return expected_failed_checks
+        return {
+            "check_estimator_sparse_array": "TODO",
+            "check_estimator_sparse_matrix": "TODO",
+            "check_estimator_sparse_tag": "TODO",
+            "check_dtype_object": "TODO",
+        }
