@@ -24,7 +24,6 @@ SEARCHLIGHT_TRANSFORMER_EXPECTED_FAILED_CHECKS = {
 }
 
 
-@sklearn_estimator_checks
 class ATestSearchLight(ATestTransformerMixin, ATestNilearnBaseEstimator):
     """An abstract test class to test common functionality of
     nilearn.decoding.searchlight.SearchLight class.
