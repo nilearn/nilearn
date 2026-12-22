@@ -9,6 +9,7 @@ from sklearn.utils import ClassifierTags, RegressorTags
 
 from nilearn._base import NilearnBaseEstimator
 from nilearn._estimator_checks.tests.test_base import (
+    IMAGE_ESTIMATOR_INAPPLICABLE_CHECKS,
     RANDOM_STATE,
     ATestCacheMixin,
     ATestNilearnBaseEstimator,
@@ -69,19 +70,7 @@ DECODING_EXPECTED_FAILED_CHECKS = {
     "check_readonly_memmap_input": "TODO",
     "check_supervised_y_2d": "TODO",
     # checks not applicable to image input
-    "check_complex_data": "not applicable for image input",
-    "check_dtype_object": "not applicable for image input",
-    "check_estimator_sparse_array": ("not applicable for image input"),
-    "check_estimator_sparse_data": ("not applicable for image input"),
-    "check_estimator_sparse_matrix": ("not applicable for image input"),
-    "check_estimator_sparse_tag": "not applicable for image input",
-    "check_f_contiguous_array_estimator": ("not applicable for image input"),
-    "check_fit1d": "not applicable for image input",
-    "check_fit2d_1feature": "not applicable for image input",
-    "check_fit2d_1sample": "not applicable for image input",
-    "check_fit2d_predict1d": "not applicable for image input",
-}
-
+} | IMAGE_ESTIMATOR_INAPPLICABLE_CHECKS
 
 DECODING_CLASSIFIER_EXPECTED_FAILED_CHECKS = {
     "check_classifier_data_not_an_array": ("not applicable for image input"),
