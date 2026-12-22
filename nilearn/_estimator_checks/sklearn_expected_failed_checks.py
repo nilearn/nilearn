@@ -16,7 +16,6 @@ Replacement checks are in ``nilearn._utils.estimator_checks`` module.
 
 from nilearn._base import NilearnBaseEstimator
 from nilearn.decomposition._base import _BaseDecomposition
-from nilearn.regions import HierarchicalKMeans, ReNA
 from nilearn.utils.tags import (
     accepts_surface,
     accepts_volume,
@@ -55,11 +54,6 @@ def return_expected_failed_checks(
         Where `"check_name"` is the name of the check, and `"my reason"` is why
         the check fails.
     """
-    expected_failed_checks: dict[str, str] = {}
-
-    if isinstance(estimator, (HierarchicalKMeans, ReNA)):
-        return expected_failed_checks_clustering()
-
     # below this point we should only deal with estimators
     # that accept images as input
     assert accepts_volume(estimator) or accepts_surface(estimator)
