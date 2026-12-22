@@ -171,7 +171,7 @@ class ATestImageTransformerMixin(ATestTransformerMixin):
         cls, estimator: TransformerMixin
     ) -> dict[str, str]:
         """Return expected failing sklearn checks for classes inheriting
-        TransformerMixin mixin and accepts image as input..
+        TransformerMixin mixin and accepts image as input.
         """
         expected_failed_checks = super().expected_failed_checks(estimator)
         expected_failed_checks.update(
