@@ -24,9 +24,7 @@ class TestGroupSparseCovariance(ATestCacheMixin, ATestNilearnBaseEstimator):
     )
 
     @classmethod
-    def expected_failed_checks(
-        cls, estimator: GroupSparseCovariance
-    ) -> dict[str, str]:
+    def sklearn_failed_checks(cls) -> dict[str, str]:
         """Return expected failing sklearn checks for GroupSparseCovariance."""
         return {
             "check_estimator_sparse_array": "TODO",

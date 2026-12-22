@@ -3,6 +3,9 @@ nilearn.decoding.decoder.DecoderRegressor classes.
 """
 
 from nilearn._estimator_checks.tests.decoding.test_base import (
+    DECODING_CLASSIFIER_EXPECTED_FAILED_CHECKS,
+    DECODING_EXPECTED_FAILED_CHECKS,
+    DECODING_REGRESSOR_EXPECTED_FAILED_CHECKS,
     ESTIMATOR_ARGS,
     ATestBaseDecoder,
     ATestClassifierMixin,
@@ -23,6 +26,15 @@ class TestDecoder(ATestClassifierMixin, ATestBaseDecoder):
         Decoder(screening_percentile=100, estimator_args=ESTIMATOR_ARGS),
     )
 
+    @classmethod
+    def sklearn_failed_checks(cls) -> dict[str, str]:
+        """Return expected failing sklearn checks for Decoder class."""
+        expected = (
+            DECODING_EXPECTED_FAILED_CHECKS
+            | DECODING_CLASSIFIER_EXPECTED_FAILED_CHECKS
+        )
+        return expected
+
 
 @sklearn_estimator_checks
 class TestDecoderRegressor(
@@ -37,3 +49,12 @@ class TestDecoderRegressor(
             screening_percentile=100, estimator_args=ESTIMATOR_ARGS
         ),
     )
+
+    @classmethod
+    def sklearn_failed_checks(cls) -> dict[str, str]:
+        """Return expected failing sklearn checks for DecoderRegressor."""
+        expected = (
+            DECODING_EXPECTED_FAILED_CHECKS
+            | DECODING_REGRESSOR_EXPECTED_FAILED_CHECKS
+        )
+        return expected

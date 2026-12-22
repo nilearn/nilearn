@@ -27,9 +27,7 @@ class TestConnectivityMeasure(
     )
 
     @classmethod
-    def expected_failed_checks(
-        cls, estimator: ConnectivityMeasure
-    ) -> dict[str, str]:
+    def sklearn_failed_checks(cls) -> dict[str, str]:
         """Return expected failing sklearn checks for ConnectivityMeasure
         class.
         """

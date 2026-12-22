@@ -62,7 +62,7 @@ def sklearn_estimator_checks(cls):
         estimators=cls.estimator_list,
         # expected_failed_checks should be a callable that expects an estimator
         # and returns the expected failed checks
-        expected_failed_checks=lambda est: cls.expected_failed_checks(est),
+        expected_failed_checks=lambda est: cls.sklearn_failed_checks(),
     )(test_run_sklearn_checks)
 
     cls.test_sklearn_compatibility = decorated_test
@@ -78,9 +78,7 @@ class ATestBaseEstimator:
     estimator_list: tuple[NilearnBaseEstimator, ...] = ()
 
     @classmethod
-    def expected_failed_checks(
-        cls, estimator: NilearnBaseEstimator
-    ) -> dict[str, str]:
+    def sklearn_failed_checks(cls) -> dict[str, str]:
         """Define the expected failed checks from sklearn estimator checks
         (https://scikit-learn.org/stable/modules/generated/sklearn.utils.estimator_checks.check_estimator.html)
         for the estimators that are being tested by this test class.
@@ -116,7 +114,6 @@ class ATestNilearnBaseEstimator(ATestBaseEstimator):
     class TestEstimatorExample(TestNilearnBaseEstimator):
 
         estimator_list : tuple[EstimatorExample, ...] = (EstimatorExample(), )
-
 
     TestEstimatorExample class will execute all tests defined in
     ATestNilearnBaseEstimator on the instance of EstimatorExample returned by -
@@ -159,32 +156,3 @@ class ATestTransformerMixin(ATestBaseEstimator):
         tags = estimator.__sklearn_tags__()
         assert hasattr(tags, "transformer_tags")
         assert tags.transformer_tags == TransformerTags()
-
-
-class ATestImageTransformerMixin(ATestTransformerMixin):
-    """Abstract base test class that inherits ATestTransformerMixin class to
-    adapt to estimators that transform images.
-    """
-
-    @classmethod
-    def expected_failed_checks(
-        cls, estimator: TransformerMixin
-    ) -> dict[str, str]:
-        """Return expected failing sklearn checks for classes inheriting
-        TransformerMixin mixin and accepts image as input.
-        """
-        expected_failed_checks = super().expected_failed_checks(estimator)
-        expected_failed_checks.update(
-            {
-                "check_transformer_data_not_an_array": (
-                    "replaced by check_masker_transformer"
-                ),
-                "check_transformer_general": (
-                    "replaced by check_masker_transformer"
-                ),
-                "check_transformer_preserve_dtypes": (
-                    "replaced by check_img_estimator_dtypes"
-                ),
-            }
-        )
-        return expected_failed_checks

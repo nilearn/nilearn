@@ -23,9 +23,7 @@ class TestGroupSparseCovarianceCV(ATestNilearnBaseEstimator):
     )
 
     @classmethod
-    def expected_failed_checks(
-        cls, estimator: GroupSparseCovarianceCV
-    ) -> dict[str, str]:
+    def sklearn_failed_checks(cls) -> dict[str, str]:
         """Return expected failing sklearn checks for GroupSparseCovarianceCV
         class.
         """

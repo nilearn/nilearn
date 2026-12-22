@@ -3,7 +3,9 @@ and nilearn.decoding.decoder.space_net.SpaceNetRegressor classes.
 """
 
 from nilearn._estimator_checks.tests.decoding.test_base import (
-    ATestBaseDecoder,
+    DECODING_CLASSIFIER_EXPECTED_FAILED_CHECKS,
+    DECODING_EXPECTED_FAILED_CHECKS,
+    DECODING_REGRESSOR_EXPECTED_FAILED_CHECKS,
     ATestClassifierMixin,
     ATestRegressorMixin,
 )
@@ -25,20 +27,6 @@ class ATestBaseSpaceNet(ATestCacheMixin, ATestNilearnBaseEstimator):
     inheriting from nilearn.decoding.space_net.BaseSpaceNet class.
     """
 
-    @classmethod
-    def expected_failed_checks(cls, estimator: BaseSpaceNet) -> dict[str, str]:
-        """Return expected failing sklearn checks for BaseSpaceNet."""
-        expected_failed_checks = super().expected_failed_checks(estimator)
-        expected_failed_checks |= ATestBaseDecoder.expected_failed_checks(
-            estimator
-        )
-        expected_failed_checks.update(
-            {
-                "check_non_transformer_estimators_n_iter": ("TODO"),
-            }
-        )
-        return expected_failed_checks
-
     def test_nilearn_tags(self, estimator: BaseSpaceNet) -> None:
         """Test if the estimator has expected tags and corresponding values."""
         input_tags = estimator.__sklearn_tags__().input_tags
@@ -57,17 +45,19 @@ class TestSpaceNetClassifier(ATestClassifierMixin, ATestBaseSpaceNet):
     estimator_list = (SpaceNetClassifier(),)
 
     @classmethod
-    def expected_failed_checks(
-        cls, estimator: SpaceNetClassifier
-    ) -> dict[str, str]:
+    def sklearn_failed_checks(cls) -> dict[str, str]:
         """Return expected failing sklearn checks for SpaceNetClassifier."""
-        expected_failed_checks = super().expected_failed_checks(estimator)
-        expected_failed_checks.update(
+        expected = (
+            DECODING_EXPECTED_FAILED_CHECKS
+            | DECODING_CLASSIFIER_EXPECTED_FAILED_CHECKS
+        )
+        expected.update(
             {
+                "check_non_transformer_estimators_n_iter": ("TODO"),
                 "check_classifier_multioutput": ("TODO"),
             }
         )
-        return expected_failed_checks
+        return expected
 
 
 @sklearn_estimator_checks
@@ -77,3 +67,17 @@ class TestSpaceNetRegressor(ATestRegressorMixin, ATestBaseSpaceNet):
     """
 
     estimator_list = (SpaceNetRegressor(),)
+
+    @classmethod
+    def sklearn_failed_checks(cls) -> dict[str, str]:
+        """Return expected failing sklearn checks for SpaceNetRegressor."""
+        expected = (
+            DECODING_EXPECTED_FAILED_CHECKS
+            | DECODING_REGRESSOR_EXPECTED_FAILED_CHECKS
+        )
+        expected.update(
+            {
+                "check_non_transformer_estimators_n_iter": ("TODO"),
+            }
+        )
+        return expected

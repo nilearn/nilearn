@@ -3,6 +3,9 @@ nilearn.decoding.decoder.FREMRegressor classes.
 """
 
 from nilearn._estimator_checks.tests.decoding.test_base import (
+    DECODING_CLASSIFIER_EXPECTED_FAILED_CHECKS,
+    DECODING_EXPECTED_FAILED_CHECKS,
+    DECODING_REGRESSOR_EXPECTED_FAILED_CHECKS,
     ESTIMATOR_ARGS,
     ATestBaseDecoder,
     ATestClassifierMixin,
@@ -25,6 +28,15 @@ class TestFREMClassifier(ATestClassifierMixin, ATestBaseDecoder):
         ),
     )
 
+    @classmethod
+    def sklearn_failed_checks(cls) -> dict[str, str]:
+        """Return expected failing sklearn checks for FREMClassifier class."""
+        expected = (
+            DECODING_EXPECTED_FAILED_CHECKS
+            | DECODING_CLASSIFIER_EXPECTED_FAILED_CHECKS
+        )
+        return expected
+
 
 @sklearn_estimator_checks
 class TestFREMRegressor(
@@ -37,3 +49,12 @@ class TestFREMRegressor(
         FREMRegressor(estimator_args=ESTIMATOR_ARGS),
         FREMRegressor(screening_percentile=100, estimator_args=ESTIMATOR_ARGS),
     )
+
+    @classmethod
+    def sklearn_failed_checks(cls) -> dict[str, str]:
+        """Return expected failing sklearn checks for FREMRegressor class."""
+        expected = (
+            DECODING_EXPECTED_FAILED_CHECKS
+            | DECODING_REGRESSOR_EXPECTED_FAILED_CHECKS
+        )
+        return expected
