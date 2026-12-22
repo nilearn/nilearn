@@ -25,7 +25,6 @@ from nilearn.image import get_data
 from nilearn.maskers import SurfaceMasker
 from nilearn.masking import unmask_from_to_3d_array
 from nilearn.surface import SurfaceImage
-from nilearn.utils.tags import InputTags
 
 
 def _compute_weights(X, mask_img):
@@ -657,16 +656,6 @@ class ReNA(
         self.memory = memory
         self.memory_level = memory_level
         self.verbose = verbose
-
-    def __sklearn_tags__(self):
-        """Return estimator tags.
-
-        See the sklearn documentation for more details on tags
-        https://scikit-learn.org/1.6/developers/develop.html#estimator-tags
-        """
-        tags = super().__sklearn_tags__()
-        tags.input_tags = InputTags(niimg_like=False)
-        return tags
 
     def _set_mask_img_for_tests(self):
         """Create dummy nifti image with 1 slice if no mask images was passed.

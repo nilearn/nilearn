@@ -17,7 +17,6 @@ from nilearn._base import NilearnBaseEstimator
 from nilearn._utils.docs import fill_doc
 from nilearn._utils.logger import find_stack_level
 from nilearn._utils.param_validation import check_params
-from nilearn.utils.tags import InputTags
 
 
 def _remove_empty_labels(labels):
@@ -246,16 +245,6 @@ class HierarchicalKMeans(
         self.verbose = verbose
         self.random_state = random_state
         self.scaling = scaling
-
-    def __sklearn_tags__(self):
-        """Return estimator tags.
-
-        See the sklearn documentation for more details on tags
-        https://scikit-learn.org/1.6/developers/develop.html#estimator-tags
-        """
-        tags = super().__sklearn_tags__()
-        tags.input_tags = InputTags(niimg_like=False)
-        return tags
 
     @fill_doc
     def fit(self, X, y: None = None) -> Self:
