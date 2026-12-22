@@ -27,3 +27,9 @@ class ATestBaseDecomposition(
         assert input_tags.niimg_like is True
         assert hasattr(input_tags, "surf_img")
         assert input_tags.surf_img is True
+
+
+class ATestMultiPCA(ATestBaseDecomposition):
+    """Abstract base test class to test common functionality of estimators
+    inheriting from nilearn.decoding.decomposition._multi_pca._MultiPCA class.
+    """
