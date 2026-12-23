@@ -31,6 +31,8 @@ HIGHLIGHTS
 Fixes
 -----
 
+- :bdg-dark:`Code` Fix ``predicted`` and ``residuals`` of :class:`~nilearn.glm.ARModel` results, and of :class:`~nilearn.glm.first_level.FirstLevelModel` with an AR noise model (the default ``noise_model="ar1"``), being computed from the whitened design matrix: the predictions are now in the space of the data, so the residuals no longer contain most of the signal. ``r_square`` is unchanged (:gh:`6840` by `Aditya Kumar`_).
+
 - :bdg-dark:`Code` Fix :func:`~nilearn.image.index_img` raising a ``ValueError`` for negative-step slices of surface images (:gh:`6753` by `Mayan km`_).
 
 - :bdg-info:`Plotting` Fix :func:`~nilearn.plotting.plot_matrix` not centering the color range on 0 for matrices with both positive and negative values (:gh:`6804` by `Rohan Thomas Jepegnanam`_).

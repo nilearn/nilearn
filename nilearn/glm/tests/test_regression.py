@@ -114,6 +114,26 @@ def test_dispersion_rank_deficient(X, Y, model_cls, kwargs):
     )
 
 
+@pytest.mark.ai_generated
+@pytest.mark.parametrize("rho", [0.4, [0.5, -0.2]])
+def test_ar_predicted_in_data_space(X, rho):
+    """Check that ARModel predicts data that its design fits exactly.
+
+    The prediction and residuals are in the space of the data,
+    while r_square is computed in the whitened space.
+    Regression test for https://github.com/nilearn/nilearn/issues/2964
+    """
+    beta = np.arange(1.0, X.shape[1] + 1)
+    Y = np.dot(X, beta)
+
+    results = ARModel(design=X, rho=rho).fit(Y)
+
+    assert_array_almost_equal(results.theta, beta)
+    assert_array_almost_equal(results.predicted, Y)
+    assert_array_almost_equal(results.residuals, 0)
+    assert_almost_equal(results.r_square, 1.0)
+
+
 def test_simple_results(X, Y):
     """Test that SimpleRegressionResults matches the full results object."""
     model = OLSModel(X)
