@@ -44,10 +44,8 @@ class TestDecoderRegressor(
 
     # the list of estimators to run scikit learn estimator checks
     estimator_list: tuple[DecoderRegressor, ...] = (
-        DecoderRegressor(estimator_args=ESTIMATOR_ARGS),
-        DecoderRegressor(
-            screening_percentile=100, estimator_args=ESTIMATOR_ARGS
-        ),
+        DecoderRegressor(),
+        DecoderRegressor(screening_percentile=100),
     )
 
     @classmethod
