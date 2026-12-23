@@ -10,7 +10,6 @@ from nilearn._estimator_checks.nilearn_checks import (
     check_decoder_with_surface_data,
     check_doc_attributes_after_fit,
     check_doc_link,
-    check_doc_parameters_at_init,
     check_fit_returns_self,
     check_glm_empty_data_messages,
     check_img_estimator_cache_warning,
@@ -74,7 +73,6 @@ from nilearn._estimator_checks.nilearn_checks import (
     check_surface_masker_fit_transform_errors,
     check_surface_masker_list_surf_images_no_mask,
     check_surface_masker_list_surf_images_with_mask,
-    check_verbose,
     check_verbosity_embedded_masker,
     check_warning_embedded_masker,
 )
@@ -90,12 +88,10 @@ from nilearn.utils.tags import (
 
 # Checks that apply to all estimators
 COMMON_CHECKS = [
-    check_doc_parameters_at_init,
     check_doc_attributes_after_fit,
     check_doc_link,
     check_set_output,
     check_set_output_accepts_surface,
-    check_verbose,
     check_img_estimator_cache_warning,
 ]
 

@@ -4,6 +4,9 @@ This module also defines a decorator to generate tests for sklearn estimator
 checks on each estimator test class.
 """
 
+import inspect
+import re
+
 import pytest
 from numpydoc.docscrape import NumpyDocString
 from sklearn.base import ClusterMixin, TransformerMixin
@@ -264,6 +267,67 @@ class ATestNilearnBaseEstimator(ATestBaseEstimator):
         of the docstring but not in the attributes of the estimator after fit.
         """
         return list(set(documented_attributes) - set(fitted_attributes))
+
+    def test_doc_sections_exist(
+        self, doc, estimator: NilearnBaseEstimator
+    ) -> None:
+        """Test if docstring of the estimator contains both ``Parameters`` and
+        ``Attributes`` sections.
+        """
+        for section in ["Parameters", "Attributes"]:
+            assert re.search(
+                r"^" + section + "\n^-{10}", str(doc), re.MULTILINE
+            ), (
+                f"Estimator {estimator.__class__.__name__} "
+                f"has no '{section} section."
+            )
+
+    def test_doc_no_duplicate_params(
+        self, documented_parameters: list
+    ) -> None:
+        """Test that there are no estimator parameters that are documented more
+        than once in ``Parameters`` section of the estimator docstring.
+        """
+        assert len(documented_parameters) == len(set(documented_parameters))
+
+    def test_doc_no_duplicate_attrs(self, documented_attributes: list) -> None:
+        """Test that there are no estimator attributes that are documented more
+        than once in ``Attributes`` section of the estimator docstring.
+        """
+        assert len(documented_attributes) == len(set(documented_attributes))
+
+    def test_doc_no_undocumented_params(
+        self, undocumented_parameters: list
+    ) -> None:
+        """Test that there are no estimator attributes that are not documented
+        in ``Parameters`` section of the estimator docstring.
+        """
+        assert not undocumented_parameters
+
+    def test_doc_no_extra_params(self, extra_parameters: list) -> None:
+        """Test that there are no parameters that appear in ``Parameters``
+        section of the docstring of the estimator but not in the attributes of
+        the estimator itself.
+        """
+        assert not extra_parameters
+
+    def test_doc_param_order(self, estimator, documented_parameters) -> None:
+        """Test the order of parameters in ``Parameters`` section of the
+        estimator to follow the order of ``estimator.__init__ method
+        parameters.
+        """
+        tmp = dict(**inspect.signature(estimator.__init__).parameters)
+
+        assert [str(x) for x in documented_parameters] == [str(x) for x in tmp]
+
+    def test_verbose(self, estimator: NilearnBaseEstimator) -> None:
+        """Test if the estimator's verbose attribute and the default value in
+        ``__init__`` is 0.
+        """
+        assert estimator.verbose == 0
+
+        signature = dict(**inspect.signature(estimator.__init__).parameters)
+        assert signature["verbose"].default == 0
 
     def test_nilearn_tags(self, estimator: NilearnBaseEstimator) -> None:
         """Test if the estimator has expected tags and corresponding values

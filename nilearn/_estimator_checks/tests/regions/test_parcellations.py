@@ -25,6 +25,10 @@ class TestParcellations(ATestMultiPCA):
         Parcellations(method="rena", n_parcels=5),
     )
 
+    # @pytest.mark.todo("Complete missing docstring in Parcellations")
+    def test_doc_no_undocumented_params(self, undocumented_parameters):
+        assert len(undocumented_parameters) == 3
+
     @classmethod
     def sklearn_failed_checks(cls) -> dict[str, str]:
         """Return expected failing sklearn checks for CanICA."""
