@@ -5,6 +5,7 @@ checks on each estimator test class.
 """
 
 import pytest
+from numpydoc.docscrape import NumpyDocString
 from sklearn.base import ClusterMixin, TransformerMixin
 from sklearn.base import clone as sklearn_clone
 from sklearn.utils._testing import set_random_state
@@ -190,6 +191,79 @@ class ATestNilearnBaseEstimator(ATestBaseEstimator):
     def estimator(self) -> NilearnBaseEstimator:
         """Return estimator instance."""
         return clone(self.estimator_list[0])
+
+    @pytest.fixture
+    def doc(self, estimator: NilearnBaseEstimator) -> NumpyDocString:
+        """Return docstring of the estimator."""
+        return NumpyDocString(estimator.__doc__)
+
+    @pytest.fixture
+    def documented_parameters(self, doc) -> dict[str, str]:
+        """Return parameters documented in the ``Parameters`` section of the
+        class docstring.
+        """
+        return {param.name: param.type for param in doc["Parameters"]}
+
+    @pytest.fixture
+    def documented_attributes(self, doc) -> dict[str, str]:
+        """Return attributes documented in the ``Attributes`` section of the
+        class docstring.
+        """
+        return {param.name: param.type for param in doc["Attributes"]}
+
+    @pytest.fixture
+    def parameters(self, estimator: NilearnBaseEstimator) -> list:
+        """Return public attributes of the estimator."""
+        return [x for x in estimator.__dict__ if not x.startswith("_")]
+
+    @pytest.fixture
+    def undocumented_parameters(
+        self, parameters: list, documented_parameters: list
+    ) -> list:
+        """Return the list of parameter names that appear in estimator
+        attributes but not in ``Parameters`` section of the estimator
+        docstring.
+        """
+        return list(set(parameters) - set(documented_parameters))
+
+    @pytest.fixture
+    def extra_parameters(
+        self, parameters: list, documented_parameters: list
+    ) -> list:
+        """Return the list of parameters that appear in ``Parameters`` section
+        of the docstring of the estimator but not in the attributes of the
+        estimator itself.
+        """
+        return list(set(documented_parameters) - set(parameters) - {"kwargs"})
+
+    @pytest.fixture
+    def fitted_attributes(
+        self, fitted_estimator: NilearnBaseEstimator
+    ) -> list:
+        """Return the list of attributes of the estimator after fit."""
+        return [
+            x
+            for x in fitted_estimator.__dict__
+            if x.endswith("_") and not x.startswith("_")
+        ]
+
+    @pytest.fixture
+    def undocumented_attributes(
+        self, fitted_attributes: list, documented_attributes: list
+    ) -> list:
+        """Return the list of attributes of the estimator after fit which do
+        not appear in ``Attributes`` section of the estimator docstring.
+        """
+        return list(set(fitted_attributes) - set(documented_attributes))
+
+    @pytest.fixture
+    def extra_attributes(
+        self, fitted_attributes: list, documented_attributes: list
+    ) -> list:
+        """Return the list of attributes that appear in ``Attributes`` section
+        of the docstring but not in the attributes of the estimator after fit.
+        """
+        return list(set(documented_attributes) - set(fitted_attributes))
 
     def test_nilearn_tags(self, estimator: NilearnBaseEstimator) -> None:
         """Test if the estimator has expected tags and corresponding values
