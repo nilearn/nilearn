@@ -48,6 +48,7 @@ class TestSearchLightClassifier(ATestSearchLight):
 
     # the list of estimators to run scikit learn estimator checks
     estimator_list = (
+        SearchLight(),
         SearchLight(estimator_args=ESTIMATOR_ARGS),
         SearchLight(estimator="svcl1", estimator_args=ESTIMATOR_ARGS),
     )
@@ -83,10 +84,8 @@ class TestSearchLightRegressor(ATestSearchLight):
 
     # the list of estimators to run scikit learn estimator checks
     estimator_list = (
-        SearchLight(estimator="svr", estimator_args=ESTIMATOR_ARGS),
-        SearchLight(
-            estimator="ridge_regressor", estimator_args=ESTIMATOR_ARGS
-        ),
+        SearchLight(estimator="svr"),
+        SearchLight(estimator="ridge_regressor"),
     )
 
     @classmethod
