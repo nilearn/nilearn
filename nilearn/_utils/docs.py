@@ -1570,9 +1570,14 @@ cv_ : :obj:`list` of pairs of lists
     each pair is composed of two lists of indices,
     one for the train samples and one for the test samples.
 
-cv_params_ : :obj:`dict` of :obj:`list`
+cv_params_ : :obj:`dict` of :obj:`dict` of :obj:`list`
     Best point in the parameter grid for each tested fold
     in the inner cross validation loop.
+    The outer keys are the class names in the case of a classification,
+    or the single key 'beta' in the case of a regression.
+    Each value is a dictionary mapping parameter names
+    to a list with one value per fold,
+    for example ``cv_params_['beta']['C']``.
     The grid is empty
     when Dummy estimators are provided.
 
@@ -1586,8 +1591,11 @@ cv_params_ : :obj:`dict` of :obj:`list`
         and 'best_alpha' for RidgeCV/RidgeClassifierCV/LassoCV),
         in addition to the input list of values.
 
-cv_scores_ : :obj:`dict`, (classes, n_folds)
-    Scores (misclassification) for each parameter, and on each fold
+cv_scores_ : :obj:`dict` of :obj:`list`
+    Score of the best parameters on each fold,
+    as computed with ``scoring``.
+    The keys are the class names in the case of a classification,
+    or the single key 'beta' in the case of a regression.
 
 dummy_output_ : ndarray, shape=(n_classes, 2) \
                 or shape=(1, 1) for regression
