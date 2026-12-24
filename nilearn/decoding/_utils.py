@@ -425,7 +425,7 @@ def validate_estimator(
         )
 
     # "extra_params" can be overridden by parameters passed by user
-    params = estimator_config["extra_params"]
+    params = estimator_config["extra_params"].copy()
     if estimator_args is not None:
         params |= estimator_args
 
