@@ -22,6 +22,7 @@ class TestDecoder(ATestClassifierMixin, ATestBaseDecoder):
 
     # the list of estimators to run scikit learn estimator checks
     estimator_list: tuple[Decoder, ...] = (
+        Decoder(),
         Decoder(estimator_args=ESTIMATOR_ARGS),
         Decoder(screening_percentile=100, estimator_args=ESTIMATOR_ARGS),
     )
