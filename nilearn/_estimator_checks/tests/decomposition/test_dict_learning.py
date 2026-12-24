@@ -5,7 +5,6 @@ from nilearn._estimator_checks.tests.decomposition.test_base import (
 )
 from nilearn._estimator_checks.tests.test_base import (
     IMAGE_ESTIMATOR_EXPECTED_COMMON_FAILED_CHECKS,
-    RANDOM_STATE,
     sklearn_estimator_checks,
 )
 from nilearn.decomposition.dict_learning import DictLearning
@@ -17,7 +16,8 @@ class TestDictLearning(ATestBaseDecomposition):
     nilearn.decomposition.dict_learning.DictLearning class.
     """
 
-    estimator_list = (DictLearning(random_state=RANDOM_STATE),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[DictLearning, ...] = (DictLearning(),)
 
     @classmethod
     def sklearn_failed_checks(cls) -> dict[str, str]:

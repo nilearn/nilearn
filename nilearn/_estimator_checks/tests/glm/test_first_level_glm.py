@@ -3,7 +3,6 @@
 from nilearn._estimator_checks.tests.glm.test_base import ATestBaseGLM
 from nilearn._estimator_checks.tests.test_base import (
     IMAGE_ESTIMATOR_EXPECTED_COMMON_FAILED_CHECKS,
-    RANDOM_STATE,
     sklearn_estimator_checks,
 )
 from nilearn.glm.first_level.first_level import FirstLevelModel
@@ -13,7 +12,8 @@ from nilearn.glm.first_level.first_level import FirstLevelModel
 class TestFirstLevelGLM(ATestBaseGLM):
     """A test class to test nilearn.glm.first_level.FirstLevelModel class."""
 
-    estimator_list = (FirstLevelModel(random_state=RANDOM_STATE),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[FirstLevelModel, ...] = (FirstLevelModel(),)
 
     @classmethod
     def sklearn_failed_checks(cls) -> dict[str, str]:

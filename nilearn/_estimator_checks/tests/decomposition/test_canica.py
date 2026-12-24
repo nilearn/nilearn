@@ -5,7 +5,6 @@ from nilearn._estimator_checks.tests.decomposition.test_base import (
 )
 from nilearn._estimator_checks.tests.test_base import (
     IMAGE_ESTIMATOR_EXPECTED_COMMON_FAILED_CHECKS,
-    RANDOM_STATE,
     sklearn_estimator_checks,
 )
 from nilearn.decomposition.canica import CanICA
@@ -15,7 +14,8 @@ from nilearn.decomposition.canica import CanICA
 class TestCanICA(ATestMultiPCA):
     """A test class to test nilearn.decomposition.canica.CanICA class."""
 
-    estimator_list = (CanICA(random_state=RANDOM_STATE),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[CanICA, ...] = (CanICA(),)
 
     @classmethod
     def sklearn_failed_checks(cls) -> dict[str, str]:

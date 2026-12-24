@@ -15,4 +15,5 @@ class TestRegionExtractorMasker(TestNiftiMapsMasker):
     class.
     """
 
-    estimator_list = (RegionExtractor(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[RegionExtractor, ...] = (RegionExtractor(),)

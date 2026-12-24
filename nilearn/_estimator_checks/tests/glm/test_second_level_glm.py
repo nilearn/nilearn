@@ -12,7 +12,8 @@ from nilearn.glm.second_level.second_level import SecondLevelModel
 class TestSecondLevelGLM(ATestBaseGLM):
     """A test class to test nilearn.glm.second_level.SecondLevelModel class."""
 
-    estimator_list = (SecondLevelModel(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[SecondLevelModel, ...] = (SecondLevelModel(),)
 
     @classmethod
     def sklearn_failed_checks(cls) -> dict[str, str]:

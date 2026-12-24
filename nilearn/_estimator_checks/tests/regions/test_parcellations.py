@@ -17,9 +17,10 @@ from nilearn.regions.parcellations import Parcellations
 class TestParcellations(ATestMultiPCA):
     """A test class to test nilearn.regions.parcellations.Parcellations."""
 
-    estimator_list = (
-        Parcellations(random_state=RANDOM_STATE),
-        Parcellations(method="kmeans", n_parcels=5),
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[Parcellations, ...] = (
+        Parcellations(),
+        Parcellations(method="kmeans", n_parcels=5, random_state=RANDOM_STATE),
         Parcellations(method="ward", n_parcels=5),
         Parcellations(method="rena", n_parcels=5),
     )

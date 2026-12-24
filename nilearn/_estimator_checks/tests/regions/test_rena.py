@@ -17,7 +17,8 @@ class TestReNA(
 ):
     """A test class to test nilearn.regions.rena_clustering.ReNA class."""
 
-    estimator_list = (ReNA(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[ReNA, ...] = (ReNA(),)
 
     @classmethod
     def sklearn_failed_checks(cls) -> dict[str, str]:

@@ -38,7 +38,8 @@ class TestMultiNiftiMasker(ATestBaseNiftiMasker):
     nilearn.maskers.multi_nifti_masker.MultiNiftiMasker class.
     """
 
-    estimator_list = (MultiNiftiMasker(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[MultiNiftiMasker, ...] = (MultiNiftiMasker(),)
 
 
 @sklearn_estimator_checks
@@ -47,7 +48,8 @@ class TestNiftiSpheresMasker(ATestBaseNiftiMasker):
     nilearn.maskers.nifti_spheres_masker.NiftiSpheresMasker class.
     """
 
-    estimator_list = (NiftiSpheresMasker(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[NiftiSpheresMasker, ...] = (NiftiSpheresMasker(),)
 
 
 @sklearn_estimator_checks
@@ -56,7 +58,8 @@ class TestNiftiLabelsMasker(ATestBaseNiftiMasker):
     nilearn.maskers.nifti_labels_masker.NiftiLabelsMasker class.
     """
 
-    estimator_list = (NiftiLabelsMasker(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[NiftiLabelsMasker, ...] = (NiftiLabelsMasker(),)
 
 
 @sklearn_estimator_checks
@@ -66,7 +69,10 @@ class TestMultiNiftiLabelsMasker(ATestBaseNiftiMasker):
     class.
     """
 
-    estimator_list = (MultiNiftiLabelsMasker(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[MultiNiftiLabelsMasker, ...] = (
+        MultiNiftiLabelsMasker(),
+    )
 
 
 @sklearn_estimator_checks
@@ -75,7 +81,8 @@ class TestNiftiMapsMasker(ATestBaseNiftiMasker):
     nilearn.maskers.nifti_maps_masker.NiftiMapsMasker class.
     """
 
-    estimator_list = (NiftiMapsMasker(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[NiftiMapsMasker, ...] = (NiftiMapsMasker(),)
 
 
 @sklearn_estimator_checks
@@ -84,4 +91,7 @@ class TestMultiNiftiMapsMasker(ATestBaseNiftiMasker):
     nilearn.maskers.multi_nifti_maps_masker.MultiNiftiMapsMasker class.
     """
 
-    estimator_list = (MultiNiftiMapsMasker(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[MultiNiftiMapsMasker, ...] = (
+        MultiNiftiMapsMasker(),
+    )

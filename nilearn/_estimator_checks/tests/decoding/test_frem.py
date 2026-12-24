@@ -21,7 +21,7 @@ class TestFREMClassifier(ATestClassifierMixin, ATestBaseDecoder):
     """A test class to test nilearn.decoding.decoder.FREMClassifier class."""
 
     # the list of estimators to run scikit learn estimator checks
-    estimator_list = (
+    estimator_list: tuple[FREMClassifier, ...] = (
         FREMClassifier(),
         FREMClassifier(
             screening_percentile=100, estimator_args=ESTIMATOR_ARGS
@@ -45,9 +45,9 @@ class TestFREMRegressor(
     """A test class to test nilearn.decoding.decoder.FREMRegressor class."""
 
     # the list of estimators to run scikit learn estimator checks
-    estimator_list = (
-        FREMRegressor(estimator_args=ESTIMATOR_ARGS),
-        FREMRegressor(screening_percentile=100, estimator_args=ESTIMATOR_ARGS),
+    estimator_list: tuple[FREMRegressor, ...] = (
+        FREMRegressor(),
+        FREMRegressor(screening_percentile=100),
     )
 
     @classmethod

@@ -28,7 +28,8 @@ class TestSurfaceMasker(ATestBaseSurfaceMasker):
     class.
     """
 
-    estimator_list = (SurfaceMasker(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[SurfaceMasker, ...] = (SurfaceMasker(),)
 
 
 @sklearn_estimator_checks
@@ -37,7 +38,8 @@ class TestMultiSurfaceMasker(ATestBaseSurfaceMasker):
     nilearn.maskers.multi_surface_masker.MultiSurfaceMasker class.
     """
 
-    estimator_list = (MultiSurfaceMasker(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[MultiSurfaceMasker, ...] = (MultiSurfaceMasker(),)
 
 
 @sklearn_estimator_checks
@@ -46,7 +48,8 @@ class TestSurfaceLabelsMasker(ATestBaseSurfaceMasker):
     nilearn.maskers.surface_labels_masker.SurfaceLabelsMasker class.
     """
 
-    estimator_list = (SurfaceLabelsMasker(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[SurfaceLabelsMasker, ...] = (SurfaceLabelsMasker(),)
 
 
 @sklearn_estimator_checks
@@ -56,7 +59,10 @@ class TestMultiSurfaceLabelsMasker(ATestBaseSurfaceMasker):
     class.
     """
 
-    estimator_list = (MultiSurfaceLabelsMasker(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[MultiSurfaceLabelsMasker, ...] = (
+        MultiSurfaceLabelsMasker(),
+    )
 
 
 @sklearn_estimator_checks
@@ -65,7 +71,8 @@ class TestSurfaceMapsMasker(ATestBaseSurfaceMasker):
     nilearn.maskers.surface_maps_masker.SurfaceMapsMasker class.
     """
 
-    estimator_list = (SurfaceMapsMasker(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[SurfaceMapsMasker, ...] = (SurfaceMapsMasker(),)
 
 
 @sklearn_estimator_checks
@@ -75,4 +82,7 @@ class TestMultiSurfaceMapsMasker(ATestBaseSurfaceMasker):
     class.
     """
 
-    estimator_list = (MultiSurfaceMapsMasker(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[MultiSurfaceMapsMasker, ...] = (
+        MultiSurfaceMapsMasker(),
+    )

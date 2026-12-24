@@ -42,7 +42,8 @@ class TestSpaceNetClassifier(ATestClassifierMixin, ATestBaseSpaceNet):
     nilearn.decoding.decoder.space_net.SpaceNetClassifier.
     """
 
-    estimator_list = (SpaceNetClassifier(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[SpaceNetClassifier, ...] = (SpaceNetClassifier(),)
 
     @classmethod
     def sklearn_failed_checks(cls) -> dict[str, str]:
@@ -66,7 +67,8 @@ class TestSpaceNetRegressor(ATestRegressorMixin, ATestBaseSpaceNet):
     nilearn.decoding.decoder.space_net.SpaceNetRegressor.
     """
 
-    estimator_list = (SpaceNetRegressor(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[SpaceNetRegressor, ...] = (SpaceNetRegressor(),)
 
     @classmethod
     def sklearn_failed_checks(cls) -> dict[str, str]:

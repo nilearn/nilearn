@@ -47,7 +47,7 @@ class TestSearchLightClassifier(ATestSearchLight):
     """
 
     # the list of estimators to run scikit learn estimator checks
-    estimator_list = (
+    estimator_list: tuple[SearchLight, ...] = (
         SearchLight(),
         SearchLight(estimator_args=ESTIMATOR_ARGS),
         SearchLight(estimator="svcl1", estimator_args=ESTIMATOR_ARGS),
@@ -83,7 +83,7 @@ class TestSearchLightRegressor(ATestSearchLight):
     """
 
     # the list of estimators to run scikit learn estimator checks
-    estimator_list = (
+    estimator_list: tuple[SearchLight, ...] = (
         SearchLight(estimator="svr"),
         SearchLight(estimator="ridge_regressor"),
     )

@@ -20,7 +20,8 @@ class TestHierarchicalKMeans(
     nilearn.regions.hierarchical_kmeans_clustering.HierarchicalKMeans class.
     """
 
-    estimator_list = (HierarchicalKMeans(),)
+    # the list of estimators to run scikit learn estimator checks
+    estimator_list: tuple[HierarchicalKMeans, ...] = (HierarchicalKMeans(),)
 
     @classmethod
     def sklearn_failed_checks(cls) -> dict[str, str]:
