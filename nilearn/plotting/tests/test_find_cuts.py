@@ -151,6 +151,24 @@ def test_empty_image_ac_pc_line(img_3d_zeros_eye):
     assert cut_coords == [0.0, 0.0, 0.0]
 
 
+def test_empty_image_non_identity_affine(shape_3d_default):
+    """Empty image with non-identity affine still returns world origin."""
+    affine = np.array(
+        [
+            [2.0, 0.0, 0.0, -90.0],
+            [0.0, 2.0, 0.0, -126.0],
+            [0.0, 0.0, 2.0, -72.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ]
+    )
+    img = Nifti1Image(np.zeros(shape_3d_default), affine)
+
+    with pytest.warns(UserWarning, match="Given img is empty."):
+        cut_coords = find_xyz_cut_coords(img)
+
+    assert cut_coords == [0.0, 0.0, 0.0]
+
+
 @pytest.mark.parametrize("direction", ["x", "z"])
 def test_find_cut_slices(affine_eye, direction):
     """Test find_cut_slices.

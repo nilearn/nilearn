@@ -84,10 +84,7 @@ def find_xyz_cut_coords(
             f"Returning default cut_coords={DEFAULT_CUT_COORDS} instead.",
             stacklevel=find_stack_level(),
         )
-        x_map, y_map, z_map = DEFAULT_CUT_COORDS
-        return np.asarray(
-            coord_transform(x_map, y_map, z_map, img.affine)
-        ).tolist()
+        return list(DEFAULT_CUT_COORDS)
 
     # Retrieve optional mask
     mask = None
