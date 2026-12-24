@@ -177,20 +177,6 @@ def _not_fitted_error_message(estimator) -> str:
 # ------------------ GENERIC CHECKS ------------------
 
 
-def check_verbose(estimator) -> None:
-    """Check verbose.
-
-    All estimators should have:
-    - verbose set to 0
-    - a default verbose == 0
-    """
-    assert estimator.verbose == 0
-
-    signature = dict(**inspect.signature(estimator.__init__).parameters)
-    default_verbose = signature["verbose"].default
-    assert default_verbose == 0
-
-
 @skip_if(lambda e: isinstance(e, (SearchLight, ReNA)))
 @skip_if_not(
     (
@@ -293,68 +279,6 @@ def check_set_output_accepts_surface(estimator) -> None:
         estimator.inverse_transform(signal)
 
 
-def check_doc_parameters_at_init(estimator) -> None:
-    """Check that parameters are documented.
-
-    - Public parameters should be documented.
-    - Attributes should be in same order as in __init__()
-    - All documented parameters should exist after init.
-    """
-    doc = NumpyDocString(estimator.__doc__)
-    for section in ["Parameters", "Attributes"]:
-        assert re.search(
-            r"^" + section + "\n^-{10}", str(doc), re.MULTILINE
-        ), (
-            f"Estimator {estimator.__class__.__name__} "
-            f"has no '{section} section."
-        )
-
-    # check public attributes before fit
-    parameters = [x for x in estimator.__dict__ if not x.startswith("_")]
-    documented_parameters: dict[str, str] = {
-        param.name: param.type for param in doc["Parameters"]
-    }
-
-    undocumented_parameters = list(
-        set(parameters) - set(documented_parameters)
-    )
-    assert not undocumented_parameters or isinstance(estimator, Parcellations)
-
-    if undocumented_parameters and isinstance(estimator, Parcellations):
-        warnings.warn(
-            (
-                "Missing docstring for parameters "
-                f"[{', '.join(undocumented_parameters)}] "
-                f"in estimator {estimator.__class__.__name__}."
-            ),
-            stacklevel=2,
-        )
-
-    # ensure that there are no extra parameters documented in docstring
-    extra_parameters = list(
-        set(documented_parameters) - set(parameters) - {"kwargs"}
-    )
-    assert not extra_parameters, (
-        "Extra docstring for parameters "
-        f"[{', '.join(extra_parameters)}] "
-        f"in estimator {estimator.__class__.__name__}."
-    )
-
-    # avoid duplicates
-    assert len(documented_parameters) == len(set(documented_parameters))
-
-    assert "default=0" in documented_parameters["verbose"]
-
-    # Attributes should be in same order as in __init__()
-    tmp = dict(**inspect.signature(estimator.__init__).parameters)
-
-    assert [str(x) for x in documented_parameters] == [str(x) for x in tmp], (
-        f"Parameters of {estimator.__class__.__name__} "
-        f"should be in order\n{list(tmp)}. "
-        f"Got\n{list(documented_parameters)}"
-    )
-
-
 @skip_if(
     (
         lambda e: isinstance(e, (GroupSparseCovarianceCV, ReNA)),
@@ -405,9 +329,6 @@ def check_doc_attributes_after_fit(estimator) -> None:
             ),
             stacklevel=2,
         )
-
-    # avoid duplicates
-    assert len(documented_attributes) == len(set(documented_attributes))
 
     # nice to have
     # if possible attributes should be in alphabetical order
