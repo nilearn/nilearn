@@ -2,11 +2,12 @@
 NeuroVault meta-analysis of stop-go paradigm studies
 ====================================================
 
-This example shows how to download statistical maps from :term:`Neurovault`.
+This example requests seven statistical maps from :term:`Neurovault`,
+converts t-scores to z-scores, and combines the maps with equal weights.
 
 .. admonition:: dataset
 
-   This example data from :ref:`Neurovault <neurovault_dataset>`.
+   The data in this example come from :ref:`Neurovault <neurovault_dataset>`.
    See :func:`~nilearn.datasets.fetch_neurovault_ids`
    documentation for more details.
 """
@@ -86,7 +87,7 @@ print("\nComputing maps...")
 # convert t to z for all images
 for this_meta in images_meta:
     if this_meta["collection_id"] != current_collection:
-        print(f"\n\nCollection {this_meta['id']}:")
+        print(f"\n\nCollection {this_meta['collection_id']}:")
         current_collection = this_meta["collection_id"]
 
     # Load and validate the downloaded image.
