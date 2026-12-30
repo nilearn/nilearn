@@ -353,15 +353,7 @@ class NiftiMapsMasker(
 
         return embedded_images
 
-    def _load_maps_img(self):
-        """Return the maps image to fit on.
-
-        Subclasses that derive the maps to fit on from other inputs
-        should override this method and return that image.
-        """
-        return self.maps_img
-
-    def _fit(self, imgs=None):
+    def _fit(self, imgs=None, maps_img=None):
         check_parameter_in_allowed(
             self.resampling_target,
             ("mask", "maps", "data", None),
@@ -376,7 +368,9 @@ class NiftiMapsMasker(
             )
 
         # Load images
-        maps_img = self._load_maps_img()
+        # subclasses can give other maps to fit on than self.maps_img
+        if maps_img is None:
+            maps_img = self.maps_img
 
         mask_logger("load_regions", maps_img, verbose=self.verbose)
 
