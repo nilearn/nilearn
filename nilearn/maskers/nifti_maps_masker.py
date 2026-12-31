@@ -353,7 +353,11 @@ class NiftiMapsMasker(
 
         return embedded_images
 
-    def _fit(self, imgs=None, maps_img=None):
+    def _fit(self, imgs=None):
+        return self._fit_maps(self.maps_img, imgs)
+
+    def _fit_maps(self, maps_img, imgs=None):
+        """Fit on maps_img, that can differ from self.maps_img."""
         check_parameter_in_allowed(
             self.resampling_target,
             ("mask", "maps", "data", None),
@@ -368,9 +372,6 @@ class NiftiMapsMasker(
             )
 
         # Load images
-        # subclasses can give other maps to fit on than self.maps_img
-        if maps_img is None:
-            maps_img = self.maps_img
 
         mask_logger("load_regions", maps_img, verbose=self.verbose)
 

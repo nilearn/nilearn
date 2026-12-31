@@ -515,7 +515,7 @@ class RegionExtractor(NiftiMapsMasker):
 
     def _fit(self, imgs=None):
         """Fit on the connected regions computed in ``fit``."""
-        return super()._fit(imgs, maps_img=self.regions_img_)
+        return self._fit_maps(self.regions_img_, imgs)
 
     @fill_doc
     def fit(self, imgs=None, y: None = None) -> Self:
