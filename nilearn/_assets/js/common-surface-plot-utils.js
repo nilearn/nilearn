@@ -114,7 +114,7 @@ function getLayout (plotDivId, viewSelectId, blackBg, aspectRatio) {
   const axisConfig = getAxisConfig()
 
   const height = Math.min($(window).outerHeight() * 0.9,
-    $(window).width() * 2 / 3)
+    $('body').width() * 2 / 3)
   const width = height * 3 / 2
 
   const layout = {
