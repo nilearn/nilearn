@@ -19,10 +19,19 @@ if not NODE_MODULES_DIR.exists():
 ASSET_DIR = root_dir() / "nilearn" / "_assets" / "js"
 
 source_file = (
-    NODE_MODULES_DIR / "@niivue" / "niivue" / "dist" / "niivue.umd.js"
+    NODE_MODULES_DIR
+    / "@niivue"
+    / "niivue"
+    / "dist"
+    / "standalone"
+    / "niivue.webgl2.iife.js"
 )
 destination_file = ASSET_DIR / "niivue.umd.js"
-shutil.copyfile(source_file, destination_file)
+# "{#" (minified private fields) would start a jinja comment
+destination_file.write_text(
+    source_file.read_text(encoding="utf-8").replace("{#", "{ #"),
+    encoding="utf-8",
+)
 
 source_file = (
     NODE_MODULES_DIR / "plotly.js-gl3d-dist-min" / "plotly-gl3d.min.js"
