@@ -2,6 +2,7 @@ const nv = new niivue.NiiVue({
 sliceType: niivue.SLICE_TYPE.RENDER,
 backgroundColor: {{ bg_color }},
 isColorbarVisible: {{ colorbar }},
+isColorbarDiverging: true,
 is3DCrosshairVisible: false,
 isOrientCubeVisible: false,
 });
@@ -26,7 +27,7 @@ colormap: "CustomPos",
 colormapNegative: "CustomNeg",
 colormapType: 0, // map colors from calMin (not 0) to calMax
 calMin: Math.max(Number.EPSILON, {{ threshold }}), // keep zeros transparent
-calMax: {{ vmax }},
+calMax: {{ vmax }} * (1 + Number.EPSILON), // an empty range hides the layer
 },
 ];
 if (bg_map_base64 !== "null") {
