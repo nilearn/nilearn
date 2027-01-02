@@ -14,6 +14,7 @@ from nilearn._utils.docs import fill_doc
 from nilearn._utils.helpers import stringify_path
 from nilearn._utils.logger import find_stack_level
 from nilearn._utils.numpy_conversions import as_ndarray, get_target_dtype
+from nilearn.exceptions import NON_FINITE_VALUES_DETECTED
 from nilearn.nilearn_typing import Verbose
 
 
@@ -111,7 +112,7 @@ def ensure_finite_data(
             data = data.copy()
         if verbose:
             warn(
-                "Non-finite values detected. "
+                f"{NON_FINITE_VALUES_DETECTED} "
                 "These values will be replaced with zeros.",
                 RuntimeWarning,
                 stacklevel=find_stack_level(),
