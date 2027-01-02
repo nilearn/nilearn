@@ -854,7 +854,7 @@ def _schaefer_img(match, requests):  # noqa: ARG001
     affine = np.eye(4) * float(info["res"])
     affine[3, 3] = 1.0
     img = data_gen.generate_labeled_regions(
-        shape, int(info["n_rois"]), affine=affine
+        shape, int(info["n_rois"]), affine=affine, negative_regions=False
     )
     return serialize_niimg(img)
 
