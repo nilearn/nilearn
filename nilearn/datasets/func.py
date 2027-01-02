@@ -200,74 +200,27 @@ def fetch_haxby(  # numpydoc ignore=RT05
     )
 
 
-def adhd_ids():
-    """Return subject ids for the ADHD dataset."""
-    return [
-        "0010042",
-        "0010064",
-        "0010128",
-        "0021019",
-        "0023008",
-        "0023012",
-        "0027011",
-        "0027018",
-        "0027034",
-        "0027037",
-        "1019436",
-        "1206380",
-        "1418396",
-        "1517058",
-        "1552181",
-        "1562298",
-        "1679142",
-        "2014113",
-        "2497695",
-        "2950754",
-        "3007585",
-        "3154996",
-        "3205761",
-        "3520880",
-        "3624598",
-        "3699991",
-        "3884955",
-        "3902469",
-        "3994098",
-        "4016887",
-        "4046678",
-        "4134561",
-        "4164316",
-        "4275075",
-        "6115230",
-        "7774305",
-        "8409791",
-        "8697774",
-        "9744150",
-        "9750701",
-    ]
-
-
 @fill_doc
-def fetch_adhd(
-    n_subjects: NSubject = 30,
+def fetch_adhd(  # numpydoc ignore=RT05
     data_dir: DataDir = None,
-    url: Url = None,
     resume: Resume = True,
     verbose: Verbose = 1,
 ) -> TypedBunch[str, Any]:
-    """Download and load the ADHD :term:`resting-state` dataset.
+    """Download one subject from the ADHD :term:`resting-state` dataset.
 
     For more information
-    see the :ref:`dataset description <adhd_dataset>`.
+    see the :ref:`dataset description <adhd>`.
+
+    .. nilearn_versionchanged:: 0.15.0
+
+        The fetcher now fetches a single subject from Zenodo.
+        In consequence,
+        the parameters ``url`` and ``n_subjects`` were removed.
+        The fetcher does not return phenotypic data anymore.
 
     Parameters
     ----------
-    %(n_subjects)s
-        A maximum of 40 subjects are available.
-        By default, 30 subjects will be loaded.
-
     %(data_dir)s
-
-    %(url)s
 
     %(resume)s
 
@@ -278,17 +231,7 @@ def fetch_adhd(
     data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
-        - 'func':
-            Paths to functional :term:`resting-state` images
-
-        - 'phenotypic': pd.dataframe
-            explanations of preprocessing steps
-
-        - 'confounds':
-            CSV files containing the nuisance variables
-
-        - 't_r': :obj:`float`
-            Repetition time of the functional data.
+        %(adhd_content)s
 
     Notes
     -----
@@ -296,83 +239,25 @@ def fetch_adhd(
     """
     check_params(locals())
 
-    if url is None:
-        url = "https://www.nitrc.org/frs/download.php/"
-
-    # Preliminary checks and declarations
     dataset_name = "adhd"
     data_dir = get_dataset_dir(
         dataset_name, data_dir=data_dir, verbose=verbose
     )
-    all_ids = adhd_ids()
-    all_nitrc_ids = range(7782, 7822)
-    max_subjects = len(all_ids)
-    n_subjects = _validate_subjects(
-        n_subjects,
-        max_subjects,
-        warning_message=f"Warning: there are only {max_subjects} subjects.",
-    )
-    subject_indices = n_subjects
-    ids = [all_ids[index] for index in subject_indices]
-    nitrc_ids = [all_nitrc_ids[index] for index in subject_indices]
-    selected_subjects = len(ids)
 
-    opts = {"uncompress": True}
-
-    # Dataset description
-    fdescr = get_dataset_descr(dataset_name)
-
-    # First, get the metadata
-    phenotypic = (
-        "ADHD200_40subs_motion_parameters_and_phenotypics.csv",
-        url + "7781/adhd40_metadata.tgz",
-        opts,
-    )
-
-    phenotypic = fetch_files(
-        data_dir, [phenotypic], resume=resume, verbose=verbose
-    )[0]
-
-    # Load the CSV file
-    phenotypic_df = pd.read_table(phenotypic, delimiter=",")
-    phenotypic_df["Subject"] = phenotypic_df["Subject"].apply(
-        lambda x: f"{x:07d}"
-    )
-
-    # Keep phenotypic information for selected subjects
-    mask = phenotypic_df["Subject"].apply(lambda x: str(x) in ids)
-    phenotypic_df = phenotypic_df[mask]
-
-    # Download dataset files
-
-    archives = [
-        url + f"{int(ni)}/adhd40_{ii}.tgz"
-        for ni, ii in zip(nitrc_ids, ids, strict=False)
+    files = [
+        (file, zenodo_url(25390306, file), {"move": file})
+        for file in (
+            "0010042_rest_tshift_RPI_voreg_mni.nii.gz",
+            "0010042_regressors.csv",
+        )
     ]
-    functionals = [
-        f"data/{i}/{i}_rest_tshift_RPI_voreg_mni.nii.gz" for i in ids
-    ]
-    confounds = [f"data/{i}/{i}_regressors.csv" for i in ids]
 
-    functionals = fetch_files(
-        data_dir,
-        zip(functionals, archives, (opts,) * selected_subjects, strict=False),
-        resume=resume,
-        verbose=verbose,
-    )
-
-    confounds = fetch_files(
-        data_dir,
-        zip(confounds, archives, (opts,) * selected_subjects, strict=False),
-        resume=resume,
-        verbose=verbose,
-    )
+    files = fetch_files(data_dir, files, resume=resume, verbose=verbose)
 
     return Bunch(
-        func=functionals,
-        confounds=confounds,
-        phenotypic=phenotypic_df,
-        description=fdescr,
+        func=files[0],
+        confounds=files[1],
+        description=get_dataset_descr(dataset_name),
         t_r=2.0,
     )
 
@@ -423,7 +308,7 @@ def miyawaki2008_file_mask():
 
 
 @fill_doc
-def fetch_miyawaki2008(
+def fetch_miyawaki2008(  # numpydoc ignore=RT05
     data_dir: DataDir = None,
     url: Url = None,
     resume: Resume = True,
@@ -431,13 +316,17 @@ def fetch_miyawaki2008(
 ) -> TypedBunch[str, Any]:
     """Download and loads Miyawaki et al. 2008 dataset (153MB).
 
-    See :footcite:t:`Miyawaki2008`.
+    For more information,
+    see the :ref:`dataset description <miyawaki2008>`.
 
     Parameters
     ----------
     %(data_dir)s
+
     %(url)s
+
     %(resume)s
+
     %(verbose)s
 
     Returns
@@ -445,24 +334,11 @@ def fetch_miyawaki2008(
     data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
-        - 'func': :obj:`list` of :obj:`str`
-            Paths to nifti file with :term:`BOLD` data
-        - 'label': :obj:`list` of :obj:`str`
-            Paths to text file containing run and target data
-        - 'mask': :obj:`str`
-            Path to nifti mask file to define target volume in visual
-            cortex
-        - 'background': :obj:`str`
-            Path to nifti file containing a background image usable as a
-            background image for miyawaki images.
+        %(miyawaki2008_content)s
 
     Notes
     -----
     %(fetcher_note)s
-
-    References
-    ----------
-    .. footbibliography::
     """
     check_params(locals())
 
@@ -523,8 +399,6 @@ def fetch_miyawaki2008(
         data_dir, [("bg.nii.gz", url, opts)], resume=resume, verbose=verbose
     )[0]
 
-    fdescr = get_dataset_descr(dataset_name)
-
     # Return the data
     return Bunch(
         func=files[:32],
@@ -532,7 +406,7 @@ def fetch_miyawaki2008(
         mask=files[64],
         mask_roi=files[65:],
         background=bg_img,
-        description=fdescr,
+        description=Description.from_registry(dataset_name),
     )
 
 
@@ -1651,139 +1525,31 @@ def fetch_megatrawls_netmats(
     )
 
 
-def nki_ids():
-    """Return the subject ids of the NKI dataset."""
-    return [
-        "A00028185",
-        "A00033747",
-        "A00035072",
-        "A00035827",
-        "A00035840",
-        "A00037112",
-        "A00037511",
-        "A00038998",
-        "A00039391",
-        "A00039431",
-        "A00039488",
-        "A00040524",
-        "A00040623",
-        "A00040944",
-        "A00043299",
-        "A00043520",
-        "A00043677",
-        "A00043722",
-        "A00045589",
-        "A00050998",
-        "A00051063",
-        "A00051064",
-        "A00051456",
-        "A00051457",
-        "A00051477",
-        "A00051513",
-        "A00051514",
-        "A00051517",
-        "A00051528",
-        "A00051529",
-        "A00051539",
-        "A00051604",
-        "A00051638",
-        "A00051658",
-        "A00051676",
-        "A00051678",
-        "A00051679",
-        "A00051726",
-        "A00051774",
-        "A00051796",
-        "A00051835",
-        "A00051882",
-        "A00051925",
-        "A00051927",
-        "A00052070",
-        "A00052117",
-        "A00052118",
-        "A00052126",
-        "A00052180",
-        "A00052197",
-        "A00052214",
-        "A00052234",
-        "A00052307",
-        "A00052319",
-        "A00052499",
-        "A00052502",
-        "A00052577",
-        "A00052612",
-        "A00052639",
-        "A00053202",
-        "A00053369",
-        "A00053456",
-        "A00053474",
-        "A00053546",
-        "A00053576",
-        "A00053577",
-        "A00053578",
-        "A00053625",
-        "A00053626",
-        "A00053627",
-        "A00053874",
-        "A00053901",
-        "A00053927",
-        "A00053949",
-        "A00054038",
-        "A00054153",
-        "A00054173",
-        "A00054358",
-        "A00054482",
-        "A00054532",
-        "A00054533",
-        "A00054534",
-        "A00054621",
-        "A00054895",
-        "A00054897",
-        "A00054913",
-        "A00054929",
-        "A00055061",
-        "A00055215",
-        "A00055352",
-        "A00055353",
-        "A00055542",
-        "A00055738",
-        "A00055763",
-        "A00055806",
-        "A00056097",
-        "A00056098",
-        "A00056164",
-        "A00056372",
-        "A00056452",
-        "A00056489",
-        "A00056949",
-    ]
-
-
 @fill_doc
-def fetch_surf_nki_enhanced(
-    n_subjects: NSubject = 10,
+def fetch_surf_nki_enhanced(  # numpydoc ignore=RT05
     data_dir: DataDir = None,
-    url: Url = None,
     resume: Resume = True,
     verbose: Verbose = 1,
 ) -> TypedBunch[str, Any]:
-    """Download and load the NKI enhanced :term:`resting-state` dataset, \
+    """Download one subject \
+    from the NKI enhanced :term:`resting-state` dataset, \
     preprocessed and projected to the fsaverage5 space surface.
 
     For more information
-    see the :ref:`dataset description <nki_dataset>`.
+    see the :ref:`dataset description <nki>`.
 
     .. nilearn_versionadded:: 0.3
 
+    .. nilearn_versionchanged:: 0.15.0
+
+        The fetcher now fetches a single subject from Zenodo.
+        In consequence,
+        the parameters ``url`` and ``n_subjects`` were removed.
+        The fetcher does not return phenotypic data anymore.
+
     Parameters
     ----------
-    %(n_subjects)s
-        A maximum of 102 subjects are available.
-        By default, 10 subjects will be loaded.
-
     %(data_dir)s
-
-    %(url)s
 
     %(resume)s
 
@@ -1794,13 +1560,7 @@ def fetch_surf_nki_enhanced(
     data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
-        - 'func_left': Paths to Gifti files containing resting state
-                        time series left hemisphere
-        - 'func_right': Paths to Gifti files containing resting state
-                         time series right hemisphere
-        - 'phenotypic': pd.DataFrame containing tuple with subject ID, age,
-                         dominant hand and sex for each subject.
-        - 'description': data description of the release and references.
+        %(nki_content)s
 
     ..  admonition:: scipy >= 0.14.0 compatibility
         :class: important
@@ -1815,91 +1575,29 @@ def fetch_surf_nki_enhanced(
     """
     check_params(locals())
 
-    if url is None:
-        url = "https://www.nitrc.org/frs/download.php/"
-
-    # Preliminary checks and declarations
-    dataset_name = "nki_enhanced_surface"
+    dataset_name = "nki"
     data_dir = get_dataset_dir(
         dataset_name, data_dir=data_dir, verbose=verbose
     )
 
-    nitrc_ids = range(8260, 8464)
-    all_ids = nki_ids()
-    max_subjects = len(all_ids)
-    n_subjects = _validate_subjects(
-        n_subjects,
-        max_subjects,
-        warning_message=f"Warning: there are only {max_subjects} subjects.",
-    )
-    subject_indices = n_subjects
-    ids = [all_ids[index] for index in subject_indices]
-
-    # Dataset description
-    fdescr = get_dataset_descr(dataset_name)
-
-    # First, get the metadata
-    phenotypic_file = "NKI_enhanced_surface_phenotypics.csv"
-    phenotypic = (
-        phenotypic_file,
-        url + "8470/pheno_nki_nilearn.csv",
-        {"move": phenotypic_file},
-    )
-
-    phenotypic = fetch_files(
-        data_dir, [phenotypic], resume=resume, verbose=verbose
-    )[0]
-
-    # Load the CSV file
-    phenotypic_df = pd.read_csv(
-        phenotypic,
-        header=1,
-        names=["Subject", "Age", "Dominant Hand", "Sex"],
-    )
-
-    # Keep phenotypic information for selected subjects
-    mask = phenotypic_df["Subject"].apply(lambda x: str(x) in ids)
-    phenotypic_df = phenotypic_df[mask]
-
-    # Download subjects' datasets
-    func_right = []
-    func_left = []
-    for subject_index, ids_i in zip(subject_indices, ids, strict=True):
-        archive = f"{url}%i{os.sep}%s_%s_preprocessed_fsaverage5_fwhm6.gii"
-        func = f"%s{os.sep}%s_%s_preprocessed_fwhm6.gii"
-        rh = fetch_files(
-            data_dir,
-            [
-                (
-                    func % (ids_i, ids_i, "right"),
-                    archive % (nitrc_ids[2 * subject_index + 1], ids_i, "rh"),
-                    {"move": func % (ids_i, ids_i, "right")},
-                )
-            ],
-            resume=resume,
-            verbose=verbose,
+    files = [
+        (
+            f"A00028185_{hemi}_preprocessed_fwhm6.gii",
+            zenodo_url(
+                record=25386681,
+                file=f"A00028185_{hemi}_preprocessed_fwhm6.gii",
+            ),
+            {"move": f"A00028185_{hemi}_preprocessed_fwhm6.gii"},
         )
-        lh = fetch_files(
-            data_dir,
-            [
-                (
-                    func % (ids_i, ids_i, "left"),
-                    archive % (nitrc_ids[2 * subject_index], ids_i, "lh"),
-                    {"move": func % (ids_i, ids_i, "left")},
-                )
-            ],
-            resume=resume,
-            verbose=verbose,
-        )
+        for hemi in ["left", "right"]
+    ]
 
-        func_right.append(rh[0])
-        func_left.append(lh[0])
+    files = fetch_files(data_dir, files, resume=resume, verbose=verbose)
 
     return Bunch(
-        func_left=func_left,
-        func_right=func_right,
-        phenotypic=phenotypic_df,
-        description=fdescr,
+        func_left=files[0],
+        func_right=files[1],
+        description=Description.from_registry(dataset_name),
     )
 
 
@@ -1909,18 +1607,22 @@ def load_nki(
     mesh_type: Literal[
         "pial", "white_matter", "inflated", "sphere", "flat"
     ] = "pial",
-    n_subjects: NSubject = 1,
     data_dir: DataDir = None,
-    url: Url = None,
     resume: Resume = True,
     verbose: Verbose = 1,
-) -> list[SurfaceImage]:
-    """Load NKI enhanced surface data into a surface object.
+) -> SurfaceImage:
+    """Load one subject of the NKI enhanced surface data into a surface object.
 
     For more information
-    see the :ref:`dataset description <nki_dataset>`.
+    see the :ref:`dataset description <nki>`.
 
     .. nilearn_versionadded:: 0.11.0
+
+    .. nilearn_versionchanged:: 0.15.0
+
+        The fetcher now fetches a single subject from Zenodo.
+        In consequence,
+        the parameters ``url`` and ``n_subjects`` were removed.
 
     Parameters
     ----------
@@ -1937,13 +1639,7 @@ def load_nki(
          - ``"sphere"``
          - ``"flat"``
 
-    %(n_subjects)s
-        A maximum of 102 subjects are available.
-        By default, 1 subjects will be loaded.
-
     %(data_dir)s
-
-    %(url)s
 
     %(resume)s
 
@@ -1951,8 +1647,7 @@ def load_nki(
 
     Returns
     -------
-    list of SurfaceImage objects
-        One image per subject.
+    A SurfaceImage object.
     """
     check_params(locals())
     check_parameter_in_allowed(mesh_type, ALLOWED_MESH_TYPES, "mesh_type")
@@ -1960,33 +1655,18 @@ def load_nki(
     fsaverage = load_fsaverage(mesh=mesh, data_dir=data_dir)
 
     nki_dataset = fetch_surf_nki_enhanced(
-        n_subjects=n_subjects,
         data_dir=data_dir,
-        url=url,
         resume=resume,
         verbose=verbose,
     )
 
-    images = []
-    total_subjects = len(nki_dataset["func_left"])
-    for i, (left, right) in enumerate(
-        zip(nki_dataset["func_left"], nki_dataset["func_right"], strict=False),
-        start=1,
-    ):
-        logger.log(
-            f"Loading subject {i} of {total_subjects}.", verbose=verbose
-        )
-
-        img = SurfaceImage(
-            mesh=fsaverage[mesh_type],
-            data={
-                "left": left,
-                "right": right,
-            },
-        )
-        images.append(img)
-
-    return images
+    return SurfaceImage(
+        mesh=fsaverage[mesh_type],
+        data={
+            "left": nki_dataset["func_left"],
+            "right": nki_dataset["func_right"],
+        },
+    )
 
 
 @fill_doc
@@ -2845,14 +2525,21 @@ def _download_spm_auditory_data(data_dir, verbose):
 
 
 @fill_doc
-def fetch_spm_auditory(
+# TODO (nilearn >= 0.17.0) remove 'data_name' parameter
+@remove_parameters(
+    removed_params=["data_name"],
+    reason="parameter is unused",
+    end_version="0.17.0",
+)
+def fetch_spm_auditory(  # numpydoc ignore=RT05
     data_dir: DataDir = None,
     data_name: str = "spm_auditory",
     verbose: Verbose = 1,
 ) -> TypedBunch[str, Any]:
     """Fetch :term:`SPM` auditory single-subject data.
 
-    See :footcite:t:`spm_auditory`.
+    For more information,
+    see the :ref:`dataset description <spm_auditory>`.
 
     Parameters
     ----------
@@ -2861,6 +2548,10 @@ def fetch_spm_auditory(
     data_name : :obj:`str`, default='spm_auditory'
         Name of the dataset.
 
+        .. nilearn_deprecated:: 0.15.0
+
+            Will be removed in Nilearn >= 0.17.0
+
     %(verbose)s
 
     Returns
@@ -2868,28 +2559,11 @@ def fetch_spm_auditory(
     data : :class:`sklearn.utils.Bunch`
         Dictionary-like object, contains:
 
-        - 'anat': :obj:`list` of :obj:`str`.
-            Paths to anat images
-
-        - 'func': :obj:`list` of :obj:`str`.
-            Paths to functional images
-
-        - 'events': :obj:`list` of :obj:`str`.
-            Paths to events.tsv files
-
-        - 'description': :obj:`str`.
-            Data description
-
-        - 't_r' : :obj:`float`.
-            Repetition time in seconds of the functional images.
+        %(spm_auditory_content)s
 
     Notes
     -----
     %(fetcher_note)s
-
-    References
-    ----------
-    .. footbibliography::
     """
     check_params(locals())
 
@@ -2919,7 +2593,7 @@ def fetch_spm_auditory(
         "anat": anat,
         "func": func,
         "events": events,
-        "description": get_dataset_descr("spm_auditory"),
+        "description": Description.from_registry("spm_auditory"),
         "t_r": 7.0,
     }
     return Bunch(**spm_auditory_data)
@@ -3092,6 +2766,8 @@ def fetch_spm_multimodal_fmri(  # numpydoc ignore=RT05
 
         .. nilearn_deprecated:: 0.15.0
 
+            Will be removed in Nilearn >= 0.17.0
+
     %(verbose)s
 
     Returns
@@ -3226,12 +2902,15 @@ def fetch_fiac_first_level(
 
 @functools.lru_cache
 def load_sample_motor_activation_image() -> str:
-    """Load a single functional image showing motor activations.
+    """Return the full path to a single contrast image of motor activations.
+
+    For more information see the
+    :ref:`dataset description <sample motor activation statistical map>`.
 
     Returns
     -------
     str
-        Path to the sample functional image.
+        Full path to the sample image.
 
     See Also
     --------

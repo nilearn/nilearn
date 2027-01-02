@@ -1,0 +1,10 @@
+{
+    "func_left": {
+        "type": "str",
+        "desc": "Full path to Gifti file containing resting-state data for the left hemisphere."
+    },
+    "func_right": {
+        "type": "str",
+        "desc": "Full path to Gifti file containing resting-state data for the right hemisphere."
+    }
+}

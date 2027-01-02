@@ -155,7 +155,7 @@ cingulate cortex with coordinates ``pcc_coords``::
 
   from nilearn.maskers import NiftiSpheresMasker
   seed_masker = NiftiSpheresMasker(pcc_coords, radius=10)
-  seed_time_series = seed_masker.fit_transform(adhd_dataset.func[0])
+  seed_time_series = seed_masker.fit_transform(adhd_dataset.func)
 
 The seed_time_series is then passed into the design matrix using the add_reg argument mentioned in the note
 above. Code for this approach is in :ref:`sphx_glr_auto_examples_04_glm_first_level_plot_adhd_dmn.py`.

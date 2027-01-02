@@ -10,7 +10,7 @@ using Pearson product-moment correlation coefficient.
 
 This example use the resting state time series
 of a single subject's left hemisphere
-the :ref:`nki_dataset`.
+the :ref:`nki` dataset.
 
 The :ref:`destrieux_2009_atlas` in fsaverage5 space
 is used to select a seed region in the posterior cingulate cortex.
@@ -31,7 +31,7 @@ to plot the resulting statistical map on the pial surface.
 
     - the :ref:`Destrieux atlas <destrieux_2009_atlas>`
     - the :ref:`fsaverage template <fsaverage>`
-    - the :ref:`NKI enhanced surface dataset <nki_dataset>`
+    - the :ref:`NKI enhanced surface dataset <nki>`
 """
 
 # %%
@@ -45,16 +45,13 @@ from nilearn.datasets import (
 )
 from nilearn.surface import SurfaceImage
 
-# The nki list contains a SurfaceImage instance
-# with fsaverage_meshes pial meshes
-# for each subject.
+# The nki contains a SurfaceImage instance
+# with fsaverage_meshes pial meshes.
 fsaverage_mesh = "fsaverage5"
 surf_img_nki = load_nki(
     mesh=fsaverage_mesh,
     mesh_type="pial",
-    n_subjects=1,
-)[0]
-
+)
 
 # Get fsaverage meshes and Destrieux parcellation
 fsaverage_meshes = load_fsaverage(mesh=fsaverage_mesh)
