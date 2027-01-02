@@ -539,6 +539,101 @@ def resample_img(
     # so target_affine is guaranteed non-None here.
     target_affine = np.asarray(target_affine)
 
+    _warn_if_no_sform(img)
+
+    # noop case: image is already in the requested space.
+    if _resampling_not_needed(img, target_affine, target_shape):
+        return copy_img(img) if copy else img
+
+    # We now know that some resampling must be done.
+    # The value of "copy" is of no importance:
+    # output is always a separate array.
+    data = _get_data(img)
+
+    affine = img.affine
+    target_affine, target_shape = _get_target_affine_and_shape(
+        target_affine, target_shape, affine, data.shape[:3]
+    )
+
+    if np.all(target_affine == affine):
+        # Small trick to be more numerically stable
+        transform_affine = np.eye(4)
+    else:
+        transform_affine = np.dot(linalg.inv(affine), target_affine)
+    A, b = to_matrix_vector(transform_affine)
+
+    data_shape = list(data.shape)
+    # Make sure that we have a list here
+    if isinstance(target_shape, np.ndarray):
+        target_shape = target_shape.tolist()
+    target_shape = tuple(target_shape)
+
+    resampled_data_dtype = _get_resampled_data_dtype(data, interpolation, A)
+
+    # Code is generic enough to work for both 3D and 4D images
+    other_shape = data_shape[3:]
+    resampled_data = np.zeros(
+        list(target_shape) + other_shape,
+        order=order,
+        dtype=resampled_data_dtype,
+    )
+
+    # if (A == I OR some combination of permutation(I) and sign-flipped(I)) AND
+    # all(b == integers):
+    if (
+        np.all(np.eye(3) == A)
+        and all(bt == np.round(bt) for bt in b)
+        and not force_resample
+    ):
+        _resample_by_padding(img, b, resampled_data)
+    else:
+        _resample_by_interpolation(
+            data,
+            A,
+            b,
+            target_shape,
+            interpolation,
+            resampled_data,
+            copy=copy,
+            fill_value=fill_value,
+        )
+
+    if clip:
+        # force resampled data to have a range contained in the original data
+        # preventing ringing artifact
+        # We need to add zero as a value considered for clipping, as it
+        # appears in padding images.
+        vmin = min(np.nanmin(data), 0)
+        vmax = max(np.nanmax(data), 0)
+        resampled_data.clip(vmin, vmax, out=resampled_data)
+
+    return new_img_like(
+        img, resampled_data, target_affine, copy_header=copy_header
+    )
+
+
+def _resampling_not_needed(
+    img: Nifti1Image, target_affine: np.ndarray, target_shape: TargetShape
+) -> bool:
+    """Check if resampling needed based on input image and requested FOV."""
+    shape = img.shape
+    affine = img.affine
+
+    if (
+        target_affine.shape == np.shape(affine)
+        and np.allclose(target_affine, affine)
+        and np.array_equal(np.asarray(target_shape), shape)
+    ):
+        return True
+
+    return bool(
+        np.all(np.array(target_shape) == shape[:3])
+        and np.allclose(target_affine, affine)
+    )
+
+
+def _warn_if_no_sform(img: Nifti1Image) -> None:
+    """Warn if a NIfTI image has no sform in its header."""
     # If later on we want to impute sform using qform add this condition
     # see : https://github.com/nilearn/nilearn/issues/3168#issuecomment-1159447771  # noqa: E501
     if hasattr(img, "get_sform"):  # NIfTI images only
@@ -551,15 +646,19 @@ def resample_img(
                 stacklevel=find_stack_level(),
             )
 
-    # noop case: image is already in the requested space.
-    if _resampling_not_needed(img, target_affine, target_shape):
-        return copy_img(img) if copy else img
 
-    # We now know that some resampling must be done.
-    # The value of "copy" is of no importance:
-    # output is always a separate array.
-    data = _get_data(img)
+def _get_target_affine_and_shape(
+    target_affine: np.ndarray,
+    target_shape: TargetShape,
+    affine: np.ndarray,
+    data_shape: tuple[int, ...],
+) -> tuple[np.ndarray, TargetShape]:
+    """Return the 4x4 target affine and the target shape.
 
+    A (3, 3) target affine gets the offset of the bounding box
+    of the transformed data.
+    A missing target shape is set to contain that bounding box.
+    """
     # Get a bounding box for the transformed data
     # Embed target_affine in 4x4 shape if necessary
     if target_affine.shape == (3, 3):
@@ -571,10 +670,9 @@ def resample_img(
         missing_offset = False
         target_affine = target_affine.copy()
 
-    affine = img.affine
     transform_affine = np.linalg.inv(target_affine).dot(affine)
     (xmin, xmax), (ymin, ymax), (zmin, zmax) = get_bounds(
-        data.shape[:3], transform_affine
+        data_shape, transform_affine
     )
 
     # if target_affine is (3, 3), then calculate
@@ -609,125 +707,80 @@ def resample_img(
             "not contain any of the data"
         )
 
-    if np.all(target_affine == affine):
-        # Small trick to be more numerically stable
-        transform_affine = np.eye(4)
-    else:
-        transform_affine = np.dot(linalg.inv(affine), target_affine)
-    A, b = to_matrix_vector(transform_affine)
+    return target_affine, target_shape
 
-    data_shape = list(data.shape)
-    # Make sure that we have a list here
-    if isinstance(target_shape, np.ndarray):
-        target_shape = target_shape.tolist()
-    target_shape = tuple(target_shape)
 
-    resampled_data_dtype = _get_resampled_data_dtype(data, interpolation, A)
+def _resample_by_padding(
+    img: Nifti1Image, b: np.ndarray, resampled_data: np.ndarray
+) -> None:
+    """Fill resampled_data by shifting img by the integer offset b.
 
-    # Code is generic enough to work for both 3D and 4D images
-    other_shape = data_shape[3:]
-    resampled_data = np.zeros(
-        list(target_shape) + other_shape,
-        order=order,
-        dtype=resampled_data_dtype,
+    Used when the transform is the identity plus an integer translation:
+    no interpolation is needed.
+    """
+    # TODO: also check for sign flips
+    # TODO: also check for permutations of I
+
+    # ... special case: can be solved with padding alone
+    # crop source image and keep N voxels offset before/after volume
+    cropped_img, offsets = crop_img(img, pad=False, return_offset=True)
+
+    # TODO: flip axes that are flipped
+    # TODO: un-shuffle permuted dimensions
+
+    # offset the original un-cropped image indices by the relative
+    # translation, b.
+    indices = [
+        (int(off.start - dim_b), int(off.stop - dim_b))
+        for off, dim_b in zip(offsets[:3], b[:3], strict=False)
+    ]
+
+    # If image are not fully overlapping, place only portion of image.
+    slices = tuple(
+        slice(np.max((0, index[0])), np.min((dimsize, index[1])))
+        for dimsize, index in zip(resampled_data.shape, indices, strict=False)
     )
 
-    # if (A == I OR some combination of permutation(I) and sign-flipped(I)) AND
-    # all(b == integers):
-    if (
-        np.all(np.eye(3) == A)
-        and all(bt == np.round(bt) for bt in b)
-        and not force_resample
-    ):
-        # TODO: also check for sign flips
-        # TODO: also check for permutations of I
+    # ensure the source image being placed isn't larger than the dest
+    subset_indices = tuple(slice(0, s.stop - s.start) for s in slices)
+    resampled_data[slices] = _get_data(cropped_img)[subset_indices]
 
-        # ... special case: can be solved with padding alone
-        # crop source image and keep N voxels offset before/after volume
-        cropped_img, offsets = crop_img(img, pad=False, return_offset=True)
 
-        # TODO: flip axes that are flipped
-        # TODO: un-shuffle permuted dimensions
+def _resample_by_interpolation(
+    data: np.ndarray,
+    A: np.ndarray,
+    b: np.ndarray,
+    target_shape: tuple[int, ...],
+    interpolation: Literal["continuous", "linear", "nearest"],
+    resampled_data: np.ndarray,
+    copy: bool = True,
+    fill_value: float = 0.0,
+) -> None:
+    """Fill resampled_data by interpolating each 3D volume of data."""
+    interpolation_order = {"continuous": 3, "linear": 1, "nearest": 0}[
+        interpolation
+    ]
 
-        # offset the original un-cropped image indices by the relative
-        # translation, b.
-        indices = [
-            (int(off.start - dim_b), int(off.stop - dim_b))
-            for off, dim_b in zip(offsets[:3], b[:3], strict=False)
-        ]
+    # If A is diagonal, ndimage.affine_transform is clever enough to use a
+    # better algorithm.
+    if np.all(np.diag(np.diag(A)) == A):
+        A = np.diag(A)
+    all_img = (slice(None),) * 3
 
-        # If image are not fully overlapping, place only portion of image.
-        slices = tuple(
-            slice(np.max((0, index[0])), np.min((dimsize, index[1])))
-            for dimsize, index in zip(
-                resampled_data.shape, indices, strict=False
-            )
+    # Iterate over a set of 3D volumes, as the interpolation problem is
+    # separable in the extra dimensions. This reduces the
+    # computational cost
+    for ind in np.ndindex(*data.shape[3:]):
+        _resample_one_img(
+            data[all_img + ind],
+            A,
+            b,
+            target_shape,
+            interpolation_order,
+            out=resampled_data[all_img + ind],
+            copy=copy,
+            fill_value=fill_value,
         )
-
-        # ensure the source image being placed isn't larger than the dest
-        subset_indices = tuple(slice(0, s.stop - s.start) for s in slices)
-        resampled_data[slices] = _get_data(cropped_img)[subset_indices]
-    else:
-        if interpolation == "continuous":
-            interpolation_order = 3
-        elif interpolation == "linear":
-            interpolation_order = 1
-        elif interpolation == "nearest":
-            interpolation_order = 0
-
-        # If A is diagonal, ndimage.affine_transform is clever enough to use a
-        # better algorithm.
-        if np.all(np.diag(np.diag(A)) == A):
-            A = np.diag(A)
-        all_img = (slice(None),) * 3
-
-        # Iterate over a set of 3D volumes, as the interpolation problem is
-        # separable in the extra dimensions. This reduces the
-        # computational cost
-        for ind in np.ndindex(*other_shape):
-            _resample_one_img(
-                data[all_img + ind],
-                A,
-                b,
-                target_shape,
-                interpolation_order,
-                out=resampled_data[all_img + ind],
-                copy=copy,
-                fill_value=fill_value,
-            )
-
-    if clip:
-        # force resampled data to have a range contained in the original data
-        # preventing ringing artifact
-        # We need to add zero as a value considered for clipping, as it
-        # appears in padding images.
-        vmin = min(np.nanmin(data), 0)
-        vmax = max(np.nanmax(data), 0)
-        resampled_data.clip(vmin, vmax, out=resampled_data)
-
-    return new_img_like(
-        img, resampled_data, target_affine, copy_header=copy_header
-    )
-
-
-def _resampling_not_needed(
-    img: Nifti1Image, target_affine: np.ndarray, target_shape: TargetShape
-) -> bool:
-    """Check if resampling needed based on input image and requested FOV."""
-    shape = img.shape
-    affine = img.affine
-
-    if (
-        target_affine.shape == np.shape(affine)
-        and np.allclose(target_affine, affine)
-        and np.array_equal(np.asarray(target_shape), shape)
-    ):
-        return True
-
-    return bool(
-        np.all(np.array(target_shape) == shape[:3])
-        and np.allclose(target_affine, affine)
-    )
 
 
 def _check_resample_img_inputs(
