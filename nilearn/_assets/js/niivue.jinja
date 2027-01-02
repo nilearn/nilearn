@@ -1,39 +1,16 @@
-var nv = new niivue.Niivue({
-show3Dcrosshair: false,
-backColor: {{ bg_color }},
+const nv = new niivue.NiiVue({
+sliceType: niivue.SLICE_TYPE.RENDER,
+backgroundColor: {{ bg_color }},
+isColorbarVisible: {{ colorbar }},
+isColorbarDiverging: true,
+is3DCrosshairVisible: false,
+isOrientCubeVisible: false,
 });
-nv.attachTo("gl");
-document.body.style.backgroundColor = "";
+await nv.attachTo("gl");
+const cmap = {{ cmap }};
+nv.addColormap("CustomPos", cmap.pos);
+nv.addColormap("CustomNeg", cmap.neg);
 const bg_map_base64 = "{{ bg_map }}";
-let layers =
-bg_map_base64 === "null"
-? [
-{
-name: "surf_map.gii",
-opacity: 1,
-cal_min: {{ threshold }},
-cal_max: {{ vmax }},
-base64: "{{ surf_map }}",
-useNegativeCmap: true,
-},
-]
-: [
-{
-name: "bg_map.gii",
-useNegativeCmap: false,
-opacity: 0.7,
-colormap: "gray",
-base64: "{{ bg_map }}",
-},
-{
-name: "surf_map.gii",
-opacity: 1,
-cal_min: {{ threshold }},
-cal_max: {{ vmax }},
-base64: "{{ surf_map }}",
-useNegativeCmap: true,
-},
-];
 function base64ToFile(base64, filename) {
 const binary = atob(base64);
 const bytes = new Uint8Array(binary.length);
@@ -42,29 +19,29 @@ bytes[i] = binary.charCodeAt(i);
 }
 return new File([bytes], filename);
 }
-// Load the surface mesh
-let m = await niivue.NVMesh.loadFromFile({
-gl: nv.gl,
-name: "surf_mesh.gii",
-layers: layers,
-file: base64ToFile("{{ surf_mesh }}", "surf_mesh.gii"),
+const layers = [
+{
+url: base64ToFile("{{ surf_map }}", "surf_map.gii"),
+opacity: 1,
+colormap: "CustomPos",
+colormapNegative: "CustomNeg",
+colormapType: 0, // map colors from calMin (not 0) to calMax
+calMin: Math.max(Number.EPSILON, {{ threshold }}), // keep zeros transparent
+calMax: {{ vmax }} * (1 + Number.EPSILON), // an empty range hides the layer
+},
+];
+if (bg_map_base64 !== "null") {
+layers.unshift({
+url: base64ToFile(bg_map_base64, "bg_map.gii"),
+opacity: 0.7,
+colormap: "gray",
+colormapType: 0,
+isColorbarVisible: false,
 });
-await nv.addMesh(m);
-// Hide background map colorbar
-const surfLayers = nv.meshes[0].layers;
-if (surfLayers.length === 2) {
-surfLayers[0].colorbarVisible = false;
 }
-nv.opts.isColorbar = {{ colorbar }};
-// Customize colormap
-let cmap = {{ cmap }};
-await nv.addColormap("CustomPos", cmap.pos);
-await nv.addColormap("CustomNeg", cmap.neg);
-surfLayers[surfLayers.length - 1].colormap = "CustomPos";
-surfLayers[surfLayers.length - 1].colormapNegative = "CustomNeg";
-// Refresh scene to take colorbar changes into account
-nv.meshes[0].updateMesh(nv.gl);
-nv.updateGLVolume();
+await nv.loadMeshes([
+{ url: base64ToFile("{{ surf_mesh }}", "surf_mesh.gii"), layers: layers },
+]);
 // Use Plotly-like views
 const plotlyViews = {
 left: [90, 0],
@@ -78,5 +55,9 @@ document.getElementById("select-view").onchange = (e) => {
 const view = e.target.value;
 if (view === "custom") return;
 const [az, el] = plotlyViews[view];
-nv.setRenderAzimuthElevation(az, el, true);
+nv.azimuth = az;
+nv.elevation = el;
 };
+document.getElementById("gl").addEventListener("pointerup", () => {
+document.getElementById("select-view").value = "custom";
+});

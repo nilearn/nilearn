@@ -33,6 +33,8 @@ Fixes
 
 - :bdg-dark:`Code` Fix :func:`~nilearn.image.index_img` raising a ``ValueError`` for negative-step slices of surface images (:gh:`6753` by `Mayan km`_).
 
+- :bdg-info:`Plotting` Fix the horizontal scrollbar shown by :func:`~nilearn.plotting.view_surf` with ``engine="plotly"`` and :func:`~nilearn.plotting.view_connectome` in narrow frames such as notebook cells (:gh:`6860` by `Chris Rorden`_).
+
 - :bdg-info:`Plotting` Fix :func:`~nilearn.plotting.plot_matrix` not centering the color range on 0 for matrices with both positive and negative values (:gh:`6804` by `Rohan Thomas Jepegnanam`_).
 
 - :bdg-dark:`Code` Fix :func:`~nilearn.image.concat_imgs` ignoring ``dtype`` when concatenating a single surface image (:gh:`6745` by `Tanmay Pandor`_).
@@ -137,6 +139,8 @@ Enhancements
 
 Changes
 -------
+
+- :bdg-info:`Plotting` Update the vendored `niivue <https://niivue.com/>`_ to version 1.0.0-rc.378, which draws a single colorbar for negative and positive values in :func:`~nilearn.plotting.view_surf` when ``engine="niivue"``, and reset the view menu when the surface is rotated with the mouse (:gh:`6860` by `Chris Rorden`_).
 
 - :bdg-secondary:`Maint` The data downloaded by the following fetchers is now hosted on `Zenodo <https://zenodo.org/>`_ instead of OSF or FTP servers: :func:`~datasets.fetch_atlas_allen_2011`, :func:`~datasets.fetch_atlas_talairach`, :func:`~datasets.fetch_atlas_aal`, :func:`~datasets.fetch_atlas_yeo_2011`, :func:`~datasets.fetch_ds000030_urls`, :func:`~datasets.fetch_icbm152_2009`, :func:`~datasets.fetch_language_localizer_demo_dataset`, :func:`~datasets.fetch_localizer_first_level` and :func:`~datasets.fetch_surf_fsaverage` (for ``fsaverage3``, ``fsaverage4``, ``fsaverage6`` and ``fsaverage7``). The Yeo 2011 atlas is now stored in a ``yeo_2011_atlas`` folder in the nilearn data directory, so it will be downloaded again (:gh:`6641` by `Rémi Gau`_).
 
