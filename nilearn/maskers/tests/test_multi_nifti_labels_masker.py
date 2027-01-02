@@ -1,10 +1,10 @@
 """Test the multi_nifti_labels_masker module."""
 
 import pytest
-from numpy.testing import assert_almost_equal
 
 from nilearn._utils.data_gen import generate_fake_fmri
 from nilearn.maskers import MultiNiftiLabelsMasker
+from nilearn.maskers.tests.conftest import check_signal_and_inverse_transform
 
 
 def test_multi_nifti_labels_masker(
@@ -44,16 +44,17 @@ def test_multi_nifti_labels_masker(
     signals_input = [fmri11_img, fmri11_img]
     signals11_list = masker11.fit_transform(signals_input)
 
-    for signals in signals11_list:
-        assert signals.shape == (length, n_regions_left)
+    assert masker11.n_elements_ == n_regions_left
+
+    check_signal_and_inverse_transform(
+        masker11, signals11_list, expected_length=length
+    )
 
     masker11 = MultiNiftiLabelsMasker(img_labels, resampling_target=None)
     signals11_list = masker11.fit_transform(signals_input)
 
-    # Call inverse transform (smoke test)
-    for signals in signals11_list:
-        assert signals.shape == (length, n_regions)
-        fmri11_img_r = masker11.inverse_transform(signals)
+    assert masker11.n_elements_ == n_regions
 
-        assert fmri11_img_r.shape == fmri11_img.shape
-        assert_almost_equal(fmri11_img_r.affine, fmri11_img.affine)
+    check_signal_and_inverse_transform(
+        masker11, signals11_list, expected_length=length
+    )
