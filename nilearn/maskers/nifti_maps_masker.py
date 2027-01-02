@@ -354,6 +354,10 @@ class NiftiMapsMasker(
         return embedded_images
 
     def _fit(self, imgs=None):
+        return self._fit_maps(self.maps_img, imgs)
+
+    def _fit_maps(self, maps_img, imgs=None):
+        """Fit on maps_img, that can differ from self.maps_img."""
         check_parameter_in_allowed(
             self.resampling_target,
             ("mask", "maps", "data", None),
@@ -368,11 +372,6 @@ class NiftiMapsMasker(
             )
 
         # Load images
-        maps_img = self.maps_img
-        if hasattr(self, "_maps_img"):
-            # This is for RegionExtractor that first modifies
-            # maps_img before passing to its parent fit method.
-            maps_img = self._maps_img
 
         mask_logger("load_regions", maps_img, verbose=self.verbose)
 

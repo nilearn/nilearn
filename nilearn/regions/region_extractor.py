@@ -513,6 +513,10 @@ class RegionExtractor(NiftiMapsMasker):
         self.extractor = extractor
         self.smoothing_fwhm = smoothing_fwhm
 
+    def _fit(self, imgs=None):
+        """Fit on the connected regions computed in ``fit``."""
+        return self._fit_maps(self.regions_img_, imgs)
+
     @fill_doc
     def fit(self, imgs=None, y: None = None) -> Self:
         """Prepare signal extraction from regions.
@@ -574,7 +578,6 @@ class RegionExtractor(NiftiMapsMasker):
 
         self._fit_cache()
 
-        self._maps_img = self.regions_img_
         super().fit(imgs)
 
         return self
