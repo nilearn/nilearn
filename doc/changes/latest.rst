@@ -179,3 +179,5 @@ Changes
 - :bdg-success:`API` Calling ``fit`` in :class:`~nilearn.maskers.NiftiLabelsMasker` and :class:`~nilearn.maskers.NiftiMapsMasker` without passing any data will raise a warning if ``resampling_target="data"``. This will raise an error in a future version. To avoid this, it recommended to directly call ``fit_transform`` (:gh:`6658` and :gh:`6680` by `Yuvraj Lamba`_ and `Rémi Gau`_).
 
 - :bdg-success:`API` :class:`~nilearn.maskers.SurfaceMapsMasker` and :class:`~nilearn.maskers.MultiSurfaceMapsMasker` now drop, with a warning, the maps that are empty or that are completely excluded by the mask image, like :class:`~nilearn.maskers.NiftiMapsMasker` does. ``maps_img_`` and ``n_elements_`` reflect the maps that are kept, so ``transform`` returns one column per kept map (:gh:`6820` by `Rémi Gau`_).
+
+- :bdg-dark:`API` ``generate_report`` method of maskers now accepts ``report_dims`` parameter as GLM estimators. When not specified, generated report takes all available width and height of the screen (:gh:`6826` by `Hande Gözükan`_) .

@@ -40,8 +40,8 @@ def test_open_in_browser(monkeypatch):
     doc = html_document.HTMLDocument("hello")
     doc.open_in_browser()
     assert opener.content == (
-        b'<iframe srcdoc="hello" width="800" '
-        b'height="800" frameBorder="0"></iframe>'
+        b'<iframe srcdoc="hello" width="100%" '
+        b'height="100%" frameBorder="0"></iframe>'
     )
 
 
@@ -63,8 +63,8 @@ def test_open_in_browser_file(tmp_path, monkeypatch):
     doc = html_document.HTMLDocument("hello")
     doc.open_in_browser(file_name=str(file_path))
     assert file_path.read_text("utf-8") == (
-        '<iframe srcdoc="hello" width="800" '
-        'height="800" frameBorder="0"></iframe>'
+        '<iframe srcdoc="hello" width="100%" '
+        'height="100%" frameBorder="0"></iframe>'
     )
     opener.assert_called_once_with(f"file://{file_path}")
 

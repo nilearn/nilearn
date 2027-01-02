@@ -566,7 +566,7 @@ class SurfaceMapsMasker(
                 threshold=threshold,
                 hemi="both",
                 cmap=self.cmap,
-            ).get_iframe(width=500)
+            ).get_iframe(width=500, height=800)
 
             return [fig]
 
