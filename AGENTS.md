@@ -2,6 +2,24 @@
 
 This file provides guidance to AI coding agents working with this repository.
 
+## AI-assistance policy (read first)
+
+First read `Automated contributions policy` in @CONTRIBUTING.rst.
+
+Two rules for agents on top of that policy:
+
+    Do not add AI co-authorship trailers to commits. No Co-Authored-By:
+    line for Claude / Copilot / Cursor / any other tool, and no bot as the commit author.
+    The human opening the PR is the sole author, takes full responsibility for the contents,
+    and must be able to explain and defend every line on request.
+    Disclose the tools used and the scope of their assistance in the PR description instead,
+    as CONTRIBUTING.rst requires.
+
+    Optimize for the reviewer and for long-term maintainability, not for output volume.
+    Every line you add is read by a volunteer reviewer and then maintained by humans in perpetuity.
+    See keep changes small when possible —
+    oversized diffs are the single most common problem with agent-assisted PRs here.
+
 ## What is Nilearn
 
 Nilearn is a Python library for statistical learning on neuroimaging data.
@@ -167,9 +185,11 @@ Pull requests can only be opened if:
   referencing the bug the PR is trying to fix
   or the enhancement the PR is trying to implement,
 
-- the issue has not been assigned to someone else,
+- the issue has none of the following labels: `Dev only`, `No agent`, `Good first issue`
 
 - there is no PR already associated with that issue that already tackles the problem,
+
+- the issue has not been assigned to someone else,
 
 - the issue has been assigned to you by a member of the dev team:
   you can request the issue to be assigned to you by notifying the dev team
@@ -177,6 +197,14 @@ Pull requests can only be opened if:
 
 The top comment of the PR must use the PR template: `.github/pull_request_template.md`
 and mention that an agent / LLM was used to generate the PR.
+
+PR must be opened so that maintainers are allowed to edit this pull request.
+
+PR aimed at improving performance should demonstrate the performance boost
+by relying on the benchmark suite already present in the repository
+or by adding the relevant benchmark to that suite.
+
+Note that the number of PR per external contributors is capped.
 
 ### PR Tags
 
