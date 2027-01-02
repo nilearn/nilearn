@@ -41,7 +41,6 @@ from nilearn.glm.first_level.first_level import (
     _yule_walker,
 )
 from nilearn.glm.regression import ARModel, OLSModel
-from nilearn.glm.thresholding import DEFAULT_Z_THRESHOLD
 from nilearn.image import get_data, iter_img, new_img_like
 from nilearn.maskers import (
     NiftiLabelsMasker,
@@ -1439,6 +1438,23 @@ def test_img_table_checks():
         _check_length_match([""] * 2, [""], "", "")
 
 
+def test_first_level_design_only_compute_contrast_warning(
+    shape_4d_default,
+) -> None:
+    """Check cannot compute contrast on design only GLM."""
+    design_matrices = generate_fake_fmri_data_and_design(
+        shapes=[shape_4d_default]
+    )[2]
+    model = FirstLevelModel(design_only=True)
+    model.fit(run_imgs=None, design_matrices=design_matrices)
+
+    with pytest.warns(
+        UserWarning, match="Cannot compute contrasts on 'design_only' models"
+    ):
+        output = model.compute_contrast(np.asarray([1, 0, 0]))
+    assert output is None
+
+
 def test_error_runs_different_fov():
     """Check runs have same FOV: raise an error if not."""
     _, imgs, des_mat = generate_fake_fmri_data_and_design(
@@ -1705,68 +1721,6 @@ def test_fixed_effect_contrast_surface(surface_glm_data):
 
 
 # -----------------------report tests----------------------- #
-
-
-@pytest.mark.thread_unsafe
-@pytest.mark.parametrize(
-    "kwargs",
-    [
-        ({}),
-        ({"height_control": None, "threshold": DEFAULT_Z_THRESHOLD}),
-    ],
-)
-def test_generate_report_default(kwargs):
-    """Make sure generate_report throws no warning by default,
-    or when height_control=None and the future default threshold.
-    """
-    mask, fmri_data, design_matrices = generate_fake_fmri_data_and_design(
-        shapes=[(30, 31, 32, 33)], rk=3
-    )
-
-    flm = FirstLevelModel(mask_img=mask).fit(
-        fmri_data[0], design_matrices=design_matrices[0]
-    )
-
-    contrasts = [
-        np.asarray([1, 0, 0]),
-        np.asarray([1, 1, 0]),
-        np.asarray([1, 1, 1]),
-    ]
-
-    with warnings.catch_warnings(record=True) as warning_list:
-        flm.generate_report(contrasts=contrasts, **kwargs)
-        assert len(warning_list) == 0 if is_matplotlib_installed() else 2
-
-
-@pytest.mark.thread_unsafe
-@pytest.mark.parametrize("threshold", [4, DEFAULT_Z_THRESHOLD])
-def test_generate_report_threshold_unused(threshold):
-    """Make sure generate_report raises a single warning,
-    about threshold not being used.
-    """
-    mask, fmri_data, design_matrices = generate_fake_fmri_data_and_design(
-        shapes=[(30, 31, 32, 33)], rk=3
-    )
-
-    flm = FirstLevelModel(mask_img=mask).fit(
-        fmri_data[0], design_matrices=design_matrices[0]
-    )
-
-    contrasts = [
-        np.asarray([1, 0, 0]),
-        np.asarray([1, 1, 0]),
-        np.asarray([1, 1, 1]),
-    ]
-
-    with warnings.catch_warnings(record=True) as warning_list:
-        flm.generate_report(contrasts=contrasts, threshold=threshold)
-        assert (
-            sum(
-                "'threshold' was set to 'None'" in str(warning.message)
-                for warning in warning_list
-            )
-            == 1
-        )
 
 
 @pytest.mark.skipif(

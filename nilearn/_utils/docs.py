@@ -1150,7 +1150,7 @@ second_level_input : :obj:`list` of \
     a 4D Niimg-like object, or \
     :obj:`list` of 1D :class:`~nilearn.surface.SurfaceImage` objects, or \
     a 2D :class:`~nilearn.surface.SurfaceImage` object, or \
-    :obj:`pandas.Series` of Niimg-like objects.
+    :obj:`pandas.Series` of Niimg-like objects, or None, default=None
 
     - Giving :class:`~nilearn.glm.first_level.FirstLevelModel` objects
       will allow to easily compute the second level contrast of arbitrary first
@@ -1174,6 +1174,8 @@ second_level_input : :obj:`list` of \
       or :class:`~nilearn.surface.SurfaceImage` objects
       then this is taken literally as Y for the model fit
       and ``design_matrix`` must be provided.
+
+    - ``None`` can only be used for models with ``design_only=True``.
 
 """
 

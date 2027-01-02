@@ -81,14 +81,27 @@ def _input_type_error_message(second_level_input):
 
 
 def _check_second_level_input(
-    second_level_input, design_matrix, confounds=None
-) -> Literal[
-    "df_object", "pd_series", "nii_object", "surf_img_object", "flm_object"
-]:
+    second_level_input, design_matrix, design_only=False, confounds=None
+) -> (
+    Literal[
+        "df_object", "pd_series", "nii_object", "surf_img_object", "flm_object"
+    ]
+    | None
+):
     """Check second_level_input type."""
     if design_matrix is not None:
         check_is_of_allowed_type(
             design_matrix, (str, Path, pd.DataFrame), "design_matrix"
+        )
+    if design_only:
+        if design_matrix is None:
+            raise TypeError(
+                "'design_matrix' cannot be None when design_only is True."
+            )
+        return None
+    if second_level_input is None:
+        raise TypeError(
+            "'second_level_input' cannot be None when design_only is False."
         )
 
     input_type = _check_input_type(second_level_input)
@@ -471,7 +484,6 @@ def _process_second_level_input_as_firstlevelmodels(second_level_input):
 
 def _process_second_level_input_as_surface_image(second_level_input):
     """Compute mean image across sample maps.
-
     All should have the same underlying meshes.
 
     Returns
@@ -539,6 +551,11 @@ class SecondLevelModel(BaseGLM):
         If set to True, data is saved in order to produce a report.
 
         .. nilearn_versionadded:: 0.14.0
+
+    design_only : :obj:`bool`, default=False
+        If True the model is specified but not estimated.
+
+        .. nilearn_versionadded:: 0.14.0dev
 
     Attributes
     ----------
@@ -609,6 +626,7 @@ class SecondLevelModel(BaseGLM):
         n_jobs: NJobs = 1,
         minimize_memory: bool = True,
         reports: bool = True,
+        design_only: bool = False,
     ):
         self.mask_img = mask_img
         self.target_affine = target_affine
@@ -619,6 +637,7 @@ class SecondLevelModel(BaseGLM):
         self.verbose = verbose
         self.n_jobs = n_jobs
         self.minimize_memory = minimize_memory
+        self.design_only = design_only
 
         self.reports = reports
         self._reset_report()
@@ -632,7 +651,8 @@ class SecondLevelModel(BaseGLM):
         | NiimgLike
         | list[NiimgLike]
         | SurfaceImage
-        | list[SurfaceImage],
+        | list[SurfaceImage]
+        | None = None,
         confounds: pd.DataFrame | None = None,
         design_matrix: TableLike | None = None,
     ) -> Self:
@@ -660,7 +680,10 @@ class SecondLevelModel(BaseGLM):
 
         # check second_level_input
         _check_second_level_input(
-            second_level_input, design_matrix, confounds=confounds
+            second_level_input,
+            design_matrix,
+            self.design_only,
+            confounds=confounds,
         )
 
         _check_confounds(confounds)
@@ -676,16 +699,11 @@ class SecondLevelModel(BaseGLM):
 
         self.confounds_ = confounds
 
-        sample_map, subjects_label = _process_second_level_input(
-            second_level_input
-        )
-
-        # Report progress
-        t0 = time.time()
-        logger.log(
-            "Fitting second level model. Take a deep breath.\r",
-            verbose=self.verbose,
-        )
+        sample_map, subjects_label = None, None
+        if not self.design_only:
+            sample_map, subjects_label = _process_second_level_input(
+                second_level_input
+            )
 
         # Create and set design matrix, if not given
         if design_matrix is None:
@@ -697,6 +715,21 @@ class SecondLevelModel(BaseGLM):
                 design_matrix, "design_matrix"
             )[0]
         self.design_matrix_ = design_matrix
+
+        if self.design_only:
+            self.masker_ = None
+            self.n_elements_ = 0
+            self._report_content["reports_at_fit_time"] = self.reports
+            if self.reports:
+                self._reporting_data = {}
+            return self
+
+        # Report progress
+        t0 = time.time()
+        logger.log(
+            "Fitting second level model. Take a deep breath.\r",
+            verbose=self.verbose,
+        )
 
         if isinstance(self.second_level_input_, list):
             # for some input we can make an early check
@@ -742,10 +775,7 @@ class SecondLevelModel(BaseGLM):
         return self
 
     def __sklearn_is_fitted__(self) -> bool:
-        return (
-            hasattr(self, "second_level_input_")
-            and self.second_level_input_ is not None
-        )
+        return hasattr(self, "second_level_input_")
 
     @fill_doc
     def compute_contrast(
@@ -774,11 +804,18 @@ class SecondLevelModel(BaseGLM):
 
         Returns
         -------
-        output_image : :class:`~nibabel.nifti1.Nifti1Image`
+        output_image : :class:`~nibabel.nifti1.Nifti1Image`, \
+                       :class:`~nilearn.surface.SurfaceImage`, None, or\
+                       a :obj:`dict` of  \
+                       :class:`~nibabel.nifti1.Nifti1Image`, \
+                       :class:`~nilearn.surface.SurfaceImage` or None
             The desired output image(s).
             If ``output_type == 'all'``,
             then the output is a dictionary of images,
             keyed by the type of image.
+
+            If the model has ``design_only=True``,
+            this will return None or a :obj:`dict` whose values are None.
         """
         check_is_fitted(self)
 
@@ -802,6 +839,22 @@ class SecondLevelModel(BaseGLM):
             "all",
         ]
         check_parameter_in_allowed(output_type, valid_types, "output_type")
+
+        output_types = (
+            valid_types[:-1] if output_type == "all" else [output_type]
+        )
+
+        outputs = {}
+        for output_type_ in output_types:
+            outputs[output_type_] = None
+
+        if self.design_only:
+            warnings.warn(
+                "Cannot compute contrasts on 'design_only' models.",
+                category=UserWarning,
+                stacklevel=find_stack_level(),
+            )
+            return outputs if output_type == "all" else None
 
         # Get effect_maps appropriate for chosen contrast
         effect_maps = _infer_effect_maps(
@@ -839,11 +892,6 @@ class SecondLevelModel(BaseGLM):
             self.labels_, self.results_, con_val, second_level_stat_type
         )
 
-        output_types = (
-            valid_types[:-1] if output_type == "all" else [output_type]
-        )
-
-        outputs = {}
         for output_type_ in output_types:
             # We get desired output from contrast object
             estimate_ = getattr(contrast, output_type_)()
@@ -933,6 +981,11 @@ class SecondLevelModel(BaseGLM):
             A list of Nifti1Image(s).
         """
         check_is_fitted(self)
+        if self.design_only:
+            raise RuntimeError(
+                "Cannot get_element_wise_model_attribute "
+                "on 'design_only' models."
+            )
         # check if valid attribute is being accessed.
         all_attributes = dict(vars(RegressionResults)).keys()
         possible_attributes = [
@@ -972,6 +1025,7 @@ class SecondLevelModel(BaseGLM):
             voxelwise_attribute[:, label_mask] = getattr(
                 self.results_[label_], attribute
             )
+        assert self.masker_ is not None
         return self.masker_.inverse_transform(voxelwise_attribute)
 
 
