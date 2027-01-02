@@ -5,7 +5,7 @@ from typing import ClassVar
 
 import numpy as np
 
-from nilearn.glm.first_level import FirstLevelModel
+from nilearn.glm.first_level import FirstLevelModel, run_glm
 
 from ..glm import BaseBenchMarkFLM
 
@@ -64,3 +64,32 @@ class BenchMarkFirstLevelModelReport(BaseBenchMarkFLM):
     def peakmem_glm_report(self, memory):
         """Measure peak memory for FirstLevelModel on large data."""
         self._fit(memory)
+
+
+class BenchMarkNoiseModel(BaseBenchMarkFLM):
+    """Benchmarks for specific noise models of FLM."""
+
+    # try different combinations voxel count, time points, noise_model
+    param_names = ("voxels", "time_points", "model_select")
+    params: ClassVar[tuple[list[int], list[int], list[str]]] = (
+        [120000, 240000],
+        [250],
+        ["ols", "ar1", "ar3"],
+    )
+
+    def setup(self, voxels, time_points, model_select):
+        """Set up for all benchmarks."""
+        self._generate_noise_data(voxels, time_points)
+
+    def _run_glm(self, model_select):
+        run_glm(
+            Y=self.fmri_data, X=self.design_matrix, noise_model=model_select
+        )
+
+    def time_glm_run(self, voxels, time_points, model_select):
+        """Time specific noise model on large data."""
+        self._run_glm(model_select)
+
+    def peakmem_glm_run(self, voxels, time_points, model_select):
+        """Measure peak memory of specific noise model on large data."""
+        self._run_glm(model_select)

@@ -5,7 +5,7 @@ import string
 import numpy as np
 import pandas as pd
 
-from .._utils import _rng, generate_fake_fmri
+from .._utils import _rng, generate_fake_fmri, generate_timeseries
 
 
 class BaseBenchMarkFLM:
@@ -65,3 +65,8 @@ class BaseBenchMarkFLM:
                     rng.standard_normal((length, rank)), columns=columns
                 )
             )
+
+    def _generate_noise_data(self, voxels: int, time_points: int):
+        rank = 3
+        self.design_matrix = generate_timeseries(time_points, rank)
+        self.fmri_data = generate_timeseries(time_points, voxels)

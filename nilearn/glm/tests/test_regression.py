@@ -3,12 +3,15 @@
 import numpy as np
 import pytest
 from numpy.testing import (
+    assert_allclose,
     assert_almost_equal,
     assert_array_almost_equal,
     assert_array_equal,
 )
+from scipy.linalg import toeplitz
 
 from nilearn.glm import ARModel, OLSModel, SimpleRegressionResults
+from nilearn.glm.first_level import run_glm
 
 
 @pytest.fixture()
@@ -126,3 +129,94 @@ def test_simple_results(X, Y):
     assert_array_equal(
         results.normalized_residuals, simple_results.normalized_residuals(Y, X)
     )
+
+
+def _assert_close(actual, expected):
+    """Assert equality up to floating point error."""
+    assert_allclose(actual, expected, rtol=1e-8, atol=1e-10)
+
+
+def _ar_whitening_matrix(n_scans, rho):
+    """Return the matrix that whitens AR(p) noise.
+
+    It has ones on the diagonal and -rho[k] on the (k + 1)-th subdiagonal.
+    """
+    first_column = np.zeros(n_scans)
+    first_column[0] = 1.0
+    first_column[1 : len(rho) + 1] = -np.asarray(rho)
+    first_row = np.zeros(n_scans)
+    first_row[0] = 1.0
+    return toeplitz(first_column, first_row)
+
+
+def _reference_ar_fit(X, Y, rho):
+    """Fit a GLM with AR(p) noise using only numpy, without ARModel."""
+    whitener = _ar_whitening_matrix(len(X), rho)
+    whitened_X = whitener @ X
+    whitened_Y = whitener @ Y
+    theta = np.linalg.lstsq(whitened_X, whitened_Y, rcond=None)[0]
+    whitened_residuals = whitened_Y - whitened_X @ theta
+    df_residuals = len(X) - np.linalg.matrix_rank(X)
+    return {
+        "whitened_Y": whitened_Y,
+        "theta": theta,
+        "whitened_residuals": whitened_residuals,
+        "dispersion": (whitened_residuals**2).sum(axis=0) / df_residuals,
+        "cov": np.linalg.inv(whitened_X.T @ whitened_X),
+    }
+
+
+@pytest.fixture(
+    params=[[0.4], [0.4, -0.2], [0.3, -0.2, 0.1], [0.5, 0.2, -0.3, 0.1]],
+    ids=["ar1", "ar2", "ar3", "ar4"],
+)
+def rho(request) -> list[float]:
+    """Return AR coefficients for models of order 1 to 4."""
+    return request.param
+
+
+@pytest.fixture()
+def reference(X, Y, rho) -> dict[str, np.ndarray]:
+    """Return the expected fit of Y on X with AR coefficients rho."""
+    return _reference_ar_fit(X, Y, rho)
+
+
+def test_ar_whiten(X, Y, rho, reference):
+    """Test that ARModel whitens data like the AR whitening matrix."""
+    _assert_close(ARModel(X, rho).whiten(Y), reference["whitened_Y"])
+
+
+def test_ar_theta(X, Y, rho, reference):
+    """Test that ARModel estimates the same parameters as the reference."""
+    _assert_close(ARModel(X, rho).fit(Y).theta, reference["theta"])
+
+
+def test_ar_whitened_residuals(X, Y, rho, reference):
+    """Test that ARModel computes the same whitened residuals as reference."""
+    results = ARModel(X, rho).fit(Y)
+    _assert_close(results.whitened_residuals, reference["whitened_residuals"])
+
+
+def test_ar_dispersion(X, Y, rho, reference):
+    """Test that ARModel computes the same dispersion as the reference."""
+    _assert_close(ARModel(X, rho).fit(Y).dispersion, reference["dispersion"])
+
+
+def test_ar_cov(X, Y, rho, reference):
+    """Test that ARModel computes the same covariance as the reference."""
+    _assert_close(ARModel(X, rho).fit(Y).cov, reference["cov"])
+
+
+@pytest.mark.parametrize(
+    "noise_model, bins", [("ols", 100), ("ar1", 100), ("ar3", 10)]
+)
+def test_run_glm_theta(rng, X, noise_model, bins):
+    """Test that run_glm estimates the same parameters as the reference."""
+    Y = rng.standard_normal((40, 30))
+
+    labels, results = run_glm(Y, X, noise_model, bins=bins, random_state=0)
+
+    for label, group in results.items():
+        rho = getattr(group.model, "rho", [])
+        expected = _reference_ar_fit(X, Y[:, labels == label], rho)
+        _assert_close(group.theta, expected["theta"])
