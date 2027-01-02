@@ -277,13 +277,13 @@ cmap : :class:`matplotlib.colors.Colormap`, or :obj:`str`, optional
 # cmap or lut
 docdict["cmap_lut"] = """
 cmap : :class:`matplotlib.colors.Colormap`, or :obj:`str`, \
-       or :class:`pandas.DataFrame`, optional
+       or a dataframe (polars or pandas), optional
     The colormap to use.
     Either a string which is a name of a matplotlib colormap,
     or a matplotlib colormap object,
     or a BIDS compliant
     `look-up table <https://bids-specification.readthedocs.io/en/latest/derivatives/imaging.html#common-image-derived-labels>`_
-    passed as a pandas dataframe or a path to a TSV or CSV file.
+    passed as a dataframe or a path to a TSV or CSV file.
     If the look up table does not contain a ``color`` column,
     then the default colormap of this function will be used.
 

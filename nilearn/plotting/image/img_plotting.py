@@ -13,7 +13,6 @@ from typing import Literal
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 import scipy
 from matplotlib import get_backend
 from matplotlib.axes import Axes
@@ -24,6 +23,7 @@ from matplotlib.ticker import MaxNLocator
 
 from nilearn import DEFAULT_DIVERGING_CMAP
 from nilearn._utils import logger
+from nilearn._utils.dataframes import is_dataframe, to_pandas
 from nilearn._utils.docs import fill_doc
 from nilearn._utils.extmath import fast_abs_percentile
 from nilearn._utils.logger import find_stack_level
@@ -50,6 +50,7 @@ from nilearn.nilearn_typing import (
     BlackBg,
     CbarTickFormat,
     ColorBar,
+    DataFrameLike,
     DisplayMode,
     DrawCross,
     OutputFile,
@@ -799,7 +800,7 @@ def plot_roi(
     black_bg: BlackBg = "auto",
     threshold=0.5,
     alpha=0.7,
-    cmap: Colormap | str | pd.DataFrame = "gist_ncar",
+    cmap: Colormap | str | DataFrameLike = "gist_ncar",
     dim: float | Literal["auto"] = "auto",
     colorbar: ColorBar = True,
     cbar_tick_format: CbarTickFormat = DEFAULT_TICK_FORMAT,
@@ -941,7 +942,8 @@ def plot_roi(
         bg_img, dim=dim, black_bg=black_bg
     )
 
-    if isinstance(cmap, pd.DataFrame):
+    if is_dataframe(cmap):
+        cmap = to_pandas(cmap)
         cmap = create_colormap_from_lut(cmap)
 
     transparency = alpha

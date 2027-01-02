@@ -7,6 +7,7 @@ import tempfile
 
 import numpy as np
 import pandas as pd
+import polars as pl
 import pytest
 from numpy.testing import assert_array_equal
 
@@ -863,13 +864,13 @@ def test_plot_surf_roi(plt, engine, surface_image_roi, colorbar):
 
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
-    "cmap_source", ["pandas", "path", "str_path", "cmap_str"]
+    "cmap_source", ["pandas", "polars", "path", "str_path", "cmap_str"]
 )
 def test_plot_surf_roi_cmap_as_lookup_table(
     surface_image_roi, tmp_path, cmap_source
 ):
     """Test colormap passed as BIDS lookup table. Supported formats are
-    pandas DataFrame, path to file, string path to file, and string colormap.
+    DataFrame, path to file, string path to file, and string colormap.
     """
     lut = pd.DataFrame(
         {"index": [0, 1], "name": ["foo", "bar"], "color": ["#000", "#fff"]}
@@ -877,6 +878,7 @@ def test_plot_surf_roi_cmap_as_lookup_table(
     lut.to_csv(tmp_path / "lut.tsv", sep="\t", index=False)
     lut_sources = {
         "pandas": lut,
+        "polars": pl.from_pandas(lut),
         "path": tmp_path / "lut.tsv",
         "str_path": (tmp_path / "lut.tsv").as_posix(),
         "cmap_str": "viridis",  # check that string colormaps also work

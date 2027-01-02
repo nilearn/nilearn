@@ -8,12 +8,14 @@ import pandas as pd
 from matplotlib.colors import Colormap
 
 from nilearn import DEFAULT_DIVERGING_CMAP
+from nilearn._utils.dataframes import is_dataframe, to_pandas
 from nilearn._utils.docs import fill_doc
 from nilearn._utils.param_validation import check_params
 from nilearn.image import check_niimg_3d, get_data
 from nilearn.nilearn_typing import (
     CbarTickFormat,
     ColorBar,
+    DataFrameLike,
     OutputFile,
     Title,
     Vmax,
@@ -881,7 +883,7 @@ def plot_surf_roi(
     hemi=DEFAULT_HEMI,
     view=None,
     engine: Literal["matplotlib", "plotly"] = DEFAULT_ENGINE,
-    cmap: Colormap | str | Path | pd.DataFrame = "gist_ncar",
+    cmap: Colormap | str | Path | DataFrameLike = "gist_ncar",
     colorbar: ColorBar = True,
     avg_method=None,
     threshold=None,
@@ -1102,7 +1104,8 @@ def plot_surf_roi(
         sep = "\t" if cmap_path.suffix == ".tsv" else ","
         cmap = pd.read_csv(cmap, sep=sep)
 
-    if isinstance(cmap, pd.DataFrame):
+    if is_dataframe(cmap):
+        cmap = to_pandas(cmap)
         cmap = create_colormap_from_lut(cmap)
 
     backend = get_surface_backend(engine)

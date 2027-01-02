@@ -58,6 +58,7 @@ from nilearn.maskers import NiftiMasker, SurfaceMasker
 from nilearn.maskers.masker_validation import check_embedded_masker
 from nilearn.masking import intersect_masks
 from nilearn.nilearn_typing import (
+    DataFrameLike,
     HrfModel,
     MemoryLevel,
     MemoryLike,
@@ -1515,7 +1516,7 @@ def _check_events_file_uses_tab_separators(events_files):
 
 def _check_run_tables(
     run_imgs, tables_, tables_name
-) -> list[pd.DataFrame | np.ndarray]:
+) -> list[DataFrameLike | np.ndarray]:
     """Check fMRI runs and corresponding tables to raise error if necessary."""
     _check_length_match(run_imgs, tables_, "run_imgs", tables_name)
     tables_ = check_and_load_tables(tables_, tables_name)

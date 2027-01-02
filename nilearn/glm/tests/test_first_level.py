@@ -1424,7 +1424,10 @@ def test_check_run_tables_errors():
         _check_run_tables([""] * 2, [".csv", ".csv"], "")
     with pytest.raises(
         TypeError,
-        match="can only be a pandas DataFrame, a Path object or a string",
+        match=(
+            r"can only be a dataFrame \(polars or pandas\), "
+            "a Path object or a string"
+        ),
     ):
         _check_run_tables([""] * 2, [[0], pd.DataFrame()], "")
     with pytest.raises(

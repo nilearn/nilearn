@@ -327,6 +327,12 @@ def test_plot_event_path_tsv_csv(tmp_path, suffix, sep):
     plot_event([filename, str(filename)])
 
 
+def test_plot_event_dataframe(to_dataframe_backend):
+    """Smoke test plot_events with dataframes (polars or pandas)."""
+    model_event = block_paradigm()
+    plot_event(to_dataframe_backend(model_event))
+
+
 @pytest.mark.skipif(
     not is_gil_enabled(),
     reason="Saving figures is not supported when GIL is disabled.",
