@@ -109,6 +109,8 @@ Enhancements
 
 - :bdg-dark:`Code` Use a `rich <https://github.com/Textualize/rich>`_ progress bar to report dataset download progress when it is installed (:gh:`6434` by `Rémi Gau`_).
 
+- :bdg-primary:`Doc` Add an example explaining how to use `neuromaps <https://netneurolab.github.io/neuromaps>`_ to transform data from :term:`MNI` space to fsaverage space and get more accurate surface projections. (:gh:`6754` by `Rémi Gau`_).
+
 - :bdg-primary:`Doc` Add an example comparing the effect of ``standardize="zscore_sample"``, ``standardize="psc"`` and ``standardize=None`` on decoding performance (:gh:`6597` by `Reyyi Shreyas`_).
 
 - :bdg-primary:`Doc` Docstring examples can now be run in the browser via `jupyterlite <https://jupyterlite.readthedocs.io/en/stable/>`_ (:gh:`6581` by `Elizabeth DuPre`_).
@@ -121,7 +123,9 @@ Enhancements
 
 - :bdg-dark:`Code` Name columns of signals extracted as dataframes by :meth:`~maskers.NiftiSpheresMasker.transform` (:gh:`6599` by `Rémi Gau`_).
 
-- :bdg-info:`Plotting` Add a ``plot_predicted_signal_and_residuals`` method to :class:`~glm.first_level.FirstLevelModel` and :class:`~glm.second_level.SecondLevelModel` to easily visualize predicted VS observed time series as well as residuals time series and distribution at given coordinates or for some regions (:gh:`5761` by `Fernanda Ponce`_).
+- :bdg-dark:`Code` :class:`~nilearn.surface.SurfaceImage`, :class:`~nilearn.surface.PolyMesh`, :class:`~nilearn.surface.PolyData`, :func:`~nilearn.surface.vol_to_surf`, :func:`~nilearn.surface.load_surf_mesh` and :func:`~nilearn.surface.load_surf_data` now accept in-memory :obj:`nibabel.gifti.gifti.GiftiImage` objects as surface meshes and/or data (:gh:`6754` by `Rémi Gau`_).
+
+- :bdg-info:`Plotting` add a ``plot_predicted_signal_and_residuals`` method to :class:`~glm.first_level.FirstLevelModel` and :class:`~glm.second_level.SecondLevelModel` to easily visualize predicted VS observed time series as well as residuals time series and distribution at given coordinates or for some regions (:gh:`5761` by `Fernanda Ponce`_).
 
 - :bdg-info:`Plotting` Add mean and CI of difference to the bland-altman plots produced by :func:`~plotting.plot_bland_altman` (:gh:`6697` by `Rémi Gau`_).
 
@@ -134,6 +138,8 @@ Enhancements
 - :bdg-success:`API` The ``seeds`` parameter of :class:`~maskers.NiftiSpheresMasker` now also accepts a single triplet of coordinates, for example ``NiftiSpheresMasker(seeds=(0, -52, 18))`` (:gh:`6700` by `Rémi Gau`_).
 
 - :bdg-info:`Plotting` Allow passing ``cmap`` and ``gridsize`` to :func:`~nilearn.plotting.plot_img_comparison`; both were hardcoded to ``inferno`` and ``100`` (:gh:`6752` by `Plato Ism`_).
+
+
 
 Changes
 -------
