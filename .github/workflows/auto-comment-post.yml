@@ -58,7 +58,7 @@ jobs:
                 GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
         -   name: Auto comment pull request
-            uses: peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9 # v5.0.0
+            uses: peter-evans/create-or-update-comment@ee1792e7f5fa94c6de14b15cce9615664734c35d # v5.0.1
             with:
                 issue-number: ${{ steps.pr.outputs.number }}
                 body: |
